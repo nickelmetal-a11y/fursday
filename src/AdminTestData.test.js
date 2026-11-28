@@ -21,6 +21,6 @@ test('Create Pune test accounts calls the seeder with the admin token and lists 
 test('shows the server error', async () => {
   global.fetch = async () => ({ ok: false, json: async () => ({ error: 'Admins only' }) });
   render(<TestData />);
-  fireEvent.click(screen.getByText('Complete test sitter profiles'));
+  fireEvent.click(screen.getByText('Complete test host profiles'));
   expect(await screen.findByText('Admins only')).toBeInTheDocument();
 });

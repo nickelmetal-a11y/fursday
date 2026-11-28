@@ -320,6 +320,17 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
 - Bounds are wider: NCR is lat 28.2–29.0, lng 76.7–77.7; Pune is lat 18.35–18.8, lng 73.6–74.2. Keep `CITY_CONFIG` (App.js) and `ALLOWED_REGIONS` (geolocationService.js) in sync.
 - **The IP gate only hard-blocks non-India IPs.** Indian mobile IPs often geolocate to the wrong city (Pune Jio shows as Mumbai). Being outside the service area is decided by GPS and shown as the soft "outside city" notice.
 
+## 🏡 HOST / WALKER WORDING (owner decision, 2026-11-28) — every new string
+"Sitter" sounds like paid domestic help in India, so users never see it.
+- **Host** (Hindi **होस्ट**) is the umbrella word for anyone offering care, and always for stays, daycare and house-sitting.
+- **Walker** (Hindi **वॉकर**) is only for walk-specific copy.
+- **"Fursday Friends"** is for marketing only.
+- **Code stays as it is:** `sitter_profiles`, `sitter_*` i18n keys, `isSitter`, notification types and so on.
+- **Stored text:** new rows write "Declined by host" and "Host: <reason>". `adminInsights.sitterScorecard` matches both the old and new forms.
+- **Service names stay** ("House sitting", "Walks and sitting"). Marketing and SEO may still say "dog sitting" / "pet boarding".
+- Terms and Privacy define "Host" in section 1.
+- Migration 039 has been run on prod (verified 2026-11-28).
+
 ## 🧪 END-TO-END SUITES (Phase 0, 2026-11-28)
 `E2E_SCENARIOS.md` lists 49 scenarios. `src/scenarios/e2e-booking|e2e-nearby|e2e-money.scenario.test.js` mount `<App/>` and click through as parent, sitter and admin. Money runs through the real `api/payments` handler via `fakePayments`. Owner-reported bugs fixed:
 - **"null sitter_id" on booking:** the Home Walk/Boarding/Daycare tiles and the promo "Book now" opened BookingFlow with no sitter. `bookSitter(null, service)` now opens Explore filtered to that service (`exploreService`; ExploreScreen `initialService`/`onServiceChange`), and `saveBooking` refuses to save without `sitter.id`. BookingFlow back also clears `selectedSitter` (before, "Back to home" landed on the profile). Leaving Explore clears a banner promo.
@@ -334,7 +345,7 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
   - A refund done by hand is recorded as owed (`refund_due`) until the admin presses "Mark refund sent".
   - New admin-only `release-payout` action ("Release now").
   - `paid_out` ledger events.
-- **Follow-ups done the same day.** **Migration `039_tip_payouts_and_notification_policy.sql` must be run on prod**; the code works before it.
+- **Follow-ups done the same day.** Migration `039_tip_payouts_and_notification_policy.sql` has been run on prod.
   - **Notification taps open the screen:** App.js `notificationLink` is passed to NotificationCenter as `linkFor`.
     - Sitter types go to sitter mode (`SitterDashboard initialTab`).
     - `broadcast_request` opens the Nearby tab.

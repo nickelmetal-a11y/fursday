@@ -48,7 +48,7 @@ function FeedbackItem({ item, onSaved }) {
       </div>
       <p style={{ margin: 0, fontSize: font.md, lineHeight: 1.55, color: color.ink, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.message}</p>
       <div style={{ ...A.muted, display: 'flex', flexWrap: 'wrap', gap: '4px 12px' }}>
-        <span><Icon name="user" size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{item.users?.name || 'Unknown user'}{item.role ? ' · ' + humanize(item.role) : ''}</span>
+        <span><Icon name="user" size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{item.users?.name || 'Unknown user'}{item.role ? ' · ' + (item.role === 'sitter' ? 'Host' : humanize(item.role)) : ''}</span>
         <span>Screen: {humanize(item.screen || 'unknown')}</span>
         <span>{(item.platform || 'web').toUpperCase()} · {(item.lang || 'en').toUpperCase()}</span>
         {item.screenshot_path && <button type="button" onClick={openShot} style={{ ...A.small, minHeight: 28 }}><Icon name="image" size={13} />Screenshot</button>}

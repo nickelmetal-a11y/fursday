@@ -588,7 +588,7 @@ describe('S36: sitter earnings', () => {
     expect(c.getByText('1 completed')).toBeInTheDocument();
     expect(c.getByText('Booking: Rs. 400.00')).toBeInTheDocument();
     expect(c.getByText('1 walk · Rs. 340.00 earned')).toBeInTheDocument();
-    expect(c.queryByText(/Founding Sitter/)).toBeNull();
+    expect(c.queryByText(/Founding Host/)).toBeNull();
   });
 
   test('S36: Founding Sitter Sunita keeps 100% (0% commission)', async () => {
@@ -596,7 +596,7 @@ describe('S36: sitter earnings', () => {
     db.signInAs(IDS.sunitaUser);
     const r = await settle(render(<SitterEarningsDashboard city="Gurgaon" onBack={() => {}} />));
     const c = within(r.container);
-    expect(c.getByText(/Founding Sitter — 0% commission/)).toBeInTheDocument();
+    expect(c.getByText(/Founding Host — 0% commission/)).toBeInTheDocument();
     expect(c.getByText('Booking: Rs. 300.00')).toBeInTheDocument();
     expect(c.getByText('1 walk · Rs. 300.00 earned')).toBeInTheDocument();
     expect(c.getByText('Total Earnings (All Time)').nextSibling.textContent).toBe('Rs. 300.00');

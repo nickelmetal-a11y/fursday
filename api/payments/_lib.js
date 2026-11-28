@@ -214,7 +214,7 @@ async function capture(given) {
     if (x.id === b.id) mine = updated;
   }
   if (leftover > 0) {
-    const r = await refund(b, leftover, 'Bookings cancelled before the sitter accepted');
+    const r = await refund(b, leftover, 'Bookings cancelled before the host accepted');
     for (const x of group.filter(y => y.payment_status === 'voided')) {
       await updateBooking(x.id, r.manual ? { payment_status: 'held' } : { payment_status: 'refunded', refunded_amount_paise: x.gross_amount_paise || 0 });
       await logEvent(x.id, r.manual ? 'refund_due' : 'refunded', x.gross_amount_paise, r.ref, (r.manual ? 'Refund by hand: ' : '') + 'cancelled before the plan was accepted');

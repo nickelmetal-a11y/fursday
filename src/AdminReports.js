@@ -127,7 +127,7 @@ export default function AdminReports() {
       </div>
 
       <section>
-        <SectionHeader title="By week (last 12)" subtitle="GMV is completed bookings plus what late cancellations kept. Revenue is Fursday's commission after Founding Sitter and promo costs, including its share of cancellation fees."
+        <SectionHeader title="By week (last 12)" subtitle="GMV is completed bookings plus what late cancellations kept. Revenue is Fursday's commission after Founding Host and promo costs, including its share of cancellation fees."
           action={<button onClick={download} style={A.primary}><Icon name="download" size={18} />Download bookings (CSV)</button>} />
         {weekRows.length === 0
           ? <EmptyState icon="chart" title="No bookings yet." />

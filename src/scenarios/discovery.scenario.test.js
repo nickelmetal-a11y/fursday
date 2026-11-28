@@ -79,7 +79,7 @@ const homeRow = (name) => screen.findByRole('group', { name }, SLOW);
 describe('visitors browse without an account', () => {
   test('D1: Home works signed out, with a Sign in button and no account-only parts', async () => {
     render(<App />);
-    expect(await screen.findByText('Top sitters near you', {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText('Top hosts near you', {}, SLOW)).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Priya Kapoor' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Notifications' })).toBeNull();
@@ -124,7 +124,7 @@ describe('visitors browse without an account', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Add to favourites' })[0]);
     await signInThroughLoginScreen();
     await waitFor(() => expect(db.rows('favorites', { pet_parent_id: IDS.ananya })).toHaveLength(1), SLOW);
-    expect(await screen.findByRole('heading', { name: 'Sitters near you' }, SLOW)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hosts near you' }, SLOW)).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Remove from favourites' })).toHaveAttribute('aria-pressed', 'true');
   }, 20000);
 
@@ -212,7 +212,7 @@ describe('shareable sitter links', () => {
     expect(await screen.findByRole('heading', { name: /^Priya Kapoor/ }, SLOW)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(window.location.pathname).toBe('/');
-    expect(await screen.findByText('Top sitters near you')).toBeInTheDocument();
+    expect(await screen.findByText('Top hosts near you')).toBeInTheDocument();
   }, 20000);
 
   test('S3: a saved share_slug opens the right sitter, and the profile shares its link', async () => {
@@ -250,7 +250,7 @@ describe('shareable sitter links', () => {
 describe('Explore filters and map', () => {
   const names = () => ['Priya Kapoor', 'सुनीता देवी', 'राम सिंह', 'Kavita Rane'].filter(n => screen.queryByText(n));
   const openFilters = () => fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-  const sheet = () => screen.getByRole('dialog', { name: 'Filter sitters' });
+  const sheet = () => screen.getByRole('dialog', { name: 'Filter hosts' });
 
   const addBoardingHost = () => {
     db.table('users').push({ id: 'u-kavita', name: 'Kavita Rane', email: 'kavita@test.example' });
@@ -267,8 +267,8 @@ describe('Explore filters and map', () => {
 
     openFilters();
     fireEvent.change(within(sheet()).getByLabelText('Max'), { target: { value: '320' } });
-    expect(within(sheet()).getByRole('button', { name: 'Show 1 sitter' })).toBeInTheDocument();
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Show 1 sitter' }));
+    expect(within(sheet()).getByRole('button', { name: 'Show 1 host' })).toBeInTheDocument();
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Show 1 host' }));
     expect(names()).toEqual(['सुनीता देवी']);
     expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Up to Rs.320' }));
@@ -318,7 +318,7 @@ describe('Explore filters and map', () => {
     await screen.findByText('Priya Kapoor');
     fireEvent.click(screen.getByRole('button', { name: 'Map' }));
     expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('region', { name: 'Map of sitters' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Map of hosts' })).toBeInTheDocument();
     await waitFor(() => expect(mockMarkers).toHaveLength(2));
     expect(screen.getByText(/1 without a set area are only in the list/)).toBeInTheDocument();
     const priyaPin = mockMarkers.find(m => m.opts.title === 'Priya Kapoor');

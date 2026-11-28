@@ -6,19 +6,19 @@ import Icon from './ui/Icon';
 const SECTIONS = [
   {
     title: "1. Who we are",
-    content: "Fursday is a pet care marketplace operating in India. We connect pet owners with independent pet care providers. Fursday is the Data Fiduciary for the personal data described here under the Digital Personal Data Protection Act, 2023. Contact: support@fursday.in.",
+    content: "Fursday is a pet care marketplace operating in India. We connect pet owners with independent pet care providers (Hosts). “Host” means a person offering pet care through Fursday, including walks. Fursday is the Data Fiduciary for the personal data described here under the Digital Personal Data Protection Act, 2023. Contact: support@fursday.in.",
   },
   {
     title: "2. What data we collect",
-    content: "Account: your name, email and phone number.\n\nPets: name, breed, age, weight, health, vaccination, behaviour and photos.\n\nSitters only: Aadhaar number for identity verification, UPI ID for payouts, profile and portfolio photos, availability and prices. Aadhaar is never shown to other users; the app displays only its last digits, and the full number is visible only to authorised Fursday staff for verification.\n\nLocation: your approximate location when you allow it, to show nearby sitters. We do not keep a history of your precise location.\n\nBookings: services, dates, times, the address you enter for a booking, and amounts.\n\nMessages: chats and photos exchanged inside a booking.\n\nPayments: card and bank details are handled by Razorpay and never stored by Fursday.\n\nDevice: basic device and app usage information used to fix problems.",
+    content: "Account: your name, email and phone number.\n\nPets: name, breed, age, weight, health, vaccination, behaviour and photos.\n\nHosts only: Aadhaar number for identity verification, UPI ID for payouts, profile and portfolio photos, availability and prices. Aadhaar is never shown to other users; the app displays only its last digits, and the full number is visible only to authorised Fursday staff for verification.\n\nLocation: your approximate location when you allow it, to show nearby hosts. We do not keep a history of your precise location.\n\nBookings: services, dates, times, the address you enter for a booking, and amounts.\n\nMessages: chats and photos exchanged inside a booking.\n\nPayments: card and bank details are handled by Razorpay and never stored by Fursday.\n\nDevice: basic device and app usage information used to fix problems.",
   },
   {
     title: "3. How we use your data",
-    content: "To run bookings and payments, match Pet Parents with Sitters, verify Sitters, send booking updates and walk reports, provide support and SOS help, prevent fraud and keep people safe, and meet our legal obligations in India.\n\nWe do not sell your personal data.",
+    content: "To run bookings and payments, match Pet Parents with Hosts, verify Hosts, send booking updates and walk reports, provide support and SOS help, prevent fraud and keep people safe, and meet our legal obligations in India.\n\nWe do not sell your personal data.",
   },
   {
     title: "4. Who we share data with",
-    content: "The other side of your booking: a Sitter sees the Pet Parent's name, pet details, booking address and contact number for that booking, and a Pet Parent sees the Sitter's name, photo, rating and contact number.\n\nService providers who process data for us: Supabase (database and login, servers in Tokyo, Japan), Resend and Amazon SES (email), our SMS provider (text messages) and Razorpay (payments).\n\nAuthorities, when Indian law or a court order requires it.",
+    content: "The other side of your booking: a Host sees the Pet Parent's name, pet details, booking address and contact number for that booking, and a Pet Parent sees the Host's name, photo, rating and contact number.\n\nService providers who process data for us: Supabase (database and login, servers in Tokyo, Japan), Resend and Amazon SES (email), our SMS provider (text messages) and Razorpay (payments).\n\nAuthorities, when Indian law or a court order requires it.",
   },
   {
     title: "5. Storage and security",

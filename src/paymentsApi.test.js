@@ -316,7 +316,7 @@ describe('sweep', () => {
     );
     const res = await call('sweep', 'tok-admin');
     expect(res.body.voided).toBe(1);
-    expect(row('stale')).toMatchObject({ payment_status: 'voided', status: 'cancelled', cancellation_reason: 'The sitter did not reply within 24 hours' });
+    expect(row('stale')).toMatchObject({ payment_status: 'voided', status: 'cancelled', cancellation_reason: 'The host did not reply within 24 hours' });
     expect(row('fresh').payment_status).toBe('authorized');
   });
 

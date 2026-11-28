@@ -286,13 +286,13 @@ describe('Parent money scenarios', () => {
     await openDashboard(IDS.ananya);
     fireEvent.click(screen.getByText('Past'));
     await expandCard('Priya Kapoor');
-    fireEvent.click(screen.getByText('⚑ Report a problem with this sitter'));
+    fireEvent.click(screen.getByText('⚑ Report a problem with this host'));
     expect(screen.getByText('Report Priya Kapoor')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Sitter was late or no-show'));
+    fireEvent.click(screen.getByText('Host was late or no-show'));
     fireEvent.click(screen.getByText('Submit report'));
 
     await waitFor(() => expect(db.rows('sitter_reports')).toHaveLength(1));
-    expect(db.rows('sitter_reports')[0]).toMatchObject({ booking_id: 'bk-done', reason: 'Sitter was late or no-show' });
+    expect(db.rows('sitter_reports')[0]).toMatchObject({ booking_id: 'bk-done', reason: 'Host was late or no-show' });
     expect(await screen.findByText('Report submitted. We will review within 24 hours.')).toBeInTheDocument();
   });
 
@@ -406,7 +406,7 @@ describe('Parent money scenarios', () => {
     await expandCard('Priya Kapoor');
     fireEvent.click(screen.getByText('↻ Book again'));
 
-    expect(await screen.findByText('Book a sitter')).toBeInTheDocument();
+    expect(await screen.findByText('Book a host')).toBeInTheDocument();
     expect(screen.getByText(/Priya Kapoor ·/)).toBeInTheDocument();
     // Service is prefilled, so the flow starts on the Schedule step.
     await walkToReview({ skipService: true, petName: null });

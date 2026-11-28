@@ -124,11 +124,11 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     setBusy(false); setDialog(null);
     if (error) { setMsg({ tone: 'danger', text: 'Could not reassign: ' + error.message }); return; }
     await notify(target.user_id, 'booking_request', 'New booking request ' + b.booking_ref, 'Fursday assigned you a ' + b.service_type + ' on ' + (b.booking_date || '') + ' ' + (b.time_slot || '') + '. Please accept or decline.');
-    await notify(b.pet_parent_id, 'booking_reassigned', 'Your booking has a new sitter', (target.users?.name || 'A new sitter') + ' will take ' + b.booking_ref + '.');
-    await notify(sitterUserId(b), 'booking_reassigned', 'Booking ' + b.booking_ref + ' moved to another sitter', 'Fursday reassigned this booking.');
+    await notify(b.pet_parent_id, 'booking_reassigned', 'Your booking has a new host', (target.users?.name || 'A new host') + ' will take ' + b.booking_ref + '.');
+    await notify(sitterUserId(b), 'booking_reassigned', 'Booking ' + b.booking_ref + ' moved to another host', 'Fursday reassigned this booking.');
     await audit('admin_reassign_booking', b.id, 'From ' + (sitterById[b.sitter_id]?.users?.name || b.sitter_id) + ' to ' + (target.users?.name || target.id), { sitter_id: target.id });
     setReassignTo('');
-    done('Reassigned to ' + (target.users?.name || 'new sitter'));
+    done('Reassigned to ' + (target.users?.name || 'new host'));
   };
 
   const addNote = async (b) => {
@@ -146,7 +146,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     ) },
     { key: 'when', label: 'Date', nowrap: true, render: b => <><div>{b.booking_date || '—'}</div><div style={{ ...A.muted, fontSize: font.xs }}>{b.time_slot || ''}</div></> },
     { key: 'service', label: 'Service', nowrap: true, render: b => serviceLabel(b.service_type) },
-    { key: 'people', label: 'Parent → sitter', render: b => <span>{b.users?.name || 'Parent'} → {sitterById[b.sitter_id]?.users?.name || 'Sitter'}</span> },
+    { key: 'people', label: 'Parent → host', render: b => <span>{b.users?.name || 'Parent'} → {sitterById[b.sitter_id]?.users?.name || 'Host'}</span> },
     { key: 'city', label: 'City', nowrap: true, render: b => b.cities?.name || '—' },
     { key: 'amount', label: 'Amount', align: 'right', render: b => rs(b.gross_amount_paise) },
     { key: 'payment', label: 'Payment', render: b => <Badge tone={TONE[b.payment_status || 'unpaid'] || 'neutral'}>{humanize(b.payment_status || 'unpaid')}</Badge> },
@@ -157,7 +157,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     <div>
       {msg && !open && <div style={{ marginBottom: 12 }}><Notice tone={msg.tone} icon={msg.tone === 'danger' ? 'alert' : 'check'}>{msg.text}</Notice></div>}
       <Toolbar>
-        <SearchBox label="Search bookings" value={query} onChange={setQuery} placeholder="Search ref, parent, sitter or city" />
+        <SearchBox label="Search bookings" value={query} onChange={setQuery} placeholder="Search ref, parent, host or city" />
         <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)} style={A.select}>
           {STATUSES.map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : humanize(s)}</option>)}
         </select>
@@ -192,8 +192,8 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
           </div>
           <section style={ui.card}>
             <Facts items={[
-              ['Parent', open.users?.name || '—'], ['Sitter', sitterById[open.sitter_id]?.users?.name || '—'], ['City', open.cities?.name || '—'],
-              ['Parent paid', rs(open.gross_amount_paise)], ['Sitter price', rs(open.sitter_payout_paise || open.gross_amount_paise)],
+              ['Parent', open.users?.name || '—'], ['Host', sitterById[open.sitter_id]?.users?.name || '—'], ['City', open.cities?.name || '—'],
+              ['Parent paid', rs(open.gross_amount_paise)], ['Host price', rs(open.sitter_payout_paise || open.gross_amount_paise)],
               ['Refund', open.refund_amount_paise ? rs(open.refund_amount_paise) + (open.refunded_amount_paise ? ' (' + rs(open.refunded_amount_paise) + ' sent)' : '') : '—'],
               open.payout_release_at && ['Payout release', fmtDateTime(open.payout_release_at)],
               ['Started', open.start_verified_at ? new Date(open.start_verified_at).toLocaleString('en-IN') : '—'],
@@ -210,7 +210,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
                 {['pending', 'confirmed'].includes(open.status) && (
                   <div style={A.row(8)}>
                     <select aria-label="Reassign to" value={reassignTo} onChange={e => setReassignTo(e.target.value)} style={{ ...A.select, flex: 1, minWidth: 180 }}>
-                      <option value="">Reassign to another sitter…</option>
+                      <option value="">Reassign to another host…</option>
                       {candidates.map(s => <option key={s.id} value={s.id}>{s.users?.name || s.id}</option>)}
                     </select>
                     <button onClick={() => setDialog('reassign')} disabled={!reassignTo} style={{ ...A.secondary, ...(reassignTo ? null : A.disabled) }}>Reassign</button>
@@ -231,7 +231,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
           <section style={ui.card}>
             <SectionHeader title="Admin notes and history" />
             <div style={A.row(8)}>
-              <input aria-label="Add a note" value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNote(open)} placeholder="e.g. Called parent, sitter running 10 min late"
+              <input aria-label="Add a note" value={note} onChange={e => setNote(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNote(open)} placeholder="e.g. Called parent, host running 10 min late"
                 style={{ ...A.input, flex: 1, minWidth: 180 }} />
               <button onClick={() => addNote(open)} style={A.primary}>Add</button>
             </div>
@@ -254,7 +254,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
           onCancel={() => setDialog(null)} onConfirm={() => cancelWithRefund(open)}>
           <div style={A.stack(8)}>
             <div>{moneyInHand(open) ? 'The parent gets a full refund of ' + rs(open.gross_amount_paise) + '.' : 'The parent has not paid, so there is nothing to refund.'} Both sides will see your reason.</div>
-            <textarea aria-label="Reason for cancelling" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="e.g. Sitter unwell, no replacement available" style={A.textarea} />
+            <textarea aria-label="Reason for cancelling" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="e.g. Host unwell, no replacement available" style={A.textarea} />
           </div>
         </ConfirmDialog>
       )}
@@ -265,7 +265,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
       )}
       {open && dialog === 'reassign' && sitterById[reassignTo] && (
         <ConfirmDialog title="Reassign this booking?" confirmLabel="Yes, reassign" busy={busy} onCancel={() => setDialog(null)} onConfirm={() => reassign(open)}>
-          {'Move ' + open.booking_ref + ' to ' + (sitterById[reassignTo].users?.name || 'this sitter') + '? It goes back to pending until they accept, and all three people are notified.'}
+          {'Move ' + open.booking_ref + ' to ' + (sitterById[reassignTo].users?.name || 'this host') + '? It goes back to pending until they accept, and all three people are notified.'}
         </ConfirmDialog>
       )}
     </div>

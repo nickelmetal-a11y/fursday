@@ -37,7 +37,7 @@ const calculateRefund = (booking, policy) => {
 
 const CANCEL_REASONS = [
   { value: 'Emergency or urgent conflict', labelKey: 'cancelPolicy_reasonEmergency' },
-  { value: 'Sitter cancellation', labelKey: 'cancelPolicy_reasonSitterCancellation' },
+  { value: 'Host cancellation', labelKey: 'cancelPolicy_reasonSitterCancellation' },
   { value: 'Pet is sick', labelKey: 'cancelPolicy_reasonPetSick' },
   { value: 'Weather concern', labelKey: 'cancelPolicy_reasonWeather' },
   { value: 'Change of plans', labelKey: 'cancelPolicy_reasonChangeOfPlans' },

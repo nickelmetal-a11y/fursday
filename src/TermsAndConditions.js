@@ -6,31 +6,31 @@ import Icon from './ui/Icon';
 const SECTIONS = [
   {
     title: "1. Platform overview",
-    content: "Fursday is a technology platform that connects pet owners (Pet Parents) with independent pet care providers (Sitters). Fursday is not a pet care provider itself; every service is provided by an independent Sitter. By creating an account or using Fursday you agree to these Terms. These Terms are governed by the laws of India.",
+    content: "Fursday is a technology platform that connects pet owners (Pet Parents) with independent pet care providers (Hosts). “Host” means a person offering pet care through Fursday, including walks. Fursday is not a pet care provider itself; every service is provided by an independent Host. By creating an account or using Fursday you agree to these Terms. These Terms are governed by the laws of India.",
   },
   {
     title: "2. Payments and payouts",
-    content: "Pet Parents pay when they book, through Fursday's payment partner Razorpay, on the Sitter's behalf.\n\nUntil the Sitter accepts, the payment is only authorised (held), not charged. If the Sitter declines, or does not reply within 24 hours, the hold is released in full and the Pet Parent is not charged. Banks can take a few working days to show a released hold.\n\nWhen the Sitter accepts, the payment is captured and held. It is not paid to the Sitter until 24 hours after the service ends. If the Pet Parent reports a problem or raises a dispute in that time, the payout is paused until Fursday decides (section 8). Otherwise the Sitter's share is released and paid to their registered UPI ID, normally within 48 hours of release.\n\nCancellations are refunded under section 3. Payment processing fees are absorbed by Fursday. Promo codes are funded by Fursday and never reduce the Sitter's share.",
+    content: "Pet Parents pay when they book, through Fursday's payment partner Razorpay, on the Host's behalf.\n\nUntil the Host accepts, the payment is only authorised (held), not charged. If the Host declines, or does not reply within 24 hours, the hold is released in full and the Pet Parent is not charged. Banks can take a few working days to show a released hold.\n\nWhen the Host accepts, the payment is captured and held. It is not paid to the Host until 24 hours after the service ends. If the Pet Parent reports a problem or raises a dispute in that time, the payout is paused until Fursday decides (section 8). Otherwise the Host's share is released and paid to their registered UPI ID, normally within 48 hours of release.\n\nCancellations are refunded under section 3. Payment processing fees are absorbed by Fursday. Promo codes are funded by Fursday and never reduce the Host's share.",
   },
   {
     title: "3. Cancellation and refund policy",
-    content: "Cancelled by the Pet Parent 72 hours or more before the service: 100% refund.\n\nCancelled 24 to 72 hours before: 75% refund.\n\nCancelled less than 24 hours before, or Pet Parent no-show: no refund.\n\nCancelled by the Sitter: 100% refund to the Pet Parent. Repeated Sitter cancellations lead to a warning, then suspension.\n\nRefunds go back to the original payment method within 5 to 7 working days. Fursday makes the final decision on disputed cancellations.",
+    content: "Cancelled by the Pet Parent 72 hours or more before the service: 100% refund.\n\nCancelled 24 to 72 hours before: 75% refund.\n\nCancelled less than 24 hours before, or Pet Parent no-show: no refund.\n\nCancelled by the Host: 100% refund to the Pet Parent. Repeated Host cancellations lead to a warning, then suspension.\n\nRefunds go back to the original payment method within 5 to 7 working days. Fursday makes the final decision on disputed cancellations.",
   },
   {
-    title: "4. Sitter responsibilities",
-    content: "Sitters must give accurate information during signup, including a valid Aadhaar for identity verification and a UPI ID for payouts. Sitters are responsible for the safety and wellbeing of pets in their care, must start each service with the Pet Parent's code, and must send a walk report after every completed service. Sitters must keep a rating of 3.5 or above to stay active. Fursday may suspend or remove any Sitter who breaks these Terms.",
+    title: "4. Host responsibilities",
+    content: "Hosts must give accurate information during signup, including a valid Aadhaar for identity verification and a UPI ID for payouts. Hosts are responsible for the safety and wellbeing of pets in their care, must start each service with the Pet Parent's code, and must send a walk report after every completed service. Hosts must keep a rating of 3.5 or above to stay active. Fursday may suspend or remove any Host who breaks these Terms.",
   },
   {
     title: "5. Pet Parent responsibilities",
-    content: "Pet Parents must give accurate pet information, including health conditions, vaccination status and behaviour. Failing to disclose known aggressive behaviour may make the Pet Parent liable for injuries to the Sitter. Pet Parents must make sure the Sitter can get in and can reach them during the service. Pet Parents must not arrange services outside Fursday with Sitters they met through Fursday.",
+    content: "Pet Parents must give accurate pet information, including health conditions, vaccination status and behaviour. Failing to disclose known aggressive behaviour may make the Pet Parent liable for injuries to the Host. Pet Parents must make sure the Host can get in and can reach them during the service. Pet Parents must not arrange services outside Fursday with Hosts they met through Fursday.",
   },
   {
     title: "6. Safety and liability",
-    content: "Fursday verifies each Sitter's identity before approval and offers an in-app SOS that reaches Fursday support during a booking. Fursday does not currently provide insurance cover for pets or Sitters. Fursday is not liable for incidents outside the booked service window, and its maximum liability in any dispute is limited to the value of the booking concerned. All parties agree to try Fursday mediation before taking legal action.",
+    content: "Fursday verifies each Host's identity before approval and offers an in-app SOS that reaches Fursday support during a booking. Fursday does not currently provide insurance cover for pets or Hosts. Fursday is not liable for incidents outside the booked service window, and its maximum liability in any dispute is limited to the value of the booking concerned. All parties agree to try Fursday mediation before taking legal action.",
   },
   {
     title: "7. Commission and pricing",
-    content: "Fursday charges a flat 15% commission on the booking value, so Sitters receive 85% of every completed booking. The first 20 approved Sitters (Founding Sitters) pay 0% commission. The rate is shown the same way everywhere in the app, with no hidden deductions. Fursday will give Sitters 30 days' notice before changing commission rates.",
+    content: "Fursday charges a flat 15% commission on the booking value, so Hosts receive 85% of every completed booking. The first 20 approved Hosts (Founding Hosts) pay 0% commission. The rate is shown the same way everywhere in the app, with no hidden deductions. Fursday will give Hosts 30 days' notice before changing commission rates.",
   },
   {
     title: "8. Disputes and complaints",

@@ -56,7 +56,7 @@ async function openApp(userId) {
 // Home → "Switch to sitter mode" → Jobs, the way a sitter (who is also a parent account) gets there.
 async function openJobs(userId, count) {
   await openApp(userId);
-  fireEvent.click(await screen.findByText('Switch to sitter mode', {}, SLOW));
+  fireEvent.click(await screen.findByText('Switch to host mode', {}, SLOW));
   const tab = await screen.findByRole('button', { name: 'Open requests (' + count + ')' }, SLOW);
   return tab;
 }
@@ -68,7 +68,7 @@ async function openRequestsTab(userId, count) {
 
 async function parentSends({ day = WED, time = '7:00 AM', urgent = false } = {}) {
   await openApp(IDS.meera);
-  fireEvent.click(await screen.findByText('Ask all sitters', {}, SLOW));
+  fireEvent.click(await screen.findByText('Ask all hosts', {}, SLOW));
   fireEvent.click(await screen.findByText('Request a walker'));
   fireEvent.click(screen.getByText('Continue →'));
   fireEvent.click(screen.getByRole('button', { name: dayLabel(day) }));
@@ -79,7 +79,7 @@ async function parentSends({ day = WED, time = '7:00 AM', urgent = false } = {})
   fireEvent.click(screen.getByRole('option', { name: /DLF Phase 1/ }));
   fireEvent.click(screen.getByText('Continue →'));
   if (urgent) fireEvent.click(screen.getByText('Urgent: first to accept gets it'));
-  fireEvent.click(screen.getByText('Send to nearby carers'));
+  fireEvent.click(screen.getByText('Send to nearby hosts'));
   await screen.findByText('Your request', {}, SLOW);
   await screen.findByText(/^Sent to \d+ nearby/, {}, SLOW);
   return db.rows('broadcast_requests', { pet_parent_id: IDS.meera }).pop();
@@ -153,7 +153,7 @@ describe('B1: who a new walk request reaches', () => {
     req = await parentSends({ time: '4:00 PM' });
     expect(req.scheduled_time).toBe('4:00 PM');
     expect(invitedIds(req.id)).toEqual([]);
-    expect(await screen.findByText('No one free? Here are the nearest carers', {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText('No one free? Here are the nearest hosts', {}, SLOW)).toBeInTheDocument();
 
     db.one('broadcast_requests', { id: req.id }).status = 'cancelled';
     db.one('sitter_profiles', { id: IDS.priya }).afternoon_slot = true;
@@ -215,7 +215,7 @@ describe('B4: offer to booking', () => {
 
     await parentOpensRequest();
     await screen.findByText('Offers (2)', {}, SLOW);
-    fireEvent.click(within(screen.getByRole('article', { name: 'Priya Kapoor' })).getByRole('button', { name: 'Book this sitter' }));
+    fireEvent.click(within(screen.getByRole('article', { name: 'Priya Kapoor' })).getByRole('button', { name: 'Book this host' }));
     await screen.findByText('Pick a time', {}, SLOW);
     expect(screen.getByText('7:00 AM').closest('button')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByText('Continue →'));
@@ -268,7 +268,7 @@ describe('B5–B8: the request over time', () => {
     expect(req.mode).toBe('urgent');
 
     await openRequestsTab(IDS.priyaUser, 1);
-    expect(await screen.findByText('Urgent: the first carer to accept gets it.', {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText('Urgent: the first host to accept gets it.', {}, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send a quote' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Accept at my price · Rs.400' }));
     await screen.findByText('Waiting for the parent');
@@ -302,7 +302,7 @@ describe('B5–B8: the request over time', () => {
     expect(within(answered).queryByText('Waiting for the parent')).toBeNull();
 
     await openApp(IDS.meera);
-    expect(await screen.findByText('Not sure who to pick? Ask nearby sitters', {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText('Not sure who to pick? Ask nearby hosts', {}, SLOW)).toBeInTheDocument();
     expect(screen.queryByText('Your request is out')).toBeNull();
   }, 45000);
 
@@ -315,7 +315,7 @@ describe('B5–B8: the request over time', () => {
     await parentOpensRequest();
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel request' }, SLOW));
     await waitFor(() => expect(db.one('broadcast_requests', { id: req.id }).status).toBe('cancelled'));
-    expect(await screen.findByText('Not sure who to pick? Ask nearby sitters', {}, SLOW)).toBeInTheDocument();
+    expect(await screen.findByText('Not sure who to pick? Ask nearby hosts', {}, SLOW)).toBeInTheDocument();
 
     for (const user of [IDS.ramUser, IDS.priyaUser]) {
       await openRequestsTab(user, 0);

@@ -122,7 +122,7 @@ async function adminTab(name) {
   db.signInAs(IDS.admin);
   const view = render(<AdminPanel />);
   const nav = await screen.findByRole('navigation', { name: 'Admin sections' }, SLOW);
-  await within(nav).findByText(/^Sitters \([1-9]\d*\)$/, {}, SLOW);
+  await within(nav).findByText(/^Hosts \([1-9]\d*\)$/, {}, SLOW);
   fireEvent.click(within(nav).getByText(new RegExp('^' + name)));
   return view;
 }
@@ -372,7 +372,7 @@ describe('D. Payment reversal', () => {
     expect(rzp('/capture')).toHaveLength(0);
     expect(rzp('/refund')).toHaveLength(0);
     expect(events('d1', 'voided')).toHaveLength(1);
-    expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/Declined by sitter\. The Rs\.400 hold goes back to you/);
+    expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/Declined by host\. The Rs\.400 hold goes back to you/);
     await waitFor(() => expect(notes(IDS.ananya, 'booking_declined')).toHaveLength(1));
     jobs.unmount();
 
@@ -400,7 +400,7 @@ describe('D. Payment reversal', () => {
     await adminTab('Payouts');
     fireEvent.click(await screen.findByRole('button', { name: 'Run release check' }, SLOW));
     expect(await screen.findByText(/1 unanswered holds released/)).toBeInTheDocument();
-    expect(row('d2')).toMatchObject({ status: 'cancelled', payment_status: 'voided', cancellation_reason: 'The sitter did not reply within 24 hours' });
+    expect(row('d2')).toMatchObject({ status: 'cancelled', payment_status: 'voided', cancellation_reason: 'The host did not reply within 24 hours' });
     expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/did not reply within 24 hours\. The Rs\.400 hold goes back to you/);
 
     db.signInAs(IDS.priyaUser);
@@ -483,7 +483,7 @@ describe('D. Payment reversal', () => {
     expect(await screen.findByText(/1 ready to pay/)).toBeInTheDocument();
     expect(notes(IDS.priyaUser, 'payout_ready')[0].body).toMatch(/cancelled late; your cancellation fee is on its way/);
     const priya = await screen.findByRole('region', { name: 'Payouts for Priya Kapoor' }, SLOW);
-    expect(within(priya).getByText('Sitter gets: Rs.340')).toBeInTheDocument();
+    expect(within(priya).getByText('Host gets: Rs.340')).toBeInTheDocument();
     cleanup();
 
     const earn = await sitterEarnings();
@@ -501,7 +501,7 @@ describe('D. Payment reversal', () => {
 
     await waitFor(() => expect(row('d5').payment_status).toBe('refunded'));
     expect(rzp('/refund')).toEqual([expect.objectContaining({ path: '/payments/pay_d5/refund', body: expect.objectContaining({ amount: 40000 }) })]);
-    expect(row('d5')).toMatchObject({ status: 'cancelled', refunded_amount_paise: 40000, refund_percentage: 100, payout_status: null, cancellation_reason: 'Sitter: Family emergency' });
+    expect(row('d5')).toMatchObject({ status: 'cancelled', refunded_amount_paise: 40000, refund_percentage: 100, payout_status: null, cancellation_reason: 'Host: Family emergency' });
     expect(notes(IDS.ananya, 'payment_refunded')[0].body).toMatch(/Rs\.400 goes back to your original payment method/);
     await waitFor(() => expect(notes(IDS.ananya, 'booking_cancelled')).toHaveLength(1));
     jobs.unmount();
@@ -649,7 +649,7 @@ describe('E. Disbursement', () => {
     expect(notes(IDS.priyaUser, 'payout_ready')).toHaveLength(1);
     const priya = await screen.findByRole('region', { name: 'Payouts for Priya Kapoor' }, SLOW);
     expect(within(priya).getByText('UPI priya@okaxis · 1 job')).toBeInTheDocument();
-    expect(within(priya).getByText('Sitter gets: Rs.340')).toBeInTheDocument();
+    expect(within(priya).getByText('Host gets: Rs.340')).toBeInTheDocument();
     expect(within(priya).getByText(/parent paid Rs\.400/)).toBeInTheDocument();
     fireEvent.click(within(priya).getByRole('button', { name: 'Mark paid' }));
 
@@ -674,12 +674,12 @@ describe('E. Disbursement', () => {
     const priya = await screen.findByRole('region', { name: 'Payouts for Priya Kapoor' }, SLOW);
     expect(within(priya).getByText('UPI priya@okaxis · 2 jobs')).toBeInTheDocument();
     expect(within(priya).getByText('Rs.765')).toBeInTheDocument();
-    expect(within(priya).getAllByText(/^Sitter gets: Rs\./).map(n => n.textContent).sort()).toEqual(['Sitter gets: Rs.340', 'Sitter gets: Rs.425']);
+    expect(within(priya).getAllByText(/^Host gets: Rs\./).map(n => n.textContent).sort()).toEqual(['Host gets: Rs.340', 'Host gets: Rs.425']);
     const sunita = screen.getByRole('region', { name: 'Payouts for सुनीता देवी' });
     expect(within(sunita).getByText('Founding')).toBeInTheDocument();
-    expect(within(sunita).getByText('Sitter gets: Rs.300 (Founding — 0% commission)')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Payouts for राम सिंह' })).getByText('Sitter gets: Rs.340')).toBeInTheDocument();
-    expect(screen.getByText('Total due to sitters').parentElement.textContent).toMatch(/Rs\.1,405/);
+    expect(within(sunita).getByText('Host gets: Rs.300 (Founding — 0% commission)')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Payouts for राम सिंह' })).getByText('Host gets: Rs.340')).toBeInTheDocument();
+    expect(screen.getByText('Total due to hosts').parentElement.textContent).toMatch(/Rs\.1,405/);
 
     fireEvent.click(within(priya).getByRole('button', { name: 'Mark all paid (2)' }));
     expect(screen.getByText(/Only do this after you have sent Rs\.765 to Priya Kapoor \(UPI priya@okaxis\)/)).toBeInTheDocument();
@@ -725,7 +725,7 @@ describe('E. Disbursement', () => {
     fireEvent.click(within(parent.container).getByRole('button', { name: /^Past/ }));
     fireEvent.click(within(cardOn(parent, '2026-12-09')).getByText('2026-12-09'));
     fireEvent.click(within(cardOn(parent, '2026-12-09')).getByRole('button', { name: /Add a tip/ }));
-    expect(screen.getByText('Every rupee goes to your sitter. Fursday keeps nothing.')).toBeInTheDocument();
+    expect(screen.getByText('Every rupee goes to your host. Fursday keeps nothing.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Tip Rs\.100/ }));
     expect(await screen.findByText('Rs.100 goes to Priya Kapoor in full, with their payout.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -741,7 +741,7 @@ describe('E. Disbursement', () => {
     await adminTab('Payouts');
     fireEvent.click(await screen.findByRole('button', { name: 'Release now' }, SLOW));
     const priya = await screen.findByRole('region', { name: 'Payouts for Priya Kapoor' }, SLOW);
-    expect(within(priya).getByText('Sitter gets: Rs.440')).toBeInTheDocument();
+    expect(within(priya).getByText('Host gets: Rs.440')).toBeInTheDocument();
     fireEvent.click(within(priya).getByRole('button', { name: 'Mark paid' }));
     await waitFor(() => expect(row('e4').payout_status).toBe('paid'));
     expect(notes(IDS.priyaUser, 'payout_marked')[0].body).toBe('Rs. 440 marked as paid');
@@ -796,7 +796,7 @@ describe('E. Disbursement', () => {
     await adminTab('Payouts');
     const priya = await screen.findByRole('region', { name: 'Payouts for Priya Kapoor' }, SLOW);
     expect(within(priya).getByText(/parent paid Rs\.300/)).toBeInTheDocument();
-    expect(within(priya).getByText('Sitter gets: Rs.340')).toBeInTheDocument();
+    expect(within(priya).getByText('Host gets: Rs.340')).toBeInTheDocument();
   }, 20000);
 
   test('E6: an admin can release a finished job before its 24h hold ends; the sitter herself and the parent cannot', async () => {

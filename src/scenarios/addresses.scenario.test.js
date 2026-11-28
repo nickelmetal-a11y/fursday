@@ -228,7 +228,7 @@ describe('Booking with addresses and zones', () => {
     await walkToPetStep();
     expect(await screen.findByText('Priya Kapoor may not travel this far')).toBeInTheDocument();
     expect(screen.getByText(/they usually cover 3 km/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Choose another sitter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another host' }));
     expect(onChooseSitter).toHaveBeenCalledTimes(1);
     const row = await requestBooking();
     expect(row).toMatchObject({ sitter_id: IDS.priya, address_area: 'Sector 56' });
@@ -249,7 +249,7 @@ describe('Explore by distance', () => {
     db.signInAs(IDS.ananya);
     render(<ExploreScreen city="Gurgaon" onBack={jest.fn()} onNav={jest.fn()} />);
     expect(await screen.findByText('Home · Sector 56')).toBeInTheDocument();
-    expect(screen.getByText('Sitters near you')).toBeInTheDocument();
+    expect(screen.getByText('Hosts near you')).toBeInTheDocument();
     await waitFor(() => expect(shownOrder()).toEqual(['सुनीता देवी', 'राम सिंह', 'Priya Kapoor']));
     expect(screen.getByRole('button', { name: 'Nearest' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(away({ lat: 28.4320, lng: 77.1024 }))).toBeInTheDocument();
@@ -283,7 +283,7 @@ describe('Explore by distance', () => {
     home();
     db.signInAs(IDS.ananya);
     render(<ExploreScreen city="Gurgaon" onBack={jest.fn()} onNav={jest.fn()} />);
-    const toggle = await screen.findByRole('switch', { name: 'Only sitters who come to my area' });
+    const toggle = await screen.findByRole('switch', { name: 'Only hosts who come to my area' });
     await waitFor(() => expect(shownOrder()).toEqual(['सुनीता देवी', 'राम सिंह']));
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);

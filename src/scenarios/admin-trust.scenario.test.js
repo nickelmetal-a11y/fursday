@@ -34,7 +34,7 @@ function cardOf(el, buttonName) {
 async function openAdmin() {
   db.signInAs(IDS.admin);
   render(<AdminPanel />);
-  await screen.findByText(/^Sitters \([1-9]\d*\)$/);
+  await screen.findByText(/^Hosts \([1-9]\d*\)$/);
   await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
 }
 
@@ -82,7 +82,7 @@ describe('Admin trust & safety scenarios', () => {
 
   test('S7c: a sitter with no Aadhaar cannot be approved from the Sitters tab either', async () => {
     await openAdmin();
-    await goTab(/^Sitters \(/);
+    await goTab(/^Hosts \(/);
     const card = cardOf(screen.getByText('Vikram Rao'), /Approve/);
     const approve = within(card).getByRole('button', { name: /Approve/ });
     if (!approve.disabled) {
@@ -96,7 +96,7 @@ describe('Admin trust & safety scenarios', () => {
     await openAdmin();
     const card = cardOf(screen.getByText('Vikram Rao'), /Approve/);
     fireEvent.click(within(card).getByRole('button', { name: 'Reject' }));
-    await screen.findByText('Sitter rejected');
+    await screen.findByText('Host rejected');
 
     expect(db.one('sitter_profiles', { id: IDS.vikram }).status).toBe('rejected');
     expect(notesFor(IDS.vikramUser, 'sitter_rejected')).toHaveLength(1);
@@ -130,9 +130,9 @@ describe('Admin trust & safety scenarios', () => {
     await goTab(/^Payouts \(/);
 
     const priyaCard = cardOf(screen.getByText('FUR-DONE'), 'Mark paid');
-    expect(within(priyaCard).getByText('Sitter gets: Rs.340')).toBeInTheDocument();
+    expect(within(priyaCard).getByText('Host gets: Rs.340')).toBeInTheDocument();
     const sunitaCard = cardOf(screen.getByText('FUR-SUN1'), 'Mark paid');
-    expect(within(sunitaCard).getByText('Sitter gets: Rs.300 (Founding — 0% commission)')).toBeInTheDocument();
+    expect(within(sunitaCard).getByText('Host gets: Rs.300 (Founding — 0% commission)')).toBeInTheDocument();
 
     fireEvent.click(within(priyaCard).getByRole('button', { name: 'Mark paid' }));
     await waitFor(() => expect(db.one('bookings', { id: 'bk-done' }).payout_status).toBe('paid'));
@@ -168,10 +168,10 @@ describe('Admin trust & safety scenarios', () => {
     cleanup();
 
     await openAdmin();
-    await goTab(/^Sitters \(/);
+    await goTab(/^Hosts \(/);
     const card = cardOf(screen.getByText('Priya Kapoor'), /Suspend/);
     fireEvent.click(within(card).getByRole('button', { name: /Suspend/ }));
-    await screen.findByText('Sitter suspended');
+    await screen.findByText('Host suspended');
     expect(db.one('sitter_profiles', { id: IDS.priya }).status).toBe('suspended');
     expect(notesFor(IDS.priyaUser, 'sitter_suspended')).toHaveLength(1);
     cleanup();
@@ -191,7 +191,7 @@ describe('Admin trust & safety scenarios', () => {
     const approve = within(card).getByRole('button', { name: /Approve/ });
     expect(approve).toBeEnabled();
     fireEvent.click(approve);
-    await screen.findByText('Sitter approved ✓');
+    await screen.findByText('Host approved ✓');
 
     const row = db.one('sitter_profiles', { id: IDS.vikram });
     expect(row.status).toBe('active');
@@ -203,7 +203,7 @@ describe('Admin trust & safety scenarios', () => {
   test('S31: A pending sitter is invisible in Explore and cannot pick up work', async () => {
     db.signInAs(IDS.rohit);
     render(<ExploreScreen city="Pune" onBack={jest.fn()} onNav={jest.fn()} />);
-    expect(await screen.findByText('No sitters found')).toBeInTheDocument();
+    expect(await screen.findByText('No hosts found')).toBeInTheDocument();
     expect(screen.queryByText('Vikram Rao')).not.toBeInTheDocument();
     cleanup();
 
@@ -323,7 +323,7 @@ describe('Admin trust & safety scenarios', () => {
       fireEvent.change(screen.getByLabelText('Area'), { target: { value: 'DLF Phase 1' } });
       fireEvent.click(screen.getByRole('option', { name: /DLF Phase 1/ }));
       fireEvent.click(screen.getByText('Continue →'));
-      fireEvent.click(screen.getByText('Send to nearby carers'));
+      fireEvent.click(screen.getByText('Send to nearby hosts'));
       await screen.findByText('Priya Kapoor');
       await screen.findByText('सुनीता देवी');
     } finally {
@@ -337,8 +337,8 @@ describe('Admin trust & safety scenarios', () => {
     const req = db.one('broadcast_requests', { pet_parent_id: IDS.meera });
     expect(req).toMatchObject({ city_id: IDS.gurgaon, service_type: 'walk30', scheduled_time: '7:00 AM', area: 'DLF Phase 1', status: 'open' });
 
-    const priyaCard = cardOf(screen.getByText('Priya Kapoor'), 'Book this sitter');
-    fireEvent.click(within(priyaCard).getByRole('button', { name: 'Book this sitter' }));
+    const priyaCard = cardOf(screen.getByText('Priya Kapoor'), 'Book this host');
+    fireEvent.click(within(priyaCard).getByRole('button', { name: 'Book this host' }));
     await waitFor(() => expect(onSitterAccepted).toHaveBeenCalledTimes(1));
     // App.js navigates on onSitterAccepted; going back as well would undo that.
     expect(onBack).not.toHaveBeenCalled();
@@ -352,7 +352,7 @@ describe('Admin trust & safety scenarios', () => {
 
   test('S38b: The sitter object handed to BookingFlow carries the name BookingFlow displays', async () => {
     const { onSitterAccepted } = await meeraBroadcastsAndGetsTwoOffers();
-    fireEvent.click(within(cardOf(screen.getByText('Priya Kapoor'), 'Book this sitter')).getByRole('button', { name: 'Book this sitter' }));
+    fireEvent.click(within(cardOf(screen.getByText('Priya Kapoor'), 'Book this host')).getByRole('button', { name: 'Book this host' }));
     await waitFor(() => expect(onSitterAccepted).toHaveBeenCalled());
     // App.js passes this straight into <BookingFlow sitter={...}>, which reads sitter.name.
     expect(onSitterAccepted.mock.calls[0][0].name).toBe('Priya Kapoor');
@@ -360,7 +360,7 @@ describe('Admin trust & safety scenarios', () => {
 
   test('S38c: Broadcast offers show the sitter price in rupees', async () => {
     await meeraBroadcastsAndGetsTwoOffers();
-    const priyaCard = cardOf(screen.getByText('Priya Kapoor'), 'Book this sitter');
+    const priyaCard = cardOf(screen.getByText('Priya Kapoor'), 'Book this host');
     expect(within(priyaCard).getByText('Rs.349')).toBeInTheDocument();
   });
 
@@ -416,12 +416,12 @@ describe('Admin trust & safety scenarios', () => {
     db.insert('sitter_pii', { sitter_id: IDS.vikram, aadhaar_number: '123412341234' });
     await openAdmin();
     fireEvent.click(within(cardOf(screen.getByText('Vikram Rao'), /Approve/)).getByRole('button', { name: /Approve/ }));
-    await screen.findByText('Sitter approved ✓');
+    await screen.findByText('Host approved ✓');
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
 
-    await goTab(/^Sitters \(/);
+    await goTab(/^Hosts \(/);
     fireEvent.click(within(cardOf(screen.getByText('Priya Kapoor'), /Suspend/)).getByRole('button', { name: /Suspend/ }));
-    await screen.findByText('Sitter suspended');
+    await screen.findByText('Host suspended');
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
 
     expect(db.rows('admin_audit_logs', { action: 'approve_sitter', resource_id: IDS.vikram, admin_id: IDS.admin, status: 'success' })).toHaveLength(1);
@@ -429,8 +429,8 @@ describe('Admin trust & safety scenarios', () => {
 
     await goTab(/^Audit$/);
     await waitFor(() => expect(screen.queryByText('Loading audit logs...')).not.toBeInTheDocument());
-    expect(screen.getAllByText('Sitter Approved').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Sitter Suspended').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Host Approved').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Host Suspended').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('No audit logs found')).not.toBeInTheDocument();
   });
 
@@ -464,7 +464,7 @@ describe('Admin trust & safety scenarios', () => {
     await openAdmin();
     await goTab(/^Overview$/);
     expect(kpi('Pending')).toBe('1');
-    expect(kpi('Active sitters')).toBe('3');
+    expect(kpi('Active hosts')).toBe('3');
     expect(kpi('Bookings')).toBe('7');
     expect(kpi('GMV')).toBe('Rs.800');
     expect(kpi('Payouts due')).toBe('Rs.680');

@@ -101,7 +101,7 @@ describe('Fursday App - Map First Design & Settings', () => {
   test('shows "Browse sitters on map" button', async () => {
     render(<App />);
     await waitFor(() => {
-      const browseButton = screen.queryByText(/Browse sitters on map/i);
+      const browseButton = screen.queryByText(/Browse hosts on map/i);
       if (browseButton) {
         expect(browseButton).toBeInTheDocument();
       }

@@ -17,7 +17,7 @@ export async function markPayoutsPaid(items) {
     const fields = { payout_status: 'paid', ...(it.tipPaise != null ? { tip_paid_out_paise: it.tipPaise } : null) };
     const { error } = await supabase.from('bookings').update(fields).eq('id', it.id);
     if (error) return { error: error.message };
-    const { error: logError } = await supabase.from('payment_events').insert({ booking_id: it.id, kind: 'paid_out', amount_paise: it.amount * 100, note: "Paid to the sitter's UPI" });
+    const { error: logError } = await supabase.from('payment_events').insert({ booking_id: it.id, kind: 'paid_out', amount_paise: it.amount * 100, note: "Paid to the host's UPI" });
     if (logError) console.error('payment_events paid_out insert failed:', logError.message);
     if (user) await logPayoutMarkedPaid(user.id, it.id, it.amount);
   }
@@ -53,7 +53,7 @@ function WaitingList({ title, subtitle, rows, sitterById, action }) {
         return (
           <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none', background: i % 2 ? color.bg : color.surface }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: font.md, fontWeight: 600 }}>{b.booking_ref} · {sitter?.users?.name || 'Unknown sitter'}</div>
+              <div style={{ fontSize: font.md, fontWeight: 600 }}>{b.booking_ref} · {sitter?.users?.name || 'Unknown host'}</div>
               <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || '—'} · {b.payout_status === 'on_hold' ? 'releases ' + fmtDateTime(b.payout_release_at) : 'parent reported a problem'}</div>
             </div>
             <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
@@ -114,7 +114,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
     }
     const paidRefs = new Set(tipEvents.filter(e => e.booking_id === b.id && e.kind === 'tip_paid').map(e => e.gateway_ref));
     const open = tipEvents.filter(e => e.booking_id === b.id && e.kind === 'tip_unpaid' && !paidRefs.has(e.gateway_ref));
-    const note = "Tip paid to the sitter's UPI";
+    const note = "Tip paid to the host's UPI";
     const rows = open.length ? open.map(e => ({ booking_id: b.id, kind: 'tip_paid', amount_paise: e.amount_paise, gateway_ref: e.gateway_ref, note })) : [{ booking_id: b.id, kind: 'tip_paid', amount_paise: amount, note }];
     const { error } = await supabase.from('payment_events').insert(rows);
     setBusy(false);
@@ -150,8 +150,8 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
     <div style={A.stack(16)}>
       <div style={A.grid(170)}>
         <KpiTile label="Payouts pending" value={jobs} />
-        <KpiTile label="Total due to sitters" value={rs(totalDue)} tone={totalDue ? 'warning' : undefined} />
-        <KpiTile label="Sitters to pay" value={groups.length} />
+        <KpiTile label="Total due to hosts" value={rs(totalDue)} tone={totalDue ? 'warning' : undefined} />
+        <KpiTile label="Hosts to pay" value={groups.length} />
         <KpiTile label="On hold (not due yet)" value={onHold.length} />
         <KpiTile label="Disputed" value={disputed.length} tone={disputed.length ? 'danger' : undefined} />
       </div>
@@ -160,17 +160,17 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
         <span style={A.muted}>Runs daily on its own. Moves payouts to Ready 24h after a completed service, unless the parent reported a problem.</span>
       </div>
       {check && <Notice tone={check.tone} icon={check.tone === 'success' ? 'check' : 'alert'}>{check.text}</Notice>}
-      <SectionHeader title="Ready to pay" subtitle="Pay the sitter's UPI, then mark paid. Only Ready payouts can be marked paid." />
+      <SectionHeader title="Ready to pay" subtitle="Pay the host's UPI, then mark paid. Only Ready payouts can be marked paid." />
       {groups.length > 0 && (
         <Toolbar>
-          <SearchBox label="Search payouts by sitter" value={query} onChange={setQuery} placeholder="Search sitter name or UPI" />
+          <SearchBox label="Search payouts by host" value={query} onChange={setQuery} placeholder="Search host name or UPI" />
         </Toolbar>
       )}
-      {groups.length === 0 && <EmptyState icon="check" title="All payouts up to date" text="Completed jobs that still need paying will appear here, grouped by sitter." />}
-      {groups.length > 0 && shown.length === 0 && <EmptyState icon="search" title="No sitter matches" />}
+      {groups.length === 0 && <EmptyState icon="check" title="All payouts up to date" text="Completed jobs that still need paying will appear here, grouped by host." />}
+      {groups.length > 0 && shown.length === 0 && <EmptyState icon="search" title="No host matches" />}
 
       {shown.map(g => {
-        const name = g.sitter?.users?.name || 'Unknown sitter';
+        const name = g.sitter?.users?.name || 'Unknown host';
         const founding = !!g.sitter?.is_founding_sitter;
         return (
           <section key={g.sitterId || 'unknown'} aria-label={'Payouts for ' + name} style={{ ...ui.card, padding: 0, overflow: 'hidden' }}>
@@ -199,7 +199,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
                   <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || new Date(b.created_at).toLocaleDateString('en-IN')} · parent paid {rsPaise(b.gross_amount_paise)}</div>
                 </div>
                 <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
-                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Sitter gets: Rs.' + net + (founding ? ' (Founding — 0% commission)' : '')}</span>
+                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Host gets: Rs.' + net + (founding ? ' (Founding — 0% commission)' : '')}</span>
                   <button onClick={() => pay([payItem(b, net)])} disabled={busy} style={A.small}>Mark paid</button>
                 </div>
               </div>
@@ -211,20 +211,20 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
       {confirm && (
         <ConfirmDialog title={'Mark ' + confirm.items.length + ' payouts paid?'} confirmLabel={'Yes, mark ' + rs(confirm.total) + ' paid'} busy={busy}
           onCancel={() => setConfirm(null)} onConfirm={() => pay(confirm.items.map(it => payItem(it.booking, it.net)))}>
-          Only do this after you have sent {rs(confirm.total)} to {confirm.sitter?.users?.name || 'this sitter'}{confirm.sitter?.upi_id ? ' (UPI ' + confirm.sitter.upi_id + ')' : ''}. They get one notification for the total.
+          Only do this after you have sent {rs(confirm.total)} to {confirm.sitter?.users?.name || 'this host'}{confirm.sitter?.upi_id ? ' (UPI ' + confirm.sitter.upi_id + ')' : ''}. They get one notification for the total.
         </ConfirmDialog>
       )}
 
       {tips.length > 0 && (
         <section aria-label="Tips to pay" style={{ ...ui.card, padding: 0, overflow: 'hidden' }}>
-          <div style={{ padding: 16, borderBottom: `1px solid ${color.line}` }}><SectionHeader title={'Tips to pay (' + tips.length + ')'} subtitle="Tipped after the job's payout was paid. Send the tip to the sitter's UPI, then mark it paid." /></div>
+          <div style={{ padding: 16, borderBottom: `1px solid ${color.line}` }}><SectionHeader title={'Tips to pay (' + tips.length + ')'} subtitle="Tipped after the job's payout was paid. Send the tip to the host's UPI, then mark it paid." /></div>
           {tips.map((tip, i) => {
             const b = tip.booking;
             const sitter = sitterById[b.sitter_id];
             return (
               <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: font.md, fontWeight: 600 }}>{(b.booking_ref || 'Booking') + ' · ' + (sitter?.users?.name || 'Unknown sitter')}</div>
+                  <div style={{ fontSize: font.md, fontWeight: 600 }}>{(b.booking_ref || 'Booking') + ' · ' + (sitter?.users?.name || 'Unknown host')}</div>
                   <div style={A.muted}>{sitter?.upi_id ? 'UPI ' + sitter.upi_id : 'No UPI on file'}</div>
                 </div>
                 <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>

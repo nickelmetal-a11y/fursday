@@ -40,7 +40,7 @@ const PUNE_PEOPLE = [
     services: [['walk30', 380], ['boarding', 900]] },
   { key: 'pooja', role: 'sitter', status: 'pending', name: 'Pooja Shinde (TEST)', email: 'fursday.test.pooja@example.com', phone: '9860000004',
     area: area('Hinjewadi', '411057', 18.5913, 73.7389), radiusKm: 5, experienceYears: 1,
-    languages: ['English', 'Marathi'], headline: 'New sitter in Hinjewadi and Wakad', highlights: ['Puppies'],
+    languages: ['English', 'Marathi'], headline: 'New host in Hinjewadi and Wakad', highlights: ['Puppies'],
     bio: 'I grew up with dogs and have been walking my neighbours’ dogs in Hinjewadi Phase 1 for a year. Applying to Fursday to do it properly, with photos and updates after every visit.',
     services: [['walk30', 300]] },
   { key: 'kavita', role: 'sitter', status: 'active', provider: 'boarding', name: 'Kavita Rane (TEST)', email: 'fursday.test.kavita@example.com', phone: '9860000005',

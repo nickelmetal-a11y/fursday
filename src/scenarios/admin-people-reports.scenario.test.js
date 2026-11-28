@@ -15,7 +15,7 @@ beforeEach(() => {
 test('S45: People lists everyone with role, and contact is shown only on request', async () => {
   render(<AdminUsers />);
   expect(await screen.findByText('Ananya Sharma')).toBeInTheDocument();
-  expect(screen.getByText('Sitter · pending')).toBeInTheDocument();
+  expect(screen.getByText('Host · pending')).toBeInTheDocument();
   expect(screen.queryByText(/ananya@test.example/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Pet parents' }));
   expect(screen.queryByText('Priya Kapoor')).toBeNull();

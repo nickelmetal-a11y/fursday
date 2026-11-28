@@ -57,7 +57,7 @@ async function parentSendsRequest({ urgent = false } = {}) {
   fireEvent.click(screen.getByText('Continue →'));
   if (urgent) fireEvent.click(screen.getByText('Urgent: first to accept gets it'));
   fireEvent.change(screen.getByLabelText('Max budget (optional)'), { target: { value: '450' } });
-  fireEvent.click(screen.getByText('Send to nearby carers'));
+  fireEvent.click(screen.getByText('Send to nearby hosts'));
   await screen.findByText('Your request');
   return { onSitterAccepted };
 }
@@ -117,7 +117,7 @@ describe('Parent sends one request', () => {
     fireEvent.change(screen.getByLabelText('Area'), { target: { value: 'DLF Phase 1' } });
     fireEvent.click(screen.getByRole('option', { name: /DLF Phase 1/ }));
     fireEvent.click(screen.getByText('Continue →'));
-    fireEvent.click(screen.getByText('Send to nearby carers'));
+    fireEvent.click(screen.getByText('Send to nearby hosts'));
     await screen.findByText(/^Sent to 1 nearby/);
 
     const req = db.one('broadcast_requests', { pet_parent_id: IDS.meera });
@@ -224,7 +224,7 @@ describe('Sitter side', () => {
     seedRequest('req-u', { mode: 'urgent' });
     invite('req-u', IDS.priya);
     await openFeedAs(IDS.priyaUser);
-    expect(await screen.findByText('Urgent: the first carer to accept gets it.')).toBeInTheDocument();
+    expect(await screen.findByText('Urgent: the first host to accept gets it.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Accept at my price/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send a quote' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Suggest another time' })).toBeNull();
@@ -269,7 +269,7 @@ describe('Parent chooses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Distance' }));
     expect(order()).toEqual(['Priya Kapoor', 'सुनीता देवी']);
 
-    fireEvent.click(within(screen.getByRole('article', { name: 'Priya Kapoor' })).getByRole('button', { name: 'Book this sitter' }));
+    fireEvent.click(within(screen.getByRole('article', { name: 'Priya Kapoor' })).getByRole('button', { name: 'Book this host' }));
     await waitFor(() => expect(onSitterAccepted).toHaveBeenCalledTimes(1));
     const [sitter, prefill] = onSitterAccepted.mock.calls[0];
     expect(sitter).toMatchObject({ id: IDS.priya, name: 'Priya Kapoor' });
@@ -312,7 +312,7 @@ describe('Parent chooses', () => {
     db.signInAs(IDS.meera);
     const onSitterAccepted = jest.fn();
     render(<BroadcastRequest city="Gurgaon" requestId="req-x" onBack={jest.fn()} onSitterAccepted={onSitterAccepted} />);
-    expect(await screen.findByText('No one free? Here are the nearest carers')).toBeInTheDocument();
+    expect(await screen.findByText('No one free? Here are the nearest hosts')).toBeInTheDocument();
     expect(screen.getByText('Closed')).toBeInTheDocument();
     const books = await screen.findAllByRole('button', { name: /^Book / });
     expect(books.map(b => b.getAttribute('aria-label'))).toEqual(['Book राम सिंह', 'Book Priya Kapoor', 'Book सुनीता देवी']);

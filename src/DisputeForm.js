@@ -59,7 +59,7 @@ export default function DisputeForm({ booking, sitterName, otherName, reporterRo
         const { data: contact } = await supabase.rpc('get_user_contact', { target_id: reportedUserId });
         const { notifyDisputeFiled } = await import('./notificationService');
         await notifyDisputeFiled(reportedUserId, contact?.[0]?.email, contact?.[0]?.phone,
-          reporterRole === 'sitter' ? 'Sitter' : 'Pet Parent', disputeType, title);
+          reporterRole === 'sitter' ? 'Host' : 'Pet Parent', disputeType, title);
       } catch(notifErr) { console.error('Dispute filed notification failed:', notifErr); }
 
       onDisputeFiled && onDisputeFiled();

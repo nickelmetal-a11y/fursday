@@ -21,7 +21,7 @@ beforeEach(() => {
 async function openAdmin() {
   db.signInAs(IDS.admin);
   render(<AdminPanel />);
-  await screen.findByText(/^Sitters \([1-9]\d*\)$/);
+  await screen.findByText(/^Hosts \([1-9]\d*\)$/);
   await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
 }
 
@@ -131,22 +131,22 @@ describe('Admin: payouts grouped by sitter', () => {
 describe('Admin: filters and the sitter detail drawer', () => {
   test('G4: Sitters can be filtered by city, status and search', async () => {
     await openAdmin();
-    fireEvent.click(screen.getByText(/^Sitters \(/));
-    fireEvent.change(screen.getByLabelText('Filter sitters by city'), { target: { value: 'Pune' } });
+    fireEvent.click(screen.getByText(/^Hosts \(/));
+    fireEvent.change(screen.getByLabelText('Filter hosts by city'), { target: { value: 'Pune' } });
     expect(screen.getByText('Vikram Rao')).toBeInTheDocument();
     expect(screen.queryByText('Priya Kapoor')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Filter sitters by status'), { target: { value: 'active' } });
-    expect(screen.getByText('No sitters match')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Filter sitters by city'), { target: { value: 'all' } });
+    fireEvent.change(screen.getByLabelText('Filter hosts by status'), { target: { value: 'active' } });
+    expect(screen.getByText('No hosts match')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filter hosts by city'), { target: { value: 'all' } });
     expect(screen.getByText('Priya Kapoor')).toBeInTheDocument();
     expect(screen.queryByText('Vikram Rao')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Search sitters'), { target: { value: 'priya' } });
-    expect(within(screen.getByRole('table', { name: 'Sitters' })).getAllByRole('row')).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Search hosts'), { target: { value: 'priya' } });
+    expect(within(screen.getByRole('table', { name: 'Hosts' })).getAllByRole('row')).toHaveLength(2);
   });
 
   test('G5: the sitter drawer shows a masked Aadhaar, services, recent bookings and admin history', async () => {
     await openAdmin();
-    fireEvent.click(screen.getByText(/^Sitters \(/));
+    fireEvent.click(screen.getByText(/^Hosts \(/));
     fireEvent.click(screen.getByRole('button', { name: 'Open Priya Kapoor' }));
     const drawer = screen.getByRole('dialog', { name: 'Priya Kapoor' });
     expect(within(drawer).getByText('XXXX XXXX 3333')).toBeInTheDocument();
@@ -158,7 +158,7 @@ describe('Admin: filters and the sitter detail drawer', () => {
 
     fireEvent.click(within(drawer).getByRole('button', { name: /Give Top Badge/ }));
     await waitFor(() => expect(db.one('sitter_profiles', { id: IDS.priya }).is_top_sitter).toBe(true));
-    expect(await within(screen.getByRole('dialog', { name: 'Priya Kapoor' })).findByText('Top Sitter badge changed')).toBeInTheDocument();
+    expect(await within(screen.getByRole('dialog', { name: 'Priya Kapoor' })).findByText('Top Host badge changed')).toBeInTheDocument();
   });
 
   test('G6: Bookings can be narrowed by city and by a date range', async () => {
@@ -208,7 +208,7 @@ describe('Admin: overview week-over-week', () => {
     expect(await screen.findByText('New bookings')).toBeInTheDocument();
     expect(screen.getByText('GMV completed')).toBeInTheDocument();
     expect(screen.getByText('New parents')).toBeInTheDocument();
-    expect(screen.getByText('New sitters')).toBeInTheDocument();
+    expect(screen.getByText('New hosts')).toBeInTheDocument();
     expect(screen.getAllByText(/vs previous 7 days/).length).toBeGreaterThanOrEqual(5);
     expect(screen.getByText('Needs attention')).toBeInTheDocument();
   });

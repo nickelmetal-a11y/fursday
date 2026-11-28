@@ -41,8 +41,8 @@ test('urgent mode, budget and notes are saved; urgent closes within about 2 hour
   fireEvent.click(continueButton());
   fireEvent.click(screen.getByText('Urgent: first to accept gets it'));
   fireEvent.change(screen.getByLabelText('Max budget (optional)'), { target: { value: '6a00' } });
-  fireEvent.change(screen.getByLabelText('Any notes for sitters?'), { target: { value: 'Bruno pulls on the lead' } });
-  fireEvent.click(screen.getByText('Send to nearby carers'));
+  fireEvent.change(screen.getByLabelText('Any notes for hosts?'), { target: { value: 'Bruno pulls on the lead' } });
+  fireEvent.click(screen.getByText('Send to nearby hosts'));
   await screen.findByText('Your request');
   const req = db.one('broadcast_requests', { pet_parent_id: IDS.ananya });
   expect(req).toMatchObject({ mode: 'urgent', budget_max_paise: 60000, notes: 'Bruno pulls on the lead', area: 'Sector 56', address_pincode: '122011', pet_id: IDS.bruno, scheduled_time: '8:00 AM' });
@@ -55,7 +55,7 @@ test('a saved address is offered first; only a rounded (~1 km) point of it is st
   await toWhereStep();
   expect(screen.getByRole('button', { name: /Home/ })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(continueButton());
-  fireEvent.click(screen.getByText('Send to nearby carers'));
+  fireEvent.click(screen.getByText('Send to nearby hosts'));
   await screen.findByText('Your request');
   expect(db.one('broadcast_requests', { pet_parent_id: IDS.ananya })).toMatchObject({ area: 'Golf Course Road', address_lat: 28.45, address_lng: 77.1, mode: 'compare' });
 });
@@ -72,10 +72,10 @@ test('if the request cannot be saved the parent is told and stays on the form', 
     fireEvent.change(screen.getByLabelText('Area'), { target: { value: 'Sector 56' } });
     fireEvent.click(screen.getByRole('option', { name: /Sector 56/ }));
     fireEvent.click(continueButton());
-    fireEvent.click(screen.getByText('Send to nearby carers'));
+    fireEvent.click(screen.getByText('Send to nearby hosts'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not send your request');
     expect(screen.queryByText('Your request')).toBeNull();
-    await waitFor(() => expect(screen.getByText('Send to nearby carers')).toBeEnabled());
+    await waitFor(() => expect(screen.getByText('Send to nearby hosts')).toBeEnabled());
   } finally {
     supabase.from = realFrom;
   }

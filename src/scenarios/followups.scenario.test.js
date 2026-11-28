@@ -65,7 +65,7 @@ async function adminTab(name) {
   db.signInAs(IDS.admin);
   const view = render(<AdminPanel />);
   const nav = await screen.findByRole('navigation', { name: 'Admin sections' }, SLOW);
-  await within(nav).findByText(/^Sitters \([1-9]\d*\)$/, {}, SLOW);
+  await within(nav).findByText(/^Hosts \([1-9]\d*\)$/, {}, SLOW);
   fireEvent.click(within(nav).getByText(new RegExp('^' + name)));
   return view;
 }
@@ -174,7 +174,7 @@ describe('2. A tip that arrives after the payout is owed, not shown as paid', ()
     await simulateTip('t1', 10000);
     await adminTab('Payouts');
     const priya = await screen.findByRole('region', { name: 'Payouts for Priya Kapoor' }, SLOW);
-    expect(within(priya).getByText('Sitter gets: Rs.440')).toBeInTheDocument();
+    expect(within(priya).getByText('Host gets: Rs.440')).toBeInTheDocument();
     fireEvent.click(within(priya).getByRole('button', { name: 'Mark paid' }));
     await waitFor(() => expect(row('t1').payout_status).toBe('paid'));
     cleanup();

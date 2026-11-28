@@ -81,7 +81,7 @@ describe('sitter profile', () => {
     Object.assign(db.one('sitter_profiles', { id: IDS.priya }), { approved_at: monthsAgo(2), aadhaar_verified_at: monthsAgo(2) });
     await renderAs(IDS.priyaUser, 'Priya Kapoor');
     expect(screen.getByText('Approved')).toBeInTheDocument();
-    expect(screen.getByText('Approved as sitter').nextSibling.textContent).toMatch(/· 2 months$/);
+    expect(screen.getByText('Approved as host').nextSibling.textContent).toMatch(/· 2 months$/);
     expect(screen.getByText('Aadhaar').nextSibling.textContent).toMatch(/^XXXX XXXX X333/);
     expect(screen.queryByText(/111122223333/)).toBeNull();
     expect(screen.getByText('pr•••@okaxis')).toBeInTheDocument();
@@ -91,9 +91,9 @@ describe('sitter profile', () => {
 
   test('a Founding Sitter gets the public badge; commission is not shown on the profile', async () => {
     await renderAs(IDS.sunitaUser, 'सुनीता देवी');
-    expect(screen.queryByText('0% (Founding Sitter)')).toBeNull();
+    expect(screen.queryByText('0% (Founding Host)')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Public/ }));
-    expect(screen.getByText('Founding Sitter')).toBeInTheDocument();
+    expect(screen.getByText('Founding Host')).toBeInTheDocument();
     expect(screen.getByText('Aadhaar verified')).toBeInTheDocument();
   });
 

@@ -5,7 +5,7 @@ import Icon from './ui/Icon';
 import { A, Field, Notice, SectionHeader } from './AdminUI';
 
 const AUDIENCES = [
-  { id: 'sitters', label: 'All active sitters' },
+  { id: 'sitters', label: 'All active hosts' },
   { id: 'parents', label: 'All pet parents' },
   { id: 'everyone', label: 'Everyone' },
 ];
@@ -78,7 +78,7 @@ export default function AdminBroadcast() {
           </select>
         </Field>
         <Field label="Title" htmlFor="broadcast-title" help={title.length + '/80'}>
-          <input id="broadcast-title" aria-label="Title" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} placeholder="Title, e.g. Diwali week: extra sitters available" style={A.input} />
+          <input id="broadcast-title" aria-label="Title" value={title} onChange={e => setTitle(e.target.value)} maxLength={80} placeholder="Title, e.g. Diwali week: extra hosts available" style={A.input} />
         </Field>
         <Field label="Message" htmlFor="broadcast-body" help={body.length + '/300'}>
           <textarea id="broadcast-body" aria-label="Message" value={body} onChange={e => setBody(e.target.value)} maxLength={300} rows={3} placeholder="Message (300 characters max)" style={A.textarea} />

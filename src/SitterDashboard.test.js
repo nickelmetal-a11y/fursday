@@ -192,6 +192,6 @@ describe('SitterDashboard', () => {
     global.__bookings = [makeBooking({ status: 'pending' })];
     render(<SitterDashboard onBack={() => {}} city="Gurgaon" />);
     fireEvent.click(await screen.findByText('Decline'));
-    await waitFor(() => expect(updateCalls).toContainEqual(expect.objectContaining({ status: 'cancelled', cancellation_reason: 'Declined by sitter' })));
+    await waitFor(() => expect(updateCalls).toContainEqual(expect.objectContaining({ status: 'cancelled', cancellation_reason: 'Declined by host' })));
   });
 });

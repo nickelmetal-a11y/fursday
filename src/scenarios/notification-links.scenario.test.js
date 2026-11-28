@@ -37,7 +37,7 @@ afterEach(cleanup);
 test('a sitter tapping "New request near you" lands on the Nearby requests tab', async () => {
   notify(IDS.priyaUser, 'broadcast_request', 'New request near you');
   await openApp(IDS.priyaUser);
-  fireEvent.click(await screen.findByText('Switch to sitter mode', {}, SLOW));
+  fireEvent.click(await screen.findByText('Switch to host mode', {}, SLOW));
   await screen.findByRole('button', { name: /^Open requests \(\d+\)$/ }, SLOW);
   await tapNotification('New request near you');
   expect(await screen.findByRole('button', { name: /^Open requests/, pressed: true }, SLOW)).toBeInTheDocument();
@@ -47,7 +47,7 @@ test('a sitter tapping "New request near you" lands on the Nearby requests tab',
 test('a sitter tapping a sitter notification from the parent Home switches into sitter mode', async () => {
   notify(IDS.priyaUser, 'booking_request', 'New booking request');
   await openApp(IDS.priyaUser);
-  await screen.findByText('Switch to sitter mode', {}, SLOW);
+  await screen.findByText('Switch to host mode', {}, SLOW);
   await tapNotification('New booking request');
   expect(await screen.findByRole('button', { name: /^New \(\d+\)$/, pressed: true }, SLOW)).toBeInTheDocument();
 }, 30000);

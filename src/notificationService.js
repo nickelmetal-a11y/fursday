@@ -69,7 +69,7 @@ export const notifySitterArriving = async (petParentId, sitterName, status) => {
     petParentId,
     isArrived ? 'sitter_arrived' : 'sitter_on_way',
     isArrived ? `${sitterName} has arrived` : `${sitterName} is on the way`,
-    isArrived ? 'Your sitter is at the location now.' : 'Your sitter is heading over for the booking.'
+    isArrived ? 'Your host is at the location now.' : 'Your host is heading over for the booking.'
   );
 };
 
@@ -132,7 +132,7 @@ export const notifyBookingReminder12h = async (sitterId, sitterPhone, petParentI
 
 export const notifyBookingReminder1h = async (sitterId, sitterPhone, petParentId, petParentPhone, petName, sitterName, dateTime) => {
   await createNotification(sitterId, 'booking_reminder_1h', '🚶 Walk Starting Soon', `${petName}'s walk is in 1 hour at ${dateTime}. Please be ready!`);
-  await createNotification(petParentId, 'booking_reminder_1h', '🚶 Sitter Arriving Soon', `${sitterName} will arrive in about 1 hour for ${petName}'s walk`);
+  await createNotification(petParentId, 'booking_reminder_1h', '🚶 Walker Arriving Soon', `${sitterName} will arrive in about 1 hour for ${petName}'s walk`);
 };
 
 export const notifyWeeklyEarnings = async (sitterId, sitterEmail, sitterPhone, weeklyEarnings, walkCount, avgRating) => {
@@ -162,7 +162,7 @@ export const notifyResponseTimeout = async (sitterId, sitterPhone, petParentName
 };
 
 export const notifySitterUnavailable = async (petParentId, petParentEmail, petParentPhone, sitterName, bookingDate) => {
-  await createNotification(petParentId, 'sitter_unavailable', '❌ Sitter Unavailable', `${sitterName} is no longer available for ${bookingDate}. Please book another sitter.`);
+  await createNotification(petParentId, 'sitter_unavailable', '❌ Host Unavailable', `${sitterName} is no longer available for ${bookingDate}. Please book another host.`);
 };
 
 export const notifyReferralBonusPaid = async (userId, userEmail, userPhone, bonusAmount, referredName) => {

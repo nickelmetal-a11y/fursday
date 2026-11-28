@@ -5,7 +5,7 @@ import { A, Field, Notice, SectionHeader, Skeleton } from './AdminUI';
 
 const FIELDS = [
   { key: 'support_phone', label: 'Support phone', help: 'Called from the SOS button and Help in the app.' },
-  { key: 'support_whatsapp', label: 'Support WhatsApp', help: 'Opened by WhatsApp help and the sitter SOS.' },
+  { key: 'support_whatsapp', label: 'Support WhatsApp', help: 'Opened by WhatsApp help and the host SOS.' },
 ];
 
 // Read by apply_referral_code (migration 035) when someone redeems a code.
@@ -92,7 +92,7 @@ export default function AdminSettings() {
   return (
     <div style={{ maxWidth: 560, ...A.stack(16) }}>
       <section style={{ ...ui.card, ...A.stack(16) }}>
-        <SectionHeader title="Support contact" subtitle="Shown to parents and sitters wherever the app offers help." />
+        <SectionHeader title="Support contact" subtitle="Shown to parents and hosts wherever the app offers help." />
         {FIELDS.map(f => input(f, 'tel'))}
         {message && <Notice tone={message.error ? 'danger' : 'success'} icon={message.error ? 'alert' : 'check'}>{message.text}</Notice>}
         <button onClick={save} disabled={saving} style={{ ...A.primary, alignSelf: 'flex-start', ...(saving ? { opacity: 0.6 } : null) }}>

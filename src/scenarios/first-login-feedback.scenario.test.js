@@ -48,7 +48,7 @@ describe('one-screen parent signup', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Offer pet care and earn/ }));
     expect(screen.queryByLabelText("Your pet's name (optional)")).toBeNull();
     expect(screen.getByText(/Only they need documents/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Continue to sitter signup →'));
+    fireEvent.click(screen.getByText('Continue to host signup →'));
     expect(await screen.findByText('Sitter signup screen')).toBeInTheDocument();
     expect(db.rows('pet_profiles', { user_id: NEW_USER.id })).toHaveLength(0);
   });

@@ -123,7 +123,7 @@ describe('PaymentScreen', () => {
     expect(updateCalls).toHaveLength(0);
     expect(await screen.findByText('Payment done!')).toBeInTheDocument();
     expect(screen.getByText(/Rs\.349 is held safely\. You are only charged when Priya accepts/)).toBeInTheDocument();
-    expect(screen.getByText('Waiting for sitter')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for host')).toBeInTheDocument();
     expect(onSuccess).toHaveBeenCalledWith('pay_123', expect.objectContaining({ payment_status: 'authorized' }));
     expect(notifyBookingConfirmedMock).not.toHaveBeenCalled();
   });

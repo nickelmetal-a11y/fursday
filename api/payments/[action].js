@@ -30,7 +30,7 @@ async function asSitterOrAdmin(req, b) {
   const caller = await L.callerFrom(req);
   if (caller.id && caller.id === await L.sitterUserId(b)) return { caller, admin: false };
   if (await L.isAdmin(caller)) return { caller, admin: true };
-  throw new L.HttpError(403, 'Only this booking\'s sitter can do that', 'forbidden');
+  throw new L.HttpError(403, 'Only this booking\'s host can do that', 'forbidden');
 }
 // A voided hold can be paid again if the booking is still going ahead.
 const unpaid = (b) => !b.payment_status || ['unpaid', 'pending', 'voided'].includes(b.payment_status);
@@ -49,7 +49,7 @@ async function payable(caller, ids) {
   if (list.some(b => b.pet_parent_id !== caller.id)) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
   if (list.some(b => !['pending', 'confirmed'].includes(b.status))) throw new L.HttpError(409, 'This booking can no longer be paid', 'bad_state');
   if (list.some(b => !unpaid(b))) throw new L.HttpError(409, 'This booking is already paid', 'already_paid');
-  if (new Set(list.map(b => b.sitter_id)).size > 1) throw new L.HttpError(400, 'Bookings paid together must be with the same sitter', 'mixed_sitters');
+  if (new Set(list.map(b => b.sitter_id)).size > 1) throw new L.HttpError(400, 'Bookings paid together must be with the same host', 'mixed_sitters');
   return list;
 }
 
@@ -91,7 +91,7 @@ async function addTip(b, amount, ref, mode) {
   const done = await L.rest('payment_events?select=id&kind=eq.tipped&gateway_ref=eq.' + encodeURIComponent(ref));
   const fresh = await L.loadBooking(b.id);
   if (done?.length) return fresh;
-  await L.rest('payment_events', 'POST', { booking_id: b.id, kind: 'tipped', amount_paise: amount, gateway_ref: ref, note: mode === 'simulated' ? 'Simulated test tip' : 'Tip for the sitter' }, 'return=minimal');
+  await L.rest('payment_events', 'POST', { booking_id: b.id, kind: 'tipped', amount_paise: amount, gateway_ref: ref, note: mode === 'simulated' ? 'Simulated test tip' : 'Tip for the host' }, 'return=minimal');
   const updated = await L.updateBooking(b.id, { tip_paise: (fresh.tip_paise || 0) + amount, sitter_payout_paise: (fresh.sitter_payout_paise || 0) + amount });
   if (fresh.payout_status === 'paid') await L.logEvent(b.id, 'tip_unpaid', amount, ref, 'The payout was already paid: pay this tip separately');
   await L.notify(await L.sitterUserId(b), 'tip_received', 'You got a ' + rupees(amount) + ' tip',
@@ -208,7 +208,7 @@ const actions = {
     const b = await L.loadBooking(body.booking_id);
     await asSitterOrAdmin(req, b);
     if (b.status === 'completed') throw new L.HttpError(409, 'A completed booking is paid out, not released', 'bad_state');
-    const reason = String(body.reason || 'The sitter could not take this booking').slice(0, 300);
+    const reason = String(body.reason || 'The host could not take this booking').slice(0, 300);
     const { booking, outcome } = await L.releaseFully(b, reason);
     return { ...result(booking), outcome };
   },
@@ -281,7 +281,7 @@ const actions = {
       }
       const stale = b.status === 'pending' && b.paid_at && now - new Date(b.paid_at).getTime() > L.NO_REPLY_HOURS * L.HOUR;
       if (!stale && b.status !== 'cancelled') continue;
-      try { await L.releaseFully(b, stale ? 'The sitter did not reply within 24 hours' : 'Booking cancelled'); out.voided++; }
+      try { await L.releaseFully(b, stale ? 'The host did not reply within 24 hours' : 'Booking cancelled'); out.voided++; }
       catch (e) { out.errors.push((b.booking_ref || b.id) + ': ' + e.message); }
     }
 
@@ -306,7 +306,7 @@ const actions = {
           continue;
         }
         if (b.payout_status === 'on_hold' && b.payout_release_at && new Date(b.payout_release_at).getTime() > now) continue;
-        await releasePayout(b, 'Ready to pay the sitter');
+        await releasePayout(b, 'Ready to pay the host');
         out.released++;
       } catch (e) { out.errors.push((b.booking_ref || b.id) + ': ' + e.message); }
     }

@@ -8,7 +8,7 @@ const LINKS_API = 'https://fursday.vercel.app/api/test-login-links';
 
 export const whatsappMessage = (a) => [
   '🐾 Fursday test login',
-  a.name + ' (' + (a.role === 'sitter' ? 'sitter' + (a.sitterStatus && a.sitterStatus !== 'active' ? ', ' + a.sitterStatus : '') : 'pet parent') + ')',
+  a.name + ' (' + (a.role === 'sitter' ? 'host' + (a.sitterStatus && a.sitterStatus !== 'active' ? ', ' + a.sitterStatus : '') : 'pet parent') + ')',
   '',
   'Tap this link on your phone to sign in. It works once and expires in 24 hours:',
   a.link,
@@ -53,7 +53,7 @@ function TestLogins() {
         <div key={a.email} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? `1px solid ${color.line}` : 'none', flexWrap: 'wrap' }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: font.md, fontWeight: 600 }}>{a.name}</div>
-            <div style={A.muted}>{a.role === 'sitter' ? 'Sitter' + (a.sitterStatus ? ' · ' + a.sitterStatus : '') : 'Pet parent'} · {a.email}</div>
+            <div style={A.muted}>{a.role === 'sitter' ? 'Host' + (a.sitterStatus ? ' · ' + a.sitterStatus : '') : 'Pet parent'} · {a.email}</div>
             {a.error && <div style={{ fontSize: font.sm, color: color.danger }}>{a.error}</div>}
           </div>
           {a.link && (
@@ -96,7 +96,7 @@ export function TestData() {
         subtitle="Creates or completes TEST accounts only (@example.com). Running it again reuses what exists."
         action={<>
           <button onClick={() => run('pune')} disabled={!!busy} style={{ ...A.small, ...(busy ? { opacity: 0.6 } : null) }}>{busy === 'pune' ? 'Creating…' : 'Create Pune test accounts'}</button>
-          <button onClick={() => run('profiles')} disabled={!!busy} style={{ ...A.smallPrimary, ...(busy ? { opacity: 0.6 } : null) }}>{busy === 'profiles' ? 'Filling profiles…' : 'Complete test sitter profiles'}</button>
+          <button onClick={() => run('profiles')} disabled={!!busy} style={{ ...A.smallPrimary, ...(busy ? { opacity: 0.6 } : null) }}>{busy === 'profiles' ? 'Filling profiles…' : 'Complete test host profiles'}</button>
         </>} />
       {error && <Notice tone="danger" icon="alert">{error}</Notice>}
       {result && (
@@ -173,7 +173,7 @@ export default function AdminUsers() {
 
   const columns = [
     { key: 'name', label: 'Name', render: u => <span style={{ fontWeight: 600 }}>{u.name || '—'}</span> },
-    { key: 'role', label: 'Role', nowrap: true, render: u => (sitterByUser[u.id] ? <span>{'Sitter · ' + sitterByUser[u.id].status}</span> : <span>Pet parent</span>) },
+    { key: 'role', label: 'Role', nowrap: true, render: u => (sitterByUser[u.id] ? <span>{'Host · ' + sitterByUser[u.id].status}</span> : <span>Pet parent</span>) },
     { key: 'joined', label: 'Joined', nowrap: true, render: u => fmtDate(u.created_at) },
     { key: 'bookings', label: 'Bookings', align: 'right', render: u => bookingCounts[u.id] || 0 },
     { key: 'contact', label: 'Contact', render: u => {
@@ -210,7 +210,7 @@ export default function AdminUsers() {
         <Toolbar>
           <SearchBox label="Search people" value={query} onChange={setQuery} placeholder="Search by name" />
           <ChipGroup label="Filter by role" value={role} onChange={setRole}
-            options={[{ id: 'all', label: 'Everyone' }, { id: 'parent', label: 'Pet parents' }, { id: 'sitter', label: 'Sitters' }]} />
+            options={[{ id: 'all', label: 'Everyone' }, { id: 'parent', label: 'Pet parents' }, { id: 'sitter', label: 'Hosts' }]} />
         </Toolbar>
         {filtered.length === 0 ? <EmptyState icon="users" title="Nobody matches" /> : <>
           <DataTable label="People" columns={columns} rows={paged.visible} />

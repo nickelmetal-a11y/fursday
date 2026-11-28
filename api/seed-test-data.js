@@ -193,7 +193,7 @@ async function enrichProfiles(authUsers, notes) {
   const counters = {};
 
   await Promise.all(sitters.map(async (s) => {
-    const name = nameOf[s.user_id] || 'Sitter';
+    const name = nameOf[s.user_id] || 'Host';
     const city = cityOf[s.city_id] === 'Pune' ? 'Pune' : 'Gurgaon';
     const hindi = /[ऀ-ॿ]/.test(name);
     const pool = PROFILE_POOL[city][hindi ? 'hi' : 'en'];

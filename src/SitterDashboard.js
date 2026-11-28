@@ -155,7 +155,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     if (!b.pet_parent_id) return;
     try {
       const { notifySitterArriving } = await import('./notificationService');
-      await notifySitterArriving(b.pet_parent_id, sitterProfile?.users?.name || 'Your sitter', status);
+      await notifySitterArriving(b.pet_parent_id, sitterProfile?.users?.name || 'Your host', status);
       setArrivalStatus(prev => ({ ...prev, [b.id]: status }));
     } catch (err) { alert(tr('sitter_errSendUpdate') + (err.message || err)); }
   };
@@ -194,10 +194,10 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
   };
 
   const declineBooking = async (b) => {
-    const { error } = await supabase.from('bookings').update({ status: 'cancelled', cancellation_reason: 'Declined by sitter', cancelled_at: new Date().toISOString() }).eq('id', b.id);
+    const { error } = await supabase.from('bookings').update({ status: 'cancelled', cancellation_reason: 'Declined by host', cancelled_at: new Date().toISOString() }).eq('id', b.id);
     if (error) { alert(tr('sitter_errDecline') + error.message); return; }
-    if (moneyInHand(b)) await releaseHold(b.id, 'Declined by sitter').catch(e => console.error('Hold not released yet:', e.message));
-    await notifyParent(b, 'booking_declined', sitterName() + ' could not take this booking', 'Try another sitter in Explore, or post a request to all sitters.');
+    if (moneyInHand(b)) await releaseHold(b.id, 'Declined by host').catch(e => console.error('Hold not released yet:', e.message));
+    await notifyParent(b, 'booking_declined', sitterName() + ' could not take this booking', 'Try another host in Explore, or post a request to all hosts.');
     loadData();
   };
 
@@ -207,11 +207,11 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     if (!reason) return;
     const paid = moneyInHand(b);
     const { error } = await supabase.from('bookings').update({
-      status: 'cancelled', cancellation_reason: 'Sitter: ' + reason, cancelled_at: new Date().toISOString(),
+      status: 'cancelled', cancellation_reason: 'Host: ' + reason, cancelled_at: new Date().toISOString(),
       refund_percentage: paid ? 100 : 0, refund_amount_paise: paid ? (b.gross_amount_paise || 0) : 0,
     }).eq('id', b.id);
     if (error) { alert(tr('sitter_errCancel') + error.message); return; }
-    if (paid) await releaseHold(b.id, 'Sitter: ' + reason).catch(e => console.error('Refund not sent yet:', e.message));
+    if (paid) await releaseHold(b.id, 'Host: ' + reason).catch(e => console.error('Refund not sent yet:', e.message));
     await notifyParent(b, 'booking_cancelled', sitterName() + ' cancelled the booking', reason + (paid ? ' You will get a full refund.' : ''));
     loadData();
   };
@@ -259,7 +259,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
         booking.pet_parent_id,
         parentData?.phone,
         petData?.name || 'Your pet',
-        sitterProfile?.users?.name || 'Sitter'
+        sitterProfile?.users?.name || 'Host'
       );
     } catch(notifErr) { console.error('Walk start notification failed:', notifErr); }
 
@@ -285,7 +285,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
         parentData?.email,
         parentData?.phone,
         petData?.name || 'Your pet',
-        sitterProfile?.users?.name || 'Sitter'
+        sitterProfile?.users?.name || 'Host'
       );
     } catch(notifErr) { console.error('Walk complete notification failed:', notifErr); }
 
@@ -688,7 +688,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
 
       {supportWa && (
         <div style={{ padding: '4px 16px 16px' }}>
-          <button type="button" onClick={() => openWhatsAppSupport(supportWa, 'Hi Fursday, I am a sitter and need help with')}
+          <button type="button" onClick={() => openWhatsAppSupport(supportWa, 'Hi Fursday, I am a Fursday host and need help with')}
             style={{ width: '100%', fontFamily: 'inherit', textAlign: 'left', border: `1px solid ${color.line}`, minHeight: 44, background: color.surface, borderRadius: radius.lg, padding: 12, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}>
             <span style={{ ...ui.iconTile, width: 40, height: 40 }}><Icon name="message" size={19} /></span>
             <div style={{ flex: 1, fontSize: font.md, fontWeight: 600, color: color.ink }}>{tr('needHelp')}</div>

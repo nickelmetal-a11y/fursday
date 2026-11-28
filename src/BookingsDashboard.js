@@ -146,7 +146,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                 user.id,
                 user.email,
                 user.phone,
-                booking.sitter_profiles?.users?.name || 'Sitter',
+                booking.sitter_profiles?.users?.name || 'Host',
                 booking.booking_ref
               );
               // Mark as alerted to avoid duplicate notifications
@@ -549,9 +549,9 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
             </div>
             <div style={{ fontSize:13, color:color.muted, marginBottom:16 }}>{tr('bookings_reportIntro')}</div>
             {[
-              { key:'bookings_reasonLate', text:'Sitter was late or no-show' },
+              { key:'bookings_reasonLate', text:'Host was late or no-show' },
               { key:'bookings_reasonCare', text:'Pet was not cared for properly' },
-              { key:'bookings_reasonRude', text:'Sitter was rude or unprofessional' },
+              { key:'bookings_reasonRude', text:'Host was rude or unprofessional' },
               { key:'bookings_reasonSafety', text:'Safety concern during walk' },
               { key:'bookings_reasonOtherIssue', text:'Other issue' },
             ].map(reason => {

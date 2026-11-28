@@ -123,7 +123,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
       try {
         if (booking?.recipientUserId) {
           const { data: senderProfile } = await supabase.from('users').select('name').eq('id', user?.id).single();
-          const senderName = senderProfile?.name || (userType === 'sitter' ? 'Your sitter' : 'Pet parent');
+          const senderName = senderProfile?.name || (userType === 'sitter' ? 'Your host' : 'Pet parent');
           const { notifyMessageReceived } = await import('./notificationService');
           await notifyMessageReceived(booking.recipientUserId, null, senderName, booking.id);
         }

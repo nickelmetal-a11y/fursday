@@ -64,13 +64,13 @@ function addBoardingHost(extra = {}) {
 async function openApp(userId = null) {
   db.signInAs(userId);
   const view = render(<App />);
-  await screen.findByText('Top sitters near you', {}, SLOW);
+  await screen.findByText('Top hosts near you', {}, SLOW);
   return view;
 }
 
 async function openSitterJobs(userId) {
   const view = await openApp(userId);
-  fireEvent.click(await screen.findByRole('button', { name: /^Switch to sitter mode/ }, SLOW));
+  fireEvent.click(await screen.findByRole('button', { name: /^Switch to host mode/ }, SLOW));
   await screen.findByRole('button', { name: /^New \(/ }, SLOW);
   await waitFor(() => expect(screen.queryByText('Loading your jobs...')).toBeNull(), SLOW);
   await settle();
@@ -95,7 +95,7 @@ function exploreCard(name) {
 
 async function openExploreTile(tile, firstName) {
   click(tile);
-  expect(await screen.findByRole('heading', { name: 'Sitters near you' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Hosts near you' })).toBeInTheDocument();
   await screen.findByText(firstName, {}, SLOW);
 }
 
@@ -184,14 +184,14 @@ describe('A. Parent booking journeys', () => {
     expect(window.alert).not.toHaveBeenCalled();
 
     click('Back to home 🐾');
-    expect(await screen.findByText('Top sitters near you')).toBeInTheDocument();
+    expect(await screen.findByText('Top hosts near you')).toBeInTheDocument();
     nav('Bookings');
     expect(await screen.findByText('Waiting for Priya Kapoor to accept')).toBeInTheDocument();
   }, 60000);
 
   test('A1: the Explore service chip carries into checkout; switching to "All" asks for the service again', async () => {
     await openApp(IDS.ananya);
-    await openExploreTile('Daycare', 'No sitters found');
+    await openExploreTile('Daycare', 'No hosts found');
     expect(screen.getByRole('button', { name: 'Daycare' })).toHaveAttribute('aria-pressed', 'true');
     click('All');
     fireEvent.click(within(exploreCard('राम सिंह')).getByRole('button', { name: 'Request booking' }));
@@ -237,7 +237,7 @@ describe('A. Parent booking journeys', () => {
     db.one('users', { id: IDS.ananya }).email = TEST_EMAIL;
     await openApp(IDS.ananya);
     fireEvent.click(await screen.findByRole('button', { name: 'Book now' }, SLOW));
-    expect(await screen.findByRole('heading', { name: 'Sitters near you' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hosts near you' })).toBeInTheDocument();
     await screen.findByText('सुनीता देवी', {}, SLOW);
     fireEvent.click(within(exploreCard('सुनीता देवी')).getByRole('button', { name: 'Request booking' }));
     fireEvent.click(await screen.findByText('Request a walker'));
@@ -327,7 +327,7 @@ describe('A. Parent booking journeys', () => {
     expect(createOrders()).toHaveLength(0);
     expect(screen.queryByText(/test payment/)).toBeNull();
     click('Back to home 🐾');
-    expect(await screen.findByText('Top sitters near you')).toBeInTheDocument();
+    expect(await screen.findByText('Top hosts near you')).toBeInTheDocument();
   }, 60000);
 
   test("A8: from a Home \"Book\" button, the sitter's weekend and blocked days can't be picked", async () => {

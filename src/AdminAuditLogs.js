@@ -5,12 +5,12 @@ import Icon from './ui/Icon';
 import { A, Badge, ChipGroup, DataTable, EmptyState, LoadMore, SearchBox, Skeleton, Toolbar, TONE, fmtDateTime, humanize, usePaged } from './AdminUI';
 
 const ACTIONS = {
-  approve_sitter: { label: 'Sitter Approved', icon: 'check' },
-  reject_sitter: { label: 'Sitter Rejected', icon: 'close' },
-  suspend_sitter: { label: 'Sitter Suspended', icon: 'pause' },
-  reinstate_sitter: { label: 'Sitter Reinstated', icon: 'play' },
+  approve_sitter: { label: 'Host Approved', icon: 'check' },
+  reject_sitter: { label: 'Host Rejected', icon: 'close' },
+  suspend_sitter: { label: 'Host Suspended', icon: 'pause' },
+  reinstate_sitter: { label: 'Host Reinstated', icon: 'play' },
   request_sitter_changes: { label: 'Changes Requested', icon: 'edit' },
-  toggle_top_sitter: { label: 'Top Sitter Badge', icon: 'star' },
+  toggle_top_sitter: { label: 'Top Host Badge', icon: 'star' },
   mark_payout_paid: { label: 'Payout Marked', icon: 'wallet' },
   admin_cancel_booking: { label: 'Booking Cancelled', icon: 'close' },
   admin_reassign_booking: { label: 'Booking Reassigned', icon: 'repeat' },

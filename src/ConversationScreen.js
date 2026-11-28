@@ -96,7 +96,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
         const to = await recipientId(conv);
         if (to) {
           const { data: mine } = await supabase.from('users').select('name').eq('id', me.id).maybeSingle();
-          const from = mine?.name || (isSitter ? 'Your sitter' : 'A pet parent');
+          const from = mine?.name || (isSitter ? 'Your host' : 'A pet parent');
           await createNotification(to, 'conversation_message', 'New message from ' + from, body.length > 120 ? body.slice(0, 120) + '…' : body, 'conversation:' + conv.id);
         }
       } catch (notifErr) { console.error('Conversation notification failed:', notifErr); }

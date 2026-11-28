@@ -7,7 +7,7 @@ const IN_HAND = ['authorized', 'held', 'paid'];
 // Pure function so it is easy to test and reason about.
 export function attentionItems({ bookings = [], sitters = [], disputes = [], deletions = [], now = new Date() }) {
   const items = [];
-  const nameOf = (sitterId) => sitters.find(s => s.id === sitterId)?.users?.name || 'Sitter';
+  const nameOf = (sitterId) => sitters.find(s => s.id === sitterId)?.users?.name || 'Host';
   const t = now.getTime();
 
   bookings.forEach(b => {
@@ -20,7 +20,7 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
       items.push({ level: 'critical', kind: 'running_long', bookingId: b.id, title: 'Running long: ' + ref, detail: 'Started ' + Math.round((t - new Date(b.start_verified_at).getTime()) / HOUR) + 'h ago and still not marked complete.' });
     }
     if (b.status === 'pending' && b.created_at && t - new Date(b.created_at).getTime() > 2 * HOUR) {
-      items.push({ level: 'warning', kind: 'no_reply', bookingId: b.id, title: 'Sitter has not replied: ' + ref, detail: nameOf(b.sitter_id) + ' has not accepted or declined for ' + Math.round((t - new Date(b.created_at).getTime()) / HOUR) + 'h. Consider reassigning.' });
+      items.push({ level: 'warning', kind: 'no_reply', bookingId: b.id, title: 'Host has not replied: ' + ref, detail: nameOf(b.sitter_id) + ' has not accepted or declined for ' + Math.round((t - new Date(b.created_at).getTime()) / HOUR) + 'h. Consider reassigning.' });
     }
     if (b.status === 'confirmed' && !IN_HAND.includes(b.payment_status) && !Number.isNaN(start) && start - t < 24 * HOUR && start > t) {
       items.push({ level: 'warning', kind: 'unpaid_soon', bookingId: b.id, title: 'Unpaid, starts soon: ' + ref, detail: 'Starts in ' + Math.max(1, Math.round((start - t) / HOUR)) + 'h and the parent has not paid.' });
@@ -38,7 +38,7 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
     items.push({ level: 'warning', kind: 'dispute_sla', disputeId: d.id, title: 'Dispute waiting: ' + (d.title || 'untitled'), detail: 'Open for ' + Math.round((t - new Date(d.created_at).getTime()) / (24 * HOUR)) + ' days; Terms promise a decision within 72h.' });
   });
   sitters.filter(s => s.status === 'pending' && s.created_at && t - new Date(s.created_at).getTime() > 48 * HOUR).forEach(s => {
-    items.push({ level: 'info', kind: 'review_waiting', sitterId: s.id, title: 'Application waiting: ' + (s.users?.name || 'sitter'), detail: 'Applied ' + Math.round((t - new Date(s.created_at).getTime()) / (24 * HOUR)) + ' days ago. Sitters are told to expect 24–48h.' });
+    items.push({ level: 'info', kind: 'review_waiting', sitterId: s.id, title: 'Application waiting: ' + (s.users?.name || 'host'), detail: 'Applied ' + Math.round((t - new Date(s.created_at).getTime()) / (24 * HOUR)) + ' days ago. Hosts are told to expect 24–48h.' });
   });
   deletions.filter(d => d.status === 'requested' && t - new Date(d.requested_at).getTime() > 25 * 24 * HOUR).forEach(d => {
     items.push({ level: 'critical', kind: 'deletion_due', title: 'Account deletion due', detail: 'Requested ' + Math.round((t - new Date(d.requested_at).getTime()) / (24 * HOUR)) + ' days ago; must be done within 30.' });
@@ -129,9 +129,9 @@ export function weekOverWeek({ bookings = [], sitters = [], users = [], now = ne
 export function sitterScorecard(sitter, bookings = []) {
   const mine = bookings.filter(b => b.sitter_id === sitter.id);
   const completed = mine.filter(b => b.status === 'completed').length;
-  const sitterCancelled = mine.filter(b => b.status === 'cancelled' && /^(Sitter:|Declined by sitter)/.test(b.cancellation_reason || '')).length;
+  const sitterCancelled = mine.filter(b => b.status === 'cancelled' && /^(Sitter:|Host:|Declined by (sitter|host))/.test(b.cancellation_reason || '')).length;
   const responded = mine.filter(b => b.status !== 'pending').length;
-  const declined = mine.filter(b => (b.cancellation_reason || '') === 'Declined by sitter').length;
+  const declined = mine.filter(b => /^Declined by (sitter|host)$/.test(b.cancellation_reason || '')).length;
   const acceptanceRate = responded ? Math.round(((responded - declined) / responded) * 100) : null;
   const cancelRate = mine.length ? Math.round((sitterCancelled / mine.length) * 100) : 0;
   const rating = Number(sitter.avg_rating || sitter.rating || 0);

@@ -156,7 +156,7 @@ describe('Pune: sitter jobs', () => {
     fireEvent.change(screen.getByLabelText('Area'), { target: { value: 'Baner' } });
     fireEvent.click(screen.getByRole('option', { name: /Baner/ }));
     fireEvent.click(screen.getByText('Continue →'));
-    fireEvent.click(screen.getByText('Send to nearby carers'));
+    fireEvent.click(screen.getByText('Send to nearby hosts'));
     await waitFor(() => expect(db.rows('broadcast_requests', { pet_parent_id: PUNE.sneha })).toHaveLength(1));
     expect(db.rows('broadcast_requests', { pet_parent_id: PUNE.sneha })[0]).toMatchObject({ city_id: IDS.pune, area: 'Baner', address_pincode: '411045' });
   });
@@ -211,7 +211,7 @@ describe('Pune: admin', () => {
   async function openAdmin() {
     db.signInAs(IDS.admin);
     render(<AdminPanel />);
-    await screen.findByText(/^Sitters \([1-9]\d*\)$/);
+    await screen.findByText(/^Hosts \([1-9]\d*\)$/);
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
   }
 
@@ -229,9 +229,9 @@ describe('Pune: admin', () => {
     await openAdmin();
     fireEvent.click(screen.getByText(/^Payouts \(/));
     const omkarCard = cardOf(screen.getByText('PUN-DONE'), 'Mark paid');
-    expect(within(omkarCard).getByText('Sitter gets: Rs.383')).toBeInTheDocument();
+    expect(within(omkarCard).getByText('Host gets: Rs.383')).toBeInTheDocument();
     const savitaCard = cardOf(screen.getByText('PUN-NE-2'), 'Mark paid');
-    expect(within(savitaCard).getByText('Sitter gets: Rs.320 (Founding — 0% commission)')).toBeInTheDocument();
+    expect(within(savitaCard).getByText('Host gets: Rs.320 (Founding — 0% commission)')).toBeInTheDocument();
     fireEvent.click(within(omkarCard).getByRole('button', { name: 'Mark paid' }));
     await waitFor(() => expect(db.one('bookings', { id: 'pn-done' }).payout_status).toBe('paid'));
   });
