@@ -42,10 +42,20 @@ const STATUS_LABEL_KEYS = {
 
 const money = { fontVariantNumeric: 'tabular-nums' };
 
-export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, onEditProfile, onOpenNotifications }) {
+// Weekly plans the parent has paused (booking_series, migration 038): their
+// visits stay booked but must not be accepted or started until resumed.
+async function pausedSeriesOf(ids) {
+  if (!ids.length) return new Set();
+  try {
+    const { data, error } = await supabase.from('booking_series').select('id, status').in('id', ids);
+    return new Set(error ? [] : (data || []).filter(s => s.status === 'paused').map(s => s.id));
+  } catch (e) { return new Set(); }
+}
+
+export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, onEditProfile, onOpenNotifications, initialTab }) {
   const { whatsapp: supportWa, phone: supportPhone } = useSupportContact();
   const { t: tr, lang } = useLanguage();
-  const [tab, setTab] = useState('new');
+  const [tab, setTab] = useState(initialTab || 'new');
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sitterProfile, setSitterProfile] = useState(null);
@@ -61,6 +71,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
   const [handover, setHandover] = useState(null);
   const [stayUpdates, setStayUpdates] = useState({});
   const [parentReviews, setParentReviews] = useState({});
+  const [pausedSeries, setPausedSeries] = useState(new Set());
 
   const loadUnreadMessages = async () => {
     if (!sitterProfile || bookings.length === 0) { setUnreadMessages([]); return; }
@@ -102,6 +113,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
           return { ...b, users: { ...b.users, phone: contact?.[0]?.phone, email: contact?.[0]?.email } };
         }));
         setBookings(bkgsWithContact);
+        setPausedSeries(await pausedSeriesOf([...new Set(bkgsWithContact.map(b => b.series_id).filter(Boolean))]));
         setParentReviews(await loadParentReviews(bkgsWithContact.map(b => b.pet_parent_id)));
         const stayIds = bkgsWithContact.filter(b => b.status === 'active' && isStay(b)).map(b => b.id);
         if (stayIds.length) {
@@ -119,6 +131,20 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
   };
 
   useEffect(() => { loadData(); }, []);
+
+  // New nearby invites arrive while the sitter sits on Jobs; there is no realtime feed for them.
+  useEffect(() => {
+    if (!sitterProfile) return;
+    let off = false;
+    const refresh = async () => {
+      if (document.visibilityState === 'hidden') return;
+      const { items } = await loadInvitedRequests(sitterProfile);
+      if (!off) setBroadcastRequests(openInvites(items));
+    };
+    const tick = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { off = true; clearInterval(tick); document.removeEventListener('visibilitychange', refresh); };
+  }, [sitterProfile]);
 
   useEffect(() => {
     if (sitterProfile) loadUnreadMessages();
@@ -144,7 +170,16 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
 
   // A paid request's money is captured on accept; if the payments server is
   // unreachable the job is still accepted and the daily sweep captures it.
+  // Checked again on tap: the parent may have paused the plan after this screen loaded.
+  const stillPaused = async (b) => {
+    if (!b.series_id || !(await pausedSeriesOf([b.series_id])).has(b.series_id)) return false;
+    alert(tr('sitter_planPaused', { name: b.users?.name || tr('sitter_thePetParent') }));
+    loadData();
+    return true;
+  };
+
   const acceptBooking = async (b) => {
+    if (await stillPaused(b)) return;
     let held = moneyCaptured(b);
     if (b.payment_status === 'authorized') {
       try { held = (await capturePayment(b.id)).payment_status === 'held'; }
@@ -202,6 +237,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
       setOtpError({ ...otpError, [booking.id]: tr('sitter_wrongOtp') });
       return;
     }
+    if (await stillPaused(booking)) return;
     const { error: startError } = await supabase.from('bookings').update({ status:'active', start_verified_at:new Date().toISOString() }).eq('id', booking.id);
     if (startError) {
       setOtpError({ ...otpError, [booking.id]: tr('sitter_errStart') + startError.message });
@@ -270,6 +306,12 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     const borderColor = b.status === 'pending' ? color.navy : b.status === 'active' ? color.success : color.line;
     const arrival = arrivalStatus[b.id];
     const otpLabel = isDropOff(b) ? tr('enterOtpTitleDrop') : tr('enterOtpTitleWalk');
+    const planPaused = !!b.series_id && pausedSeries.has(b.series_id) && ['pending', 'confirmed'].includes(b.status);
+    const cancelJobButton = (
+      <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }} style={{ ...ui.dangerButton, width: '100%', marginTop: 10 }}>
+        {tr('sitter_cancelJob')}
+      </button>
+    );
     return (
       <div key={b.id} style={{ background: color.surface, borderRadius: 20, marginBottom: 12, border: `1px solid ${borderColor}`, overflow: 'hidden' }}>
         <div role="button" tabIndex={0} aria-expanded={isOpen} aria-label={tr('sitter_toggleDetails')}
@@ -284,7 +326,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
               <div style={{ ...money, fontSize: font.lg, fontWeight: 700, color: color.ink }}>Rs.{Math.round((b.gross_amount_paise || 0) / 100)}</div>
-              <span style={{ ...ui.badge(statusTone[b.status] || 'warning'), marginTop: 4 }}>{tr(STATUS_LABEL_KEYS[b.status] || STATUS_LABEL_KEYS.pending)}</span>
+              <span style={{ ...ui.badge(planPaused ? 'warning' : (statusTone[b.status] || 'warning')), marginTop: 4 }}>{tr(planPaused ? 'sitter_planPausedBadge' : (STATUS_LABEL_KEYS[b.status] || STATUS_LABEL_KEYS.pending))}</span>
             </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: 12, paddingLeft: 56 }}>
@@ -297,7 +339,12 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
               <span>{b.time_slot || tr('sitter_tbd')}</span>
             </div>
           </div>
-          {b.status === 'pending' && (
+          {planPaused ? (
+            <div role="status" style={notice('warning')}>
+              <Icon name="pause" size={16} />
+              <span>{tr('sitter_planPaused', { name: b.users?.name || tr('sitter_thePetParent') })}</span>
+            </div>
+          ) : b.status === 'pending' && (
             <div style={notice('warning')}>
               <Icon name="clock" size={16} />
               <span>{tr('newBookingBanner')}</span>
@@ -326,17 +373,20 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
             </div>
             {b.status === 'pending' && (
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button onClick={() => acceptBooking(b)}
-                  style={{ ...ui.primaryButton, flex: 2, minHeight: 44 }}>
-                  <Icon name="check" size={16} /> {tr('accept')}
-                </button>
+                {!planPaused && (
+                  <button onClick={() => acceptBooking(b)}
+                    style={{ ...ui.primaryButton, flex: 2, minHeight: 44 }}>
+                    <Icon name="check" size={16} /> {tr('accept')}
+                  </button>
+                )}
                 <button onClick={() => declineBooking(b)}
                   style={{ ...ui.dangerButton, flex: 1 }}>
                   {tr('decline')}
                 </button>
               </div>
             )}
-            {b.status === 'confirmed' && isStay(b) && (
+            {b.status === 'confirmed' && planPaused && cancelJobButton}
+            {b.status === 'confirmed' && !planPaused && isStay(b) && (
               handover?.id === b.id ? (
                 <StayHandover booking={b} mode="checkin" sitterName={sitterName()} petName={b.pet_profiles?.name}
                   onCancel={() => setHandover(null)} onDone={() => { setHandover(null); loadData(); }} />
@@ -345,13 +395,11 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                   <button onClick={(e) => { e.stopPropagation(); setHandover({ id: b.id, mode: 'checkin' }); }} style={{ ...ui.primaryButton, width: '100%' }}>
                     <Icon name="key" size={16} />{tr('stay_checkInButton')}
                   </button>
-                  <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }} style={{ ...ui.dangerButton, width: '100%', marginTop: 10 }}>
-                    {tr('sitter_cancelJob')}
-                  </button>
+                  {cancelJobButton}
                 </div>
               )
             )}
-            {b.status === 'confirmed' && !isStay(b) && (
+            {b.status === 'confirmed' && !planPaused && !isStay(b) && (
               <div style={{ marginTop: 12, background: color.bg, border: `1px solid ${color.line}`, borderRadius: radius.md, padding: 14 }}>
                 <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
                   <button onClick={() => markArrival(b, 'on_way')} disabled={!!arrival}
@@ -584,7 +632,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
         <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px 16px', padding: '0 16px 2px', scrollbarWidth: 'none' }}>
           {[
             { id: 'new', label: tr('tabNew') + ' (' + newBookings.length + ')' },
-            { id: 'requests', label: <><Icon name="megaphone" size={15} style={{ marginRight: 6, verticalAlign: -3 }} />{broadcastRequests.length}</>, aria: tr('sitter_openRequestsTabAria', { n: broadcastRequests.length }) },
+            { id: 'requests', label: <><Icon name="megaphone" size={15} style={{ marginRight: 6, verticalAlign: -3 }} />{tr('sitter_nearbyTab', { n: broadcastRequests.length })}</>, aria: tr('sitter_openRequestsTabAria', { n: broadcastRequests.length }) },
             { id: 'upcoming', label: tr('tabUpcoming') },
             { id: 'active', label: tr('tabActive') },
             { id: 'past', label: tr('tabPast') },

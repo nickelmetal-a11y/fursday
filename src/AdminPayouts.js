@@ -2,17 +2,20 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
-import { payoutGroups, payoutBucket, sitterNetPaise } from './adminInsights';
+import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 import { logPayoutMarkedPaid } from './auditService';
 import { A, Badge, EmptyState, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime } from './AdminUI';
 import { runReleaseCheck, releasePayout } from './paymentsClient';
 
 // Marks completed jobs as paid out, logs each one, then tells the sitter once
-// with the total. `items` is [{ id, amount }] with amount in rupees (net).
+// with the total. `items` is [{ id, amount, tipPaise }] with amount in rupees
+// (net). tipPaise is the tip included in that amount, recorded once migration
+// 039 is in (undefined before), so a later tip shows as still owed.
 export async function markPayoutsPaid(items) {
   const { data: { user } } = await supabase.auth.getUser();
   for (const it of items) {
-    const { error } = await supabase.from('bookings').update({ payout_status: 'paid' }).eq('id', it.id);
+    const fields = { payout_status: 'paid', ...(it.tipPaise != null ? { tip_paid_out_paise: it.tipPaise } : null) };
+    const { error } = await supabase.from('bookings').update(fields).eq('id', it.id);
     if (error) return { error: error.message };
     const { error: logError } = await supabase.from('payment_events').insert({ booking_id: it.id, kind: 'paid_out', amount_paise: it.amount * 100, note: "Paid to the sitter's UPI" });
     if (logError) console.error('payment_events paid_out insert failed:', logError.message);
@@ -96,26 +99,34 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
   };
 
   // Tips that arrived after the job's payout was already paid are owed separately.
-  const [tips, setTips] = useState([]);
+  const [tipEvents, setTipEvents] = useState([]);
   const loadTips = useCallback(async () => {
     const { data } = await supabase.from('payment_events').select('*').in('kind', ['tip_unpaid', 'tip_paid']);
-    const paid = new Set((data || []).filter(e => e.kind === 'tip_paid').map(e => e.gateway_ref));
-    setTips((data || []).filter(e => e.kind === 'tip_unpaid' && !paid.has(e.gateway_ref)));
+    setTipEvents(data || []);
   }, []);
   useEffect(() => { loadTips(); }, [loadTips]);
-  const bookingById = Object.fromEntries(bookings.map(b => [b.id, b]));
-  const payTip = async (tip) => {
+  const tips = bookings.map(b => ({ booking: b, amount: unpaidTipPaise(b, tipEvents) })).filter(t => t.amount > 0);
+  const payTip = async ({ booking: b, amount }) => {
     setBusy(true);
-    const { error } = await supabase.from('payment_events').insert({ booking_id: tip.booking_id, kind: 'tip_paid', amount_paise: tip.amount_paise, gateway_ref: tip.gateway_ref, note: "Tip paid to the sitter's UPI" });
+    if (tracksTipPayouts(b)) {
+      const { error } = await supabase.from('bookings').update({ tip_paid_out_paise: (b.tip_paid_out_paise || 0) + amount }).eq('id', b.id);
+      if (error) { setBusy(false); showMsg('Could not mark the tip paid: ' + error.message, 'error'); return; }
+    }
+    const paidRefs = new Set(tipEvents.filter(e => e.booking_id === b.id && e.kind === 'tip_paid').map(e => e.gateway_ref));
+    const open = tipEvents.filter(e => e.booking_id === b.id && e.kind === 'tip_unpaid' && !paidRefs.has(e.gateway_ref));
+    const note = "Tip paid to the sitter's UPI";
+    const rows = open.length ? open.map(e => ({ booking_id: b.id, kind: 'tip_paid', amount_paise: e.amount_paise, gateway_ref: e.gateway_ref, note })) : [{ booking_id: b.id, kind: 'tip_paid', amount_paise: amount, note }];
+    const { error } = await supabase.from('payment_events').insert(rows);
     setBusy(false);
-    if (error) { showMsg('Could not mark the tip paid: ' + error.message, 'error'); return; }
-    const sitter = sitterById[bookingById[tip.booking_id]?.sitter_id];
+    if (error && !tracksTipPayouts(b)) { showMsg('Could not mark the tip paid: ' + error.message, 'error'); return; }
+    if (error) console.error('payment_events tip_paid insert failed:', error.message);
     try {
       const { createNotification } = await import('./notificationService');
-      await createNotification(sitter?.user_id, 'payout_marked', 'Tip paid!', rsPaise(tip.amount_paise) + ' tip sent to your UPI');
+      await createNotification(sitterById[b.sitter_id]?.user_id, 'payout_marked', 'Tip paid!', rsPaise(amount) + ' tip sent to your UPI');
     } catch (e) { console.error('Tip notification failed:', e); }
     showMsg('Tip marked as paid ✓');
     loadTips();
+    if (tracksTipPayouts(b)) onChanged();
   };
 
   const groups = payoutGroups(bookings, sitters);
@@ -124,6 +135,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
   const q = query.trim().toLowerCase();
   const shown = groups.filter(g => !q || (g.sitter?.users?.name || '').toLowerCase().includes(q) || (g.sitter?.upi_id || '').toLowerCase().includes(q));
 
+  const payItem = (b, net) => ({ id: b.id, amount: net, tipPaise: tracksTipPayouts(b) ? (b.tip_paise || 0) : undefined });
   const pay = async (items) => {
     setBusy(true);
     const res = await markPayoutsPaid(items);
@@ -188,7 +200,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
                 </div>
                 <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
                   <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Sitter gets: Rs.' + net + (founding ? ' (Founding — 0% commission)' : '')}</span>
-                  <button onClick={() => pay([{ id: b.id, amount: net }])} disabled={busy} style={A.small}>Mark paid</button>
+                  <button onClick={() => pay([payItem(b, net)])} disabled={busy} style={A.small}>Mark paid</button>
                 </div>
               </div>
             ))}
@@ -198,7 +210,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
 
       {confirm && (
         <ConfirmDialog title={'Mark ' + confirm.items.length + ' payouts paid?'} confirmLabel={'Yes, mark ' + rs(confirm.total) + ' paid'} busy={busy}
-          onCancel={() => setConfirm(null)} onConfirm={() => pay(confirm.items.map(it => ({ id: it.booking.id, amount: it.net })))}>
+          onCancel={() => setConfirm(null)} onConfirm={() => pay(confirm.items.map(it => payItem(it.booking, it.net)))}>
           Only do this after you have sent {rs(confirm.total)} to {confirm.sitter?.users?.name || 'this sitter'}{confirm.sitter?.upi_id ? ' (UPI ' + confirm.sitter.upi_id + ')' : ''}. They get one notification for the total.
         </ConfirmDialog>
       )}
@@ -207,16 +219,16 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
         <section aria-label="Tips to pay" style={{ ...ui.card, padding: 0, overflow: 'hidden' }}>
           <div style={{ padding: 16, borderBottom: `1px solid ${color.line}` }}><SectionHeader title={'Tips to pay (' + tips.length + ')'} subtitle="Tipped after the job's payout was paid. Send the tip to the sitter's UPI, then mark it paid." /></div>
           {tips.map((tip, i) => {
-            const b = bookingById[tip.booking_id];
-            const sitter = sitterById[b?.sitter_id];
+            const b = tip.booking;
+            const sitter = sitterById[b.sitter_id];
             return (
-              <div key={tip.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
+              <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: font.md, fontWeight: 600 }}>{(b?.booking_ref || 'Booking') + ' · ' + (sitter?.users?.name || 'Unknown sitter')}</div>
+                  <div style={{ fontSize: font.md, fontWeight: 600 }}>{(b.booking_ref || 'Booking') + ' · ' + (sitter?.users?.name || 'Unknown sitter')}</div>
                   <div style={A.muted}>{sitter?.upi_id ? 'UPI ' + sitter.upi_id : 'No UPI on file'}</div>
                 </div>
                 <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
-                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Tip: ' + rsPaise(tip.amount_paise)}</span>
+                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Tip: ' + rsPaise(tip.amount)}</span>
                   <button onClick={() => payTip(tip)} disabled={busy} style={A.small}>Mark tip paid</button>
                 </div>
               </div>

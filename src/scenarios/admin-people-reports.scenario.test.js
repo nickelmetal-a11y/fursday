@@ -38,7 +38,7 @@ test('S47: Reports compute GMV and Fursday revenue correctly, honouring Founding
   render(<AdminReports />);
   expect(await screen.findByText('Completed bookings')).toBeInTheDocument();
   // bk-done: Rs.300 paid, Priya keeps 85% of 400 = 340 -> Fursday -40. bk-done-hi (Ram): 400 paid, take 60.
-  expect(screen.getByText('GMV (completed)').nextSibling.textContent).toBe('Rs.700');
+  expect(screen.getByText('GMV (completed + cancellation fees)').nextSibling.textContent).toBe('Rs.700');
   expect(screen.getByText('Fursday revenue').nextSibling.textContent).toBe('Rs.20');
 });
 

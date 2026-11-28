@@ -73,6 +73,18 @@ export function payoutBucket(b) {
 }
 export const unpaidPayouts = (bookings = []) => bookings.filter(b => payoutBucket(b) === 'ready');
 
+// A tip that arrives after the payout was marked paid is still owed. Migration
+// 039's tip_paid_out_paise says how much of tip_paise has gone to the sitter;
+// before it runs, the tip_unpaid / tip_paid payment events tell the same story.
+export const tracksTipPayouts = (b) => !!b && 'tip_paid_out_paise' in b;
+export function unpaidTipPaise(b, events = []) {
+  if (b?.payout_status !== 'paid') return 0;
+  if (tracksTipPayouts(b)) return Math.max(0, (b.tip_paise || 0) - (b.tip_paid_out_paise || 0));
+  const mine = events.filter(e => e.booking_id === b.id);
+  const paid = new Set(mine.filter(e => e.kind === 'tip_paid').map(e => e.gateway_ref));
+  return mine.filter(e => e.kind === 'tip_unpaid' && !paid.has(e.gateway_ref)).reduce((a, e) => a + (e.amount_paise || 0), 0);
+}
+
 // Unpaid completed jobs grouped per sitter, biggest amount owed first.
 export function payoutGroups(bookings = [], sitters = []) {
   const byId = Object.fromEntries(sitters.map(s => [s.id, s]));

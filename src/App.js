@@ -50,6 +50,11 @@ export const cityForCoords = (lat, lng) => Object.keys(CITY_CONFIG).find(key => 
   return lat > latMin && lat < latMax && lng > lngMin && lng < lngMax;
 }) || null;
 
+const BOOKING_NOTIFICATIONS = ['booking_request', 'booking_accepted', 'booking_confirmed', 'booking_cancelled', 'booking_completed', 'booking_reminder', 'broadcast_chosen',
+  'walk_started', 'walk_completed', 'walk_proof', 'sitter_on_way', 'sitter_arrived', 'stay_update', 'series_update', 'schedule_proposed', 'schedule_accepted',
+  'payment_failed', 'cancellation_reminder', 'message_received', 'response_timeout'];
+const SITTER_NOTIFICATIONS = ['booking_request', 'broadcast_chosen'];
+
 export default function App() {
   const [city, setCity]                   = useState(() => localStorage.getItem('fursday_city') || 'Gurgaon');
   const [user, setUser]                   = useState(null);
@@ -98,6 +103,7 @@ export default function App() {
   const [regionRestricted, setRegionRestricted] = useState(false);
   const [userIP, setUserIP] = useState(null);
   const [sitterTab, setSitterTab] = useState('jobs');
+  const [sitterJobsTab, setSitterJobsTab] = useState(null);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showCityPicker, setShowCityPicker] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -336,6 +342,19 @@ export default function App() {
     if (isGuest) { requireSignIn({ type: 'book', sitter, service }); return; }
     setSelectedSitter(sitter); setSelectedServiceType(service || null); setShowExplore(false); setShowBooking(true);
   };
+  // Where tapping a notification goes; null keeps it a plain "mark as read".
+  const openSitter = (tab, jobsTab) => () => { closeTabScreens(); setShowBroadcast(false); setSitterConversation(null); setSitterJobsTab(jobsTab || null); setSitterTab(tab); setIsSitterMode(true); };
+  const openParent = (fn) => () => { setIsSitterMode(false); setShowBroadcast(false); fn(); };
+  const notificationLink = (n) => {
+    const sitterSide = isSitter && (isSitterMode || SITTER_NOTIFICATIONS.includes(n.type));
+    if (n.type === 'broadcast_request' || n.type === 'broadcast_closed') return isSitter ? openSitter('jobs', 'requests') : null;
+    if (n.type === 'payout_marked' || n.type === 'weekly_earnings') return isSitter ? openSitter('earnings') : null;
+    if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved') return isSitter ? openSitter('profile') : null;
+    if (n.type === 'conversation_message') return sitterSide ? openSitter('messages') : null;
+    if (n.type === 'broadcast_offer') return openParent(() => { closeTabScreens(); setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); });
+    if (BOOKING_NOTIFICATIONS.includes(n.type)) return sitterSide ? openSitter('jobs', n.type === 'booking_request' || n.type === 'broadcast_chosen' ? 'new' : null) : openParent(() => goParentTab('bookings'));
+    return null;
+  };
   const askQuestion = (sitter) => { if (isGuest) requireSignIn({ type: 'ask', sitter }); else setAskSitter(sitter); };
   const closeProfile = () => {
     setSelectedSitter(null);
@@ -501,7 +520,7 @@ export default function App() {
     if (sitterTab === 'messages') return <InboxScreen role="sitter" onOpenConversation={(conv, name) => setSitterConversation({ ...conv, parentName: name })} onOpenChat={b => { setChatBooking({ id:b.id, service:b.service_type, parentName:b.users?.name||tr('chat_defaultParentName'), otherPhone:'', fromSitter:true, date:b.booking_date, time:b.time_slot, price:b.gross_amount_paise, recipientUserId:b.pet_parent_id }); setIsSitterMode(false); setShowChat(true); }} />;
     if (sitterTab === 'profile') return <SitterEditProfile onBack={() => setSitterTab('jobs')} city={city} />;
     if (sitterTab === 'account') return <SettingsScreen onBack={() => setSitterTab('jobs')} city={city} userName={userName} onNav={() => {}} onSwitchRole={() => { setIsSitterMode(false); setSitterTab('jobs'); goHome(); }} switchRoleLabel={tr('sitterMode_backToParent')} />;
-    return <SitterDashboard onBack={() => { setIsSitterMode(false); goHome(); }} onEditProfile={() => setSitterTab('profile')} onOpenNotifications={() => setShowNotifications(true)} city={city} onMessage={b => { setChatBooking({ id:b.id, service:b.service_type, parentName:b.users?.name||tr('chat_defaultParentName'), otherPhone:b.users?.phone||'', fromSitter:true, date:b.booking_date, time:b.time_slot, price:b.gross_amount_paise, recipientUserId:b.pet_parent_id }); setIsSitterMode(false); setShowChat(true); }} />;
+    return <SitterDashboard key={sitterJobsTab || 'jobs'} initialTab={sitterJobsTab} onBack={() => { setIsSitterMode(false); goHome(); }} onEditProfile={() => setSitterTab('profile')} onOpenNotifications={() => setShowNotifications(true)} city={city} onMessage={b => { setChatBooking({ id:b.id, service:b.service_type, parentName:b.users?.name||tr('chat_defaultParentName'), otherPhone:b.users?.phone||'', fromSitter:true, date:b.booking_date, time:b.time_slot, price:b.gross_amount_paise, recipientUserId:b.pet_parent_id }); setIsSitterMode(false); setShowChat(true); }} />;
   }
   if (showAddressBook) return <AddressBook city={city} onBack={() => setShowAddressBook(false)} onChanged={setSavedAddresses} />;
   if (showSettings) { navMode = 'parent'; return <SettingsScreen onBack={() => goParentTab('home')} city={city} userName={userName} activeNav={activeNav} onNav={goParentTab} onSwitchRole={isSitter ? () => { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); } : null} switchRoleLabel={tr('home_switchToSitter')} />; }
@@ -566,7 +585,7 @@ export default function App() {
   // ── Home ─────────────────────────────────────────────────────────────────
   return (
     <div style={{ ...ui.page, paddingBottom: navPadding }}>
-      {showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} />}
+      {showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {showCityPicker && (
         <div role="dialog" aria-modal="true" aria-label={tr('city_pickTitle')} onClick={() => setShowCityPicker(false)}
           style={{ position:'fixed', inset:0, zIndex:3000, background:'rgba(21,25,42,0.45)', display:'flex', alignItems:'flex-end', justifyContent:'center' }}>
@@ -758,8 +777,8 @@ export default function App() {
     <>
       {screen}
       {navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} />}
-      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={setSitterTab} />}
-      {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} />}
+      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setSitterJobsTab(null); setSitterTab(tab); }} />}
+      {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {floatingToggle && <LanguageToggle />}
       {showFeedback && <FeedbackTab screen={feedbackScreen} role={isSitterMode ? 'sitter' : 'parent'} userId={user.id} userName={userName} />}
     </>

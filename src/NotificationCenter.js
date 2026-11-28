@@ -20,7 +20,7 @@ const NOTIFICATION_TYPES = {
   booking_reminder: { icon: 'clock', tone: 'warning' },
 };
 
-export default function NotificationCenter({ onClose }) {
+export default function NotificationCenter({ onClose, linkFor }) {
   const { t: tr } = useLanguage();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -134,22 +134,26 @@ export default function NotificationCenter({ onClose }) {
             notifications.map((notif, i) => {
               const typeInfo = NOTIFICATION_TYPES[notif.type] || { icon: 'bell', tone: null };
               const tileTone = typeInfo.tone ? { background: color[typeInfo.tone + 'Soft'], color: color[typeInfo.tone] } : null;
+              const go = linkFor?.(notif);
+              const goes = !!go;
+              const tappable = goes || !notif.read;
+              const open = () => { if (!notif.read) markAsRead(notif.id); if (go) { onClose(); go(); } };
               return (
                 <div key={notif.id}
-                  onClick={() => !notif.read && markAsRead(notif.id)}
-                  role={notif.read ? undefined : 'button'}
-                  tabIndex={notif.read ? undefined : 0}
-                  aria-label={notif.read ? undefined : tr('notifications_markReadAria', { title: [notif.title, notif.body].filter(Boolean).join('. ') })}
-                  onKeyDown={notif.read ? undefined : (e) => {
+                  onClick={open}
+                  role={tappable ? 'button' : undefined}
+                  tabIndex={tappable ? 0 : undefined}
+                  aria-label={tappable ? tr(goes ? 'notifications_openAria' : 'notifications_markReadAria', { title: [notif.title, notif.body].filter(Boolean).join('. ') }) : undefined}
+                  onKeyDown={tappable ? (e) => {
                     if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); markAsRead(notif.id); }
-                  }}
+                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+                  } : undefined}
                   style={{
                     display: 'flex', gap: 12, alignItems: 'flex-start',
                     padding: '14px 12px 14px 16px',
                     background: notif.read ? color.surface : color.navySoft,
                     borderTop: i ? `1px solid ${color.line}` : 'none',
-                    cursor: notif.read ? 'default' : 'pointer',
+                    cursor: tappable ? 'pointer' : 'default',
                   }}>
                   <div style={{ ...ui.iconTile, width: 40, height: 40, background: notif.read ? color.tile : color.surface, ...tileTone }}>
                     <Icon name={typeInfo.icon} size={19} />

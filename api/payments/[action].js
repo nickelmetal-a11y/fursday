@@ -200,6 +200,7 @@ const actions = {
     const b = await L.loadBooking(body.booking_id);
     await asSitterOrAdmin(req, b);
     if (['cancelled', 'completed'].includes(b.status)) throw new L.HttpError(409, 'This booking is ' + b.status, 'bad_state');
+    if (b.status === 'pending' && await L.seriesPaused(b)) throw new L.HttpError(409, 'The parent paused this weekly plan', 'plan_paused');
     return result(await L.capture(b));
   },
 

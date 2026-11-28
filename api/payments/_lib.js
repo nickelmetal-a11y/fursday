@@ -169,13 +169,25 @@ async function paymentGroup(b) {
   return rows?.length ? rows : [b];
 }
 
+// A weekly plan the parent paused (booking_series, migration 038): its visits
+// stay booked, but none may be accepted or started until it is resumed.
+async function seriesPaused(b) {
+  if (!b.series_id) return false;
+  try {
+    const rows = await rest('booking_series?select=status&id=eq.' + encodeURIComponent(b.series_id));
+    return rows?.[0]?.status === 'paused';
+  } catch { return false; }
+}
+
 // Takes the held money. A payment covering several bookings is captured once,
-// for all of them: accepting any booking of a plan accepts the whole plan.
+// for all of them: accepting any booking of a plan accepts the whole plan
+// (unless the plan is paused: then the money is held and the visits stay requests).
 // Shares of bookings cancelled while on hold are refunded straight after.
 // Simulated (test-account) payments never touch Razorpay.
 async function capture(given) {
   const group = await paymentGroup(given);
   const b = group.find(x => x.id === given.id) || given;
+  const paused = await seriesPaused(b);
   if (['held', 'paid'].includes(b.payment_status)) {
     if (b.payout_status) return b;
     return updateBooking(b.id, { payout_status: 'on_hold', payout_release_at: payoutReleaseAt(b) });
@@ -196,7 +208,7 @@ async function capture(given) {
   for (const x of take) {
     const releaseAt = payoutReleaseAt(x);
     const fields = { payment_status: 'held', captured_at: now, payout_status: 'on_hold', payout_release_at: releaseAt };
-    if (x.status === 'pending') fields.status = 'confirmed';
+    if (x.status === 'pending' && !paused) fields.status = 'confirmed';
     const updated = await updateBooking(x.id, fields);
     await logEvent(x.id, 'captured', x.gross_amount_paise, ref, 'Payout releases ' + releaseAt);
     if (x.id === b.id) mine = updated;
@@ -268,6 +280,6 @@ const readBody = (req) => (typeof req.body === 'string' ? JSON.parse(req.body ||
 module.exports = {
   HttpError, TEST_EMAIL, HOUR, NO_REPLY_HOURS, IN_HAND, CLOSED_DISPUTE, POLICIES, SUPABASE_URL,
   razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, loadBooking, sitterUserId,
-  updateBooking, logEvent, notify, istTime, payoutReleaseAt, refundPercent, policyFor, paymentGroup, capture, refund, releaseFully,
+  updateBooking, logEvent, notify, istTime, payoutReleaseAt, refundPercent, policyFor, paymentGroup, seriesPaused, capture, refund, releaseFully,
   cors, readBody, serviceKey,
 };

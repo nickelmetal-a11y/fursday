@@ -5,7 +5,7 @@ import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
-import { payoutBucket, sitterNetPaise } from './adminInsights';
+import { payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 
 const DAY = 24 * 60 * 60 * 1000;
 const money = { fontVariantNumeric: 'tabular-nums' };
@@ -69,6 +69,13 @@ export default function SitterEarningsDashboard({ city, onBack }) {
           .in('status', ['confirmed', 'active', 'completed', 'cancelled'])
           .order('created_at', { ascending: false });
         if (error) throw error;
+        // Before migration 039, a tip added after the payout was paid is only visible in payment events.
+        const eventTips = (bookings || []).filter(b => b.payout_status === 'paid' && b.tip_paise > 0 && !tracksTipPayouts(b)).map(b => b.id);
+        let tipEvents = [];
+        if (eventTips.length) {
+          const { data: ev } = await supabase.from('payment_events').select('booking_id, kind, amount_paise, gateway_ref').in('kind', ['tip_unpaid', 'tip_paid']).in('booking_id', eventTips);
+          tipEvents = ev || [];
+        }
         // Earnings come from the sitter's own price, never reduced by a parent's promo code:
         // flat 15% commission (0% for a Founding Sitter, migration 025), tips in full.
         // A late cancellation's fee counts as earned once its payout is due.
@@ -83,6 +90,7 @@ export default function SitterEarningsDashboard({ city, onBack }) {
             releaseAt: b.payout_release_at ? new Date(b.payout_release_at) : null,
             bookingRs: (b.sitter_payout_paise || b.gross_amount_paise || 0) / 100,
             earnedRs: sitterNetPaise(b, sitterProfile) / 100,
+            tipOwedRs: unpaidTipPaise(b, tipEvents) / 100,
             bucket,
           };
         }).filter(r => r.completed || r.bucket));
@@ -122,8 +130,10 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const sum = (list) => list.reduce((a, r) => a + r.earnedRs, 0);
   const total = sum(done);
   const upcoming = sum(waiting);
-  const ready = sum(rows.filter(r => r.bucket === 'ready'));
-  const paidOut = sum(rows.filter(r => r.bucket === 'paid'));
+  const tipsOwed = rows.reduce((a, r) => a + r.tipOwedRs, 0);
+  const ready = sum(rows.filter(r => r.bucket === 'ready')) + tipsOwed;
+  const paidOut = sum(rows.filter(r => r.bucket === 'paid')) - tipsOwed;
+  const shownBucket = (r) => (r.tipOwedRs > 0 ? 'ready' : r.bucket);
   const BADGE = { paid: ['success', 'earn_statusPaidOut'], ready: ['warning', 'earn_statusReady'], on_hold: ['info', 'earn_statusOnHold'], disputed: ['danger', 'earn_statusDisputed'] };
   const monthly = Object.entries(done.reduce((m, r) => {
     const k = r.when.toLocaleString(locale, { month: 'short', year: 'numeric' });
@@ -251,7 +261,7 @@ export default function SitterEarningsDashboard({ city, onBack }) {
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ ...money, fontSize: font.md, fontWeight: 700, color: color.ink }}>{rs(r.earnedRs)}</div>
-                  <span style={{ ...ui.badge((BADGE[r.bucket] || BADGE.ready)[0]), marginTop: 4 }}>{tr((BADGE[r.bucket] || BADGE.ready)[1])}</span>
+                  <span style={{ ...ui.badge((BADGE[shownBucket(r)] || BADGE.ready)[0]), marginTop: 4 }}>{tr((BADGE[shownBucket(r)] || BADGE.ready)[1])}</span>
                 </div>
               </div>
             ))}
