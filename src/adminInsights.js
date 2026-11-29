@@ -48,28 +48,36 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
   return items.sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
-// Flat 15% commission for everyone (TermsAndConditions.js #7), except the
-// first 20 launch sitters an admin has marked "Founding Sitter" — they pay
-// 0% until an admin turns it back off (see migration 025).
-export const sitterKeepRate = (sitter) => (sitter?.is_founding_sitter ? 1 : 0.85);
+// Flat 15% commission for everyone (TermsAndConditions.js #7), 0% for a
+// Founding host (migration 025). The rate is fixed on each booking when it is
+// made (migration 040 bookings.commission_pct, set by the database), so turning
+// Founding on or off later doesn't change past payouts. Rows from before 040
+// fall back to the host's current status.
+export const commissionPctOf = (b, sitter) => (b?.commission_pct != null ? Number(b.commission_pct) : sitter?.is_founding_sitter ? 0 : 15);
+export const sitterKeepRate = (sitter, b) => 1 - commissionPctOf(b, sitter) / 100;
 // What the sitter receives for one booking: their own price (sitter_payout_paise;
 // a parent's promo only lowers gross) less commission, plus any tip in full
 // (the server adds tips to sitter_payout_paise).
 export const sitterNetPaise = (b, sitter) => {
   const tip = b.tip_paise || 0;
-  return Math.round(((b.sitter_payout_paise || b.gross_amount_paise || 0) - tip) * sitterKeepRate(sitter)) + tip;
+  return Math.round(((b.sitter_payout_paise || b.gross_amount_paise || 0) - tip) * sitterKeepRate(sitter, b)) + tip;
 };
 // A late cancellation keeps a fee for the sitter once the parent's refund has
 // gone out (api/payments cancel); any other cancellation owes the sitter nothing.
 const keepsFee = (b) => (b.refund_percentage ?? 100) < 100 && (b.refunded_amount_paise || 0) >= (b.refund_amount_paise || 0);
+// Money the parent paid through Fursday (captured, possibly refunded since).
+export const CHARGED = ['held', 'paid', 'partially_refunded', 'refunded'];
+export const collected = (b) => CHARGED.includes(b.payment_status);
 // Where a sitter's payout stands: on_hold until 24h after the service, then
-// ready to pay; disputed pauses it. Jobs from before pay-at-booking have no
-// payout_status and are ready as soon as they are completed.
+// ready to pay; disputed pauses it. A completed job Fursday never collected
+// money for is 'uncollected': nothing is owed until the admin records that the
+// parent paid Fursday (Payouts → Not collected).
 export function payoutBucket(b) {
   if (b.payout_status === 'paid') return 'paid';
   if (b.status === 'cancelled' && !(b.payout_status && keepsFee(b))) return null;
   if (['ready', 'on_hold', 'disputed'].includes(b.payout_status)) return b.payout_status;
-  return b.status === 'completed' ? 'ready' : null;
+  if (b.status !== 'completed') return null;
+  return collected(b) ? 'ready' : 'uncollected';
 }
 export const unpaidPayouts = (bookings = []) => bookings.filter(b => payoutBucket(b) === 'ready');
 

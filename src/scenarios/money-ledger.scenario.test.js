@@ -298,3 +298,85 @@ describe('Disputes, refunds by hand and admin corrections', () => {
     expect(db.rows('admin_audit_logs', { resource_id: id, action: 'money_override' })).toHaveLength(1);
   });
 });
+
+describe('Safety fixes', () => {
+  const gatewayOff = async (fn) => {
+    const id = process.env.RAZORPAY_KEY_ID, secret = process.env.RAZORPAY_KEY_SECRET;
+    delete process.env.RAZORPAY_KEY_ID; delete process.env.RAZORPAY_KEY_SECRET;
+    try { return await fn(); } finally { process.env.RAZORPAY_KEY_ID = id; process.env.RAZORPAY_KEY_SECRET = secret; }
+  };
+
+  test('M23: a completed job Fursday never collected owes the host nothing until the payment is recorded', async () => {
+    scenario('M23', 'Not collected (no online payment)', 'Walk done but nothing paid through Fursday: host owed Rs.0, the job waits under Payouts → Not collected. Once the admin records the parent\'s UPI payment, the host is owed Rs.340.');
+    const id = newBooking({ status: 'confirmed' });
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk (parent never paid online)', () => complete(id));
+    expect(ledger(id)).toMatchObject({ payout: 'Not collected', hostShare: 0, hostOwed: 0, charged: 0 });
+    expect(ledger(id).checks).toEqual([expect.stringMatching(/Fursday has no payment for it/)]);
+    await step(IDS.admin, 'Tries to mark the host payout ready first', () => adjustMoney(id, { payout_status: 'ready' }, 'Pay the host'));
+    await step(IDS.admin, 'Records Rs.400 received by UPI', () => adjustMoney(id, { payment_status: 'paid' }, 'Parent paid Fursday outside the app: UPI 4412'));
+    finish();
+    expect(current.steps[1].outcome).toBe("refused: The host is owed nothing until Fursday has the parent’s payment: record the payment first");
+    expect(ledger(id)).toMatchObject({ payout: 'Ready to pay', charged: rupees(400), hostShare: rupees(340), fursday: rupees(60), checks: [] });
+  });
+
+  test('M24: unsafe corrections are refused and change nothing', async () => {
+    scenario('M24', 'Unsafe corrections refused', 'Each of these is refused and the booking is unchanged: faking a card hold, a refund bigger than the charge, any change during a card hold.');
+    const paid = await paidAndAccepted();
+    const hold = newBooking();
+    await step(IDS.ananya, 'Books another walk and pays (card hold)', () => pay([hold]), [hold]);
+    const before = { ...row(paid) };
+    await step(IDS.admin, 'Sets payment to "Card hold" on the accepted booking', () => adjustMoney(paid, { payment_status: 'authorized' }, 'Testing a bad change'));
+    await step(IDS.admin, 'Records a Rs.500 refund on a Rs.400 booking', () => adjustMoney(paid, { refunded_amount_paise: 50000 }, 'Testing a bad change'));
+    await step(IDS.admin, 'Changes the price while the card hold is pending', () => adjustMoney(hold, { gross_amount_paise: 30000 }, 'Testing a bad change'), [hold]);
+    finish();
+    expect(current.steps.slice(-3).map(s => s.outcome)).toEqual([
+      'refused: Card hold, charged and released are set only by the payment flow',
+      'refused: Refund sent can’t be more than the parent paid (Rs.400)',
+      'refused: A card hold is in progress: let the host accept or decline it first',
+    ]);
+    expect(row(paid)).toEqual(before);
+    expect(row(hold).gross_amount_paise).toBe(40000);
+    expect(db.rows('payment_events', { kind: 'adjusted', booking_id: paid })).toHaveLength(0);
+  });
+
+  test('M25: a correction whose history entry cannot be saved is undone', async () => {
+    scenario('M25', 'History entry fails', 'The correction is saved, its history entry fails, so the booking goes back to how it was and the admin sees an error.');
+    const id = await paidAndAccepted();
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    const realInsert = db.insert;
+    db.insert = (table, r) => { if (table === 'payment_events' && r.kind === 'adjusted') throw new Error('database unavailable'); return realInsert.call(db, table, r); };
+    try {
+      await step(IDS.admin, 'Corrects the host price to Rs.450 while the history table is down', () => adjustMoney(id, { sitter_payout_paise: 45000 }, 'Agreed extra time'));
+    } finally { db.insert = realInsert; }
+    finish();
+    expect(current.steps[current.steps.length - 1].outcome).toMatch(/^refused: Could not save the history entry, so nothing was changed/);
+    expect(row(id).sitter_payout_paise).toBe(40000);
+  });
+
+  test('M26: commission is fixed at booking time; making the host Founding later changes nothing', async () => {
+    scenario('M26', 'Commission fixed at booking', 'Booked at 15%. The admin makes Priya a Founding host afterwards: this walk still pays her Rs.340, the next one would pay Rs.400.');
+    const id = await paidAndAccepted({ commission_pct: 15 });
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    await step(IDS.admin, 'Makes Priya a Founding host', () => { db.one('sitter_profiles', { id: IDS.priya }).is_founding_sitter = true; });
+    finish();
+    expect(ledger(id)).toMatchObject({ hostShare: rupees(340), fursday: rupees(60) });
+    expect(ledgerFor({ ...row(id), commission_pct: null }, sitterOf(row(id)), [])).toMatchObject({ hostShare: rupees(400) });
+    db.one('sitter_profiles', { id: IDS.priya }).is_founding_sitter = false;
+  });
+
+  test('M27: the host is told about an unpaid request by the server, once, and the daily sweep catches any missed', async () => {
+    scenario('M27', 'Host alert for unpaid requests', 'No online payments: the server alerts the host when the booking is made. A booking whose app closed before that is alerted by the next daily sweep. Nobody is alerted twice.');
+    const a = newBooking();
+    const missed = newBooking({ booking_date: '2027-01-16', created_at: before(240) });
+    at(before(239));
+    await gatewayOff(async () => {
+      await step(IDS.ananya, 'Books; the app asks the server for checkout (none: payments are off)', () => createOrder(a), [a]);
+      await step('system', 'Daily sweep: finds the booking whose host was never told', () => runReleaseCheck(), [missed]);
+      await step('system', 'Daily sweep again', () => runReleaseCheck(), [missed]);
+    });
+    finish();
+    const alerts = (id) => db.rows('notifications', { user_id: IDS.priyaUser, booking_id: id }).filter(n => n.type === 'booking_request');
+    expect(alerts(a)).toHaveLength(1);
+    expect(alerts(missed)).toEqual([expect.objectContaining({ title: 'New booking request FUR-M' + missed.slice(1).padStart(2, '0'), body: 'A parent asked for a walk on 2027-01-16 at 07:00 AM. Open Fursday to accept or decline.' })]);
+  });
+});

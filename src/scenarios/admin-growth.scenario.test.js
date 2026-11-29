@@ -117,9 +117,10 @@ describe('Admin: payouts grouped by sitter', () => {
   test('payoutGroups: nets each job by the sitter rate and sorts by amount owed', () => {
     const sitters = [{ id: 'a', is_founding_sitter: true }, { id: 'b' }];
     const bookings = [
-      { id: '1', sitter_id: 'a', status: 'completed', sitter_payout_paise: 30000 },
-      { id: '2', sitter_id: 'b', status: 'completed', sitter_payout_paise: 40000 },
-      { id: '3', sitter_id: 'b', status: 'completed', sitter_payout_paise: 40000 },
+      { id: '1', sitter_id: 'a', status: 'completed', payment_status: 'held', sitter_payout_paise: 30000 },
+      { id: '2', sitter_id: 'b', status: 'completed', payment_status: 'held', sitter_payout_paise: 40000 },
+      { id: '3', sitter_id: 'b', status: 'completed', payment_status: 'paid', sitter_payout_paise: 40000 },
+      { id: '6', sitter_id: 'b', status: 'completed', payment_status: 'unpaid', sitter_payout_paise: 40000 },
       { id: '4', sitter_id: 'b', status: 'completed', payout_status: 'paid', sitter_payout_paise: 40000 },
       { id: '5', sitter_id: 'a', status: 'confirmed', sitter_payout_paise: 40000 },
     ];

@@ -229,7 +229,8 @@ describe('Meet & greet, host requirements, instant book', () => {
     await screen.findByText('Booking requested!');
     const [row] = db.rows('bookings', { pet_parent_id: IDS.ananya, service_type: 'meet_greet' });
     expect(row).toMatchObject({ is_meet_greet: true, gross_amount_paise: 0, status: 'pending' });
-    expect(createOrder).not.toHaveBeenCalled();
+    // Asked only so the server alerts the host; a free booking never opens checkout.
+    expect(createOrder).toHaveBeenCalledWith(row.id);
     expect(screen.getByText(/A meet & greet is free/)).toBeInTheDocument();
   });
 

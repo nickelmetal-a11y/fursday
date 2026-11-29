@@ -108,9 +108,16 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     const { error } = await supabase.from('bookings').update({
       refunded_amount_paise: b.refund_amount_paise, payment_status: b.refund_amount_paise >= (b.gross_amount_paise || 0) ? 'refunded' : 'partially_refunded',
     }).eq('id', b.id);
+    if (error) { setBusy(false); setDialog(null); setMsg({ tone: 'danger', text: 'Could not record the refund: ' + error.message }); return; }
+    // A refund recorded without its ledger entry is undone.
+    const { error: logError } = await supabase.from('payment_events').insert({ booking_id: b.id, kind: 'refunded', amount_paise: owed, note: 'Refunded by hand by Fursday' });
+    if (logError) {
+      await supabase.from('bookings').update({ refunded_amount_paise: b.refunded_amount_paise || 0, payment_status: b.payment_status }).eq('id', b.id);
+      setBusy(false); setDialog(null);
+      setMsg({ tone: 'danger', text: 'Could not save the ledger entry, so the refund was not recorded: ' + logError.message });
+      return;
+    }
     setBusy(false); setDialog(null);
-    if (error) { setMsg({ tone: 'danger', text: 'Could not record the refund: ' + error.message }); return; }
-    await supabase.from('payment_events').insert({ booking_id: b.id, kind: 'refunded', amount_paise: owed, note: 'Refunded by hand by Fursday' });
     await notify(b.pet_parent_id, 'payment_refunded', 'Refund sent for ' + b.booking_ref, rs(owed) + ' has been sent back to you. Your bank may take a few days to show it.');
     await audit('admin_refund_sent', b.id, 'Refund of ' + rs(owed) + ' sent by hand', { refund_paise: owed });
     done('Refund of ' + rs(owed) + ' recorded as sent');

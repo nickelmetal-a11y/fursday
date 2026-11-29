@@ -4,21 +4,26 @@ import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
 import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 import { logPayoutMarkedPaid } from './auditService';
-import { A, Badge, EmptyState, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime } from './AdminUI';
-import { runReleaseCheck, releasePayout } from './paymentsClient';
+import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime } from './AdminUI';
+import { runReleaseCheck, releasePayout, adjustMoney } from './paymentsClient';
 
 // Marks completed jobs as paid out, logs each one, then tells the sitter once
 // with the total. `items` is [{ id, amount, tipPaise }] with amount in rupees
 // (net). tipPaise is the tip included in that amount, recorded once migration
-// 039 is in (undefined before), so a later tip shows as still owed.
+// 039 is in (undefined before), so a later tip shows as still owed. `before`
+// holds the booking's payout fields, put back if the ledger entry can't be saved.
 export async function markPayoutsPaid(items) {
   const { data: { user } } = await supabase.auth.getUser();
   for (const it of items) {
     const fields = { payout_status: 'paid', ...(it.tipPaise != null ? { tip_paid_out_paise: it.tipPaise } : null) };
     const { error } = await supabase.from('bookings').update(fields).eq('id', it.id);
     if (error) return { error: error.message };
-    const { error: logError } = await supabase.from('payment_events').insert({ booking_id: it.id, kind: 'paid_out', amount_paise: it.amount * 100, note: "Paid to the host's UPI" });
-    if (logError) console.error('payment_events paid_out insert failed:', logError.message);
+    // A payout marked paid without its ledger entry is undone.
+    const { error: logError } = await supabase.from('payment_events').insert({ booking_id: it.id, kind: 'paid_out', amount_paise: Math.round(it.amount * 100), note: "Paid to the host's UPI" });
+    if (logError) {
+      await supabase.from('bookings').update({ payout_status: it.before?.payout_status ?? null, ...(it.tipPaise != null ? { tip_paid_out_paise: it.before?.tip_paid_out_paise ?? 0 } : null) }).eq('id', it.id);
+      return { error: 'could not save the ledger entry, so nothing was marked paid (' + logError.message + ')' };
+    }
     if (user) await logPayoutMarkedPaid(user.id, it.id, it.amount);
   }
   const total = items.reduce((a, it) => a + it.amount, 0);
@@ -54,7 +59,7 @@ function WaitingList({ title, subtitle, rows, sitterById, action }) {
           <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none', background: i % 2 ? color.bg : color.surface }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: font.md, fontWeight: 600 }}>{b.booking_ref} · {sitter?.users?.name || 'Unknown host'}</div>
-              <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || '—'} · {b.payout_status === 'on_hold' ? 'releases ' + fmtDateTime(b.payout_release_at) : 'parent reported a problem'}</div>
+              <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || '—'} · {b.payout_status === 'on_hold' ? 'releases ' + fmtDateTime(b.payout_release_at) : b.payout_status === 'disputed' ? 'parent reported a problem' : 'parent owes ' + rsPaise(b.gross_amount_paise)}</div>
             </div>
             <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
               <span style={{ fontSize: font.md, fontWeight: 600, ...A.num }}>{rsPaise(sitterNetPaise(b, sitter))}</span>
@@ -75,6 +80,22 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
   const sitterById = Object.fromEntries(sitters.map(s => [s.id, s]));
   const onHold = bookings.filter(b => payoutBucket(b) === 'on_hold').sort((a, b) => String(a.payout_release_at).localeCompare(String(b.payout_release_at)));
   const disputed = bookings.filter(b => payoutBucket(b) === 'disputed');
+  const uncollected = bookings.filter(b => payoutBucket(b) === 'uncollected' && (b.gross_amount_paise || 0) > 0);
+  const [collect, setCollect] = useState(null);
+  const [collectRef, setCollectRef] = useState('');
+
+  // The parent paid Fursday outside the app (UPI, cash): record it with the
+  // reference so the host's payout becomes due. Kept in the Ledger history.
+  const recordCollected = async () => {
+    setBusy(true);
+    try {
+      await adjustMoney(collect.id, { payment_status: 'paid' }, 'Parent paid Fursday outside the app: ' + collectRef.trim());
+      showMsg('Payment recorded; the payout is now due ✓');
+      setCollect(null); setCollectRef('');
+      onChanged();
+    } catch (e) { showMsg('Could not record the payment: ' + e.message, 'error'); }
+    setBusy(false);
+  };
 
   const releaseCheck = async () => {
     setBusy(true);
@@ -135,7 +156,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
   const q = query.trim().toLowerCase();
   const shown = groups.filter(g => !q || (g.sitter?.users?.name || '').toLowerCase().includes(q) || (g.sitter?.upi_id || '').toLowerCase().includes(q));
 
-  const payItem = (b, net) => ({ id: b.id, amount: net, tipPaise: tracksTipPayouts(b) ? (b.tip_paise || 0) : undefined });
+  const payItem = (b, net) => ({ id: b.id, amount: net, tipPaise: tracksTipPayouts(b) ? (b.tip_paise || 0) : undefined, before: { payout_status: b.payout_status ?? null, tip_paid_out_paise: b.tip_paid_out_paise ?? 0 } });
   const pay = async (items) => {
     setBusy(true);
     const res = await markPayoutsPaid(items);
@@ -154,6 +175,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
         <KpiTile label="Hosts to pay" value={groups.length} />
         <KpiTile label="On hold (not due yet)" value={onHold.length} />
         <KpiTile label="Disputed" value={disputed.length} tone={disputed.length ? 'danger' : undefined} />
+        <KpiTile label="Not collected" value={uncollected.length} tone={uncollected.length ? 'warning' : undefined} />
       </div>
       <div style={A.row(12)}>
         <button onClick={releaseCheck} disabled={busy} style={A.secondary}><Icon name="refresh" size={16} />Run release check</button>
@@ -240,6 +262,16 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
       <WaitingList title="Disputed" subtitle="Paused because the parent reported a problem. Release once the Disputes tab is settled." rows={disputed} sitterById={sitterById}
         action={(b) => <button onClick={() => release(b, 'Dispute settled: released by Fursday')} disabled={busy} style={A.small}>Release to Ready</button>} />
       <WaitingList title="On hold" subtitle="Held until 24 hours after the service. Not payable yet." rows={onHold} sitterById={sitterById}
-        action={(b) => ['completed', 'cancelled'].includes(b.status) && <button onClick={() => release(b, 'Released early by Fursday')} disabled={busy} style={A.small}>Release now</button>} />    </div>
+        action={(b) => ['completed', 'cancelled'].includes(b.status) && <button onClick={() => release(b, 'Released early by Fursday')} disabled={busy} style={A.small}>Release now</button>} />
+      <WaitingList title="Not collected" subtitle="Completed, but Fursday has no payment for these, so the host is owed nothing yet. If the parent paid Fursday (UPI, cash), record it and the payout becomes due. If the parent paid the host directly, leave it." rows={uncollected} sitterById={sitterById}
+        action={(b) => <button onClick={() => { setCollect(b); setCollectRef(''); }} disabled={busy} style={A.small}>Record payment</button>} />
+      {collect && (
+        <ConfirmDialog title={'Record ' + rsPaise(collect.gross_amount_paise) + ' received for ' + collect.booking_ref + '?'} confirmLabel="Yes, record it" busy={busy} disabled={collectRef.trim().length < 3}
+          onCancel={() => setCollect(null)} onConfirm={recordCollected}>
+          <Field label="How it was paid (UPI ref, cash, date)" htmlFor="collect-ref">
+            <input id="collect-ref" value={collectRef} onChange={e => setCollectRef(e.target.value)} placeholder="e.g. UPI 4412 on 29 Nov" style={A.input} />
+          </Field>
+        </ConfirmDialog>
+      )}    </div>
   );
 }

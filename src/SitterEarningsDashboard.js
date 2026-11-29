@@ -134,7 +134,7 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const ready = sum(rows.filter(r => r.bucket === 'ready')) + tipsOwed;
   const paidOut = sum(rows.filter(r => r.bucket === 'paid')) - tipsOwed;
   const shownBucket = (r) => (r.tipOwedRs > 0 ? 'ready' : r.bucket);
-  const BADGE = { paid: ['success', 'earn_statusPaidOut'], ready: ['warning', 'earn_statusReady'], on_hold: ['info', 'earn_statusOnHold'], disputed: ['danger', 'earn_statusDisputed'] };
+  const BADGE = { paid: ['success', 'earn_statusPaidOut'], ready: ['warning', 'earn_statusReady'], on_hold: ['info', 'earn_statusOnHold'], disputed: ['danger', 'earn_statusDisputed'], uncollected: ['info', 'earn_statusOutside'] };
   const monthly = Object.entries(done.reduce((m, r) => {
     const k = r.when.toLocaleString(locale, { month: 'short', year: 'numeric' });
     m[k] = (m[k] || 0) + r.earnedRs; return m;

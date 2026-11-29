@@ -1,11 +1,9 @@
-import { payoutBucket, sitterNetPaise } from './adminInsights';
+import { CHARGED, payoutBucket, sitterNetPaise } from './adminInsights';
 
 // The money story of one booking, in paise, for the admin Ledger. Everything is
 // worked out from the booking row (what api/payments wrote) and its
 // payment_events (the append-only history); the checks flag rows where the two
 // disagree, so an admin can look and correct with a reason.
-
-export const CHARGED = ['held', 'paid', 'partially_refunded', 'refunded'];
 
 const STAGES = {
   authorized: 'Card hold, not charged',
@@ -17,7 +15,7 @@ const STAGES = {
 };
 export const stageOf = (b) => STAGES[b.payment_status] || (b.status === 'cancelled' ? 'Cancelled before payment' : 'Not paid online');
 
-const PAYOUT = { on_hold: 'On hold', ready: 'Ready to pay', paid: 'Paid to host', disputed: 'Paused (dispute)' };
+const PAYOUT = { on_hold: 'On hold', ready: 'Ready to pay', paid: 'Paid to host', disputed: 'Paused (dispute)', uncollected: 'Not collected' };
 export const payoutLabel = (b) => {
   const bucket = payoutBucket(b);
   return bucket ? PAYOUT[bucket] : 'Nothing owed';
@@ -35,7 +33,7 @@ export function ledgerFor(b, sitter, allEvents = []) {
   const refunded = b.refunded_amount_paise || 0;
   const refundOwed = isCharged && b.status === 'cancelled' ? Math.max(0, (b.refund_amount_paise || 0) - refunded) : 0;
   const bucket = payoutBucket(b);
-  const hostShare = bucket ? sitterNetPaise(b, sitter) : 0;
+  const hostShare = bucket && bucket !== 'uncollected' ? sitterNetPaise(b, sitter) : 0;
   const tipOwed = bucket === 'paid' && 'tip_paid_out_paise' in b ? Math.max(0, tip - (b.tip_paid_out_paise || 0)) : 0;
   const hostPaid = bucket === 'paid' ? hostShare - tipOwed : 0;
   const hostOwed = hostShare - hostPaid;
@@ -56,7 +54,7 @@ export function ledgerFor(b, sitter, allEvents = []) {
   if (bucket === 'paid' && !events.some(e => e.kind === 'paid_out') && !corrected('payout_status')) checks.push('Marked paid to the host, but there is no payout entry');
   if (tipOwed > 0) checks.push('Tip of ' + inr(tipOwed) + ' still to pay the host');
   if (charged && fursday < 0) checks.push('Fursday is out of pocket by ' + inr(-fursday) + ' (a promo bigger than the commission?)');
-  if (!charged && b.status === 'completed' && !b.is_meet_greet) checks.push('Completed without an online payment');
+  if (bucket === 'uncollected' && !b.is_meet_greet && (b.gross_amount_paise || 0) > 0) checks.push('Completed, but Fursday has no payment for it: record it under Payouts → Not collected if the parent paid Fursday');
 
   return {
     booking: b, events, gross, tip, charged, refunded, refundOwed, hostShare, hostPaid, hostOwed, fursday,

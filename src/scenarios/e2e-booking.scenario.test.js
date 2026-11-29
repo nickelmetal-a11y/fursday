@@ -328,7 +328,8 @@ describe('A. Parent booking journeys', () => {
     expect(db.rows('bookings', { pet_parent_id: IDS.ananya, service_type: 'meet_greet' })).toEqual([
       expect.objectContaining({ sitter_id: IDS.priya, is_meet_greet: true, gross_amount_paise: 0, status: 'pending' }),
     ]);
-    expect(createOrders()).toHaveLength(0);
+    // Free: the server is asked only so it can alert the host; no checkout opens.
+    expect(createOrders()).toHaveLength(1);
     expect(db.rows('notifications', { user_id: IDS.priyaUser, type: 'booking_request' }).map(n => n.body)).toEqual([expect.stringMatching(/^A parent asked for a meet & greet on /)]);
     expect(screen.queryByText(/test payment/)).toBeNull();
     click('Back to home 🐾');

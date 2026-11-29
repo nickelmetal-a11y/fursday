@@ -17,7 +17,24 @@
 // still cancelled and refunded on its own, for its own share.
 const L = require('./_lib');
 
-const SVC = { walk30: 'walk', walk60: 'walk', boarding: 'boarding stay', daycare: 'daycare', dropin: 'visit', housesit: 'house sit' };
+const SVC = { walk30: 'walk', walk60: 'walk', boarding: 'boarding stay', daycare: 'daycare', dropin: 'visit', housesit: 'house sit', meet_greet: 'meet & greet' };
+
+// Tells the host about a request nobody is paying for online (no gateway yet, a
+// free meet & greet), once per booking or plan. A paid request is alerted when
+// the money is held (markAuthorized) instead.
+async function alertHostOnce(list) {
+  const b = list[0];
+  const host = b.sitter_id && await L.sitterUserId(b);
+  if (!host) return false;
+  const ids = 'in.(' + list.map(x => encodeURIComponent(x.id)).join(',') + ')';
+  const sent = await L.rest('notifications?select=id&user_id=eq.' + encodeURIComponent(host) + '&type=in.(booking_request,booking_confirmed)&booking_id=' + ids + '&limit=1');
+  if (sent?.length) return false;
+  const what = list.length > 1 ? list.length + ' visits from ' + b.booking_date : 'a ' + (SVC[b.service_type] || 'booking') + ' on ' + b.booking_date + ' at ' + (b.time_slot || '');
+  const booked = b.status === 'confirmed';
+  await L.notify(host, booked ? 'booking_confirmed' : 'booking_request', (booked ? 'New booking ' : 'New booking request ') + (b.booking_ref || ''),
+    booked ? 'A parent booked ' + what + '. It is confirmed: open Fursday for the pet and address details.' : 'A parent asked for ' + what + '. Open Fursday to accept or decline.', b.id);
+  return true;
+}
 const rupees = (paise) => 'Rs.' + Math.round((paise || 0) / 100);
 const MAX_GROUP = 31;
 const TIP_MIN = 2000, TIP_MAX = 200000;
@@ -78,13 +95,31 @@ async function markAuthorized(group, fields) {
 const MAX_PAISE = 10000000;
 const paise = (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= MAX_PAISE && v !== '' && v !== null ? Number(v) : undefined);
 const oneOf = (list) => (v) => (list.includes(v === '' ? null : v) ? (v === '' ? null : v) : undefined);
+const pct = (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100 && v !== '' && v !== null ? Number(v) : undefined);
+// Card hold, charged, released and pending are set only by the payment flow: the
+// daily sweep acts on them (a 'Card hold' on an accepted booking gets charged).
+const GATEWAY_STATES = ['pending', 'authorized', 'held', 'voided'];
 const ADJUSTABLE = {
   gross_amount_paise: paise, sitter_payout_paise: paise, refund_amount_paise: paise, refunded_amount_paise: paise,
-  tip_paise: paise, tip_paid_out_paise: paise,
-  refund_percentage: (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100 && v !== '' && v !== null ? Number(v) : undefined),
-  payment_status: oneOf(['unpaid', 'pending', 'authorized', 'held', 'paid', 'partially_refunded', 'refunded', 'voided']),
+  tip_paise: paise, tip_paid_out_paise: paise, refund_percentage: pct, commission_pct: pct,
+  payment_status: oneOf(['unpaid', 'paid', 'partially_refunded', 'refunded']),
   payout_status: oneOf([null, 'on_hold', 'ready', 'paid', 'disputed']),
 };
+const CHARGED = ['held', 'paid', 'partially_refunded', 'refunded'];
+
+// Why a correction would leave the record unsafe or impossible, or null if it is fine.
+function unsafeCorrection(b, fields) {
+  const next = { ...b, ...fields };
+  const gross = next.gross_amount_paise || 0;
+  if (b.payment_status === 'authorized') return 'A card hold is in progress: let the host accept or decline it first';
+  if (fields.payment_status === 'unpaid' && b.payment_id && b.payment_mode && b.payment_mode !== 'simulated') return 'This booking was paid online: refund it instead of marking it unpaid';
+  if ((next.refunded_amount_paise || 0) > gross) return 'Refund sent can’t be more than the parent paid (' + show('x_paise', gross) + ')';
+  if ((next.refund_amount_paise || 0) > gross) return 'Refund due can’t be more than the parent paid (' + show('x_paise', gross) + ')';
+  if ((next.tip_paid_out_paise || 0) > (next.tip_paise || 0)) return 'Tip paid to the host can’t be more than the tip';
+  if (next.payout_status && !CHARGED.includes(next.payment_status)) return 'The host is owed nothing until Fursday has the parent’s payment: record the payment first';
+  if (next.payout_status && !(next.status === 'completed' || (next.status === 'cancelled' && payoutEarned(next)))) return 'The host is owed nothing until the job is done (or a late cancellation kept a fee)';
+  return null;
+}
 const show = (key, v) => (v == null ? 'none' : /_paise$/.test(key) ? 'Rs.' + (v % 100 ? (v / 100).toFixed(2) : v / 100) : String(v));
 
 const result = (b) => ({ ok: true, payment_status: b.payment_status, payout_status: b.payout_status, payout_release_at: b.payout_release_at, status: b.status });
@@ -150,10 +185,12 @@ const actions = {
       throw e;
     }
     const amount = sum(list);
-    if (amount === 0) return { ok: true, mode: 'free', amount: 0 };
-    if (amount < 100) return { ok: true, mode: 'none_due', amount };
     const keys = L.razorpayKeys();
-    if (!keys) return { ok: true, mode: L.TEST_EMAIL.test(caller.email) ? 'simulated' : 'unavailable', amount };
+    const mode = amount === 0 ? 'free' : amount < 100 ? 'none_due' : keys ? null : L.TEST_EMAIL.test(caller.email) ? 'simulated' : 'unavailable';
+    if (mode) {
+      if (mode !== 'simulated') await alertHostOnce(list);
+      return { ok: true, mode, amount };
+    }
     const first = list[0];
     const order = await L.razorpay('/orders', 'POST', {
       amount, currency: 'INR', receipt: String((list.length > 1 ? 'plan-' : '') + (first.booking_ref || first.id)).slice(0, 40),
@@ -248,6 +285,7 @@ const actions = {
     const changes = body.changes && typeof body.changes === 'object' ? body.changes : {};
     const fields = {};
     for (const [key, raw] of Object.entries(changes)) {
+      if (key === 'payment_status' && GATEWAY_STATES.includes(raw)) throw new L.HttpError(400, 'Card hold, charged and released are set only by the payment flow', 'gateway_state');
       const rule = ADJUSTABLE[key];
       if (!rule) throw new L.HttpError(400, key + ' cannot be changed here', 'bad_field');
       const value = rule(raw);
@@ -255,9 +293,23 @@ const actions = {
       if (value !== (b[key] ?? null)) fields[key] = value;
     }
     if (!Object.keys(fields).length) throw new L.HttpError(400, 'Nothing changed', 'no_change');
+    // Recording a refund sent moves the payment status with it, as "Mark refund sent" does.
+    if ('refunded_amount_paise' in fields && !('payment_status' in changes) && CHARGED.includes(b.payment_status)) {
+      const gross = (fields.gross_amount_paise ?? b.gross_amount_paise) || 0;
+      const status = fields.refunded_amount_paise >= gross && gross > 0 ? 'refunded' : fields.refunded_amount_paise > 0 ? 'partially_refunded' : 'paid';
+      if (status !== b.payment_status && !(status === 'paid' && b.payment_status === 'held')) fields.payment_status = status;
+    }
+    const unsafe = unsafeCorrection(b, fields);
+    if (unsafe) throw new L.HttpError(409, unsafe, 'unsafe');
     const updated = await L.updateBooking(b.id, fields);
     const diff = Object.keys(fields).map(k => k + ': ' + show(k, b[k]) + ' → ' + show(k, fields[k])).join('; ');
-    await L.logEvent(b.id, 'adjusted', null, null, diff + '. Reason: ' + reason.slice(0, 400) + ' (by ' + (caller.email || 'admin') + ')');
+    // A correction without its history entry is not allowed to stand.
+    try {
+      await L.rest('payment_events', 'POST', { booking_id: b.id, kind: 'adjusted', amount_paise: null, gateway_ref: null, note: diff + '. Reason: ' + reason.slice(0, 400) + ' (by ' + (caller.email || 'admin') + ')' }, 'return=minimal');
+    } catch (e) {
+      await L.updateBooking(b.id, Object.fromEntries(Object.keys(fields).map(k => [k, b[k] ?? null]))).catch(err => console.error('adjust undo failed:', err.message));
+      throw new L.HttpError(500, 'Could not save the history entry, so nothing was changed: ' + e.message, 'not_recorded');
+    }
     try {
       await L.rest('admin_audit_logs', 'POST', {
         admin_id: caller.id, action: 'money_override', resource_type: 'booking', resource_id: b.id,
@@ -315,7 +367,21 @@ const actions = {
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, errors: [] };
+
+    // Requests whose host was never told (the parent's app closed before the
+    // alert went out). Only while online payments are off: with them on, an
+    // unpaid booking is an abandoned checkout, not a request.
+    if (!L.razorpayKeys()) {
+      try {
+        const open = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
+          .filter(b => (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status)) && b.created_at
+            && now - new Date(b.created_at).getTime() > 30 * 60e3 && now - new Date(b.created_at).getTime() < 7 * 24 * L.HOUR);
+        const groups = {};
+        open.forEach(b => { (groups[b.series_id || b.id] = groups[b.series_id || b.id] || []).push(b); });
+        for (const list of Object.values(groups)) { if (await alertHostOnce(list)) out.alerted++; }
+      } catch (e) { out.errors.push('host alerts: ' + e.message); }
+    }
 
     let holds;
     try { holds = await L.rest('bookings?select=*&payment_status=eq.authorized'); } catch (e) {

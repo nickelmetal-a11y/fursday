@@ -26,7 +26,7 @@ describe('Needs attention', () => {
       { id: 'a', booking_ref: 'NOSHOW', status: 'confirmed', payment_status: 'paid', booking_date: '2020-01-01', time_slot: '7:00 AM', sitter_id: IDS.priya },
       { id: 'b', booking_ref: 'SILENT', status: 'pending', created_at: new Date(now - 5 * HOUR).toISOString(), booking_date: '2099-01-01', sitter_id: IDS.ram },
       { id: 'c', booking_ref: 'UNPAID', status: 'confirmed', payment_status: 'unpaid', booking_date: new Date(now.getTime() + 6 * HOUR).toISOString() },
-      { id: 'd', booking_ref: 'PAYOUT', status: 'completed', payout_status: 'pending', completed_at: new Date(now - 5 * 24 * HOUR).toISOString(), booking_date: today },
+      { id: 'd', booking_ref: 'PAYOUT', status: 'completed', payout_status: 'pending', payment_status: 'paid', completed_at: new Date(now - 5 * 24 * HOUR).toISOString(), booking_date: today },
     ];
     const items = attentionItems({ bookings: bks, sitters: sittersWithNames(), disputes: [{ id: 'x', status: 'open', title: 'Dirty dog', created_at: new Date(now - 4 * 24 * HOUR).toISOString() }], now });
     const kinds = items.map(i => i.kind);

@@ -191,6 +191,7 @@ describe('AdminPanel sitter actions', () => {
       booking_ref: 'FUR123456',
       status: 'completed',
       payout_status: 'pending',
+      payment_status: 'paid',
       service_type: 'walk30',
       gross_amount_paise: 34900,
       created_at: new Date().toISOString(),

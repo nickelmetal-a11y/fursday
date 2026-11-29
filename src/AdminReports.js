@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { color, radius } from './theme';
 import Icon from './ui/Icon';
 import { A, ChipGroup, DataTable, EmptyState, KpiTile, SectionHeader, Skeleton } from './AdminUI';
+import { commissionPctOf } from './adminInsights';
 
 const rupees = (paise) => Math.round((paise || 0) / 100);
 const inr = (n) => 'Rs.' + Math.round(n).toLocaleString('en-IN');
@@ -69,7 +70,7 @@ export default function AdminReports() {
 
   const cities = [...new Set(all.map(b => b.cities?.name).filter(Boolean))].sort();
   const bookings = city === 'all' ? all : all.filter(b => b.cities?.name === city);
-  const rate = (b) => (founding[b.sitter_id] ? 0 : 0.15);
+  const rate = (b) => commissionPctOf(b, { is_founding_sitter: founding[b.sitter_id] }) / 100;
   const completed = bookings.filter(b => b.status === 'completed');
   const cancelled = bookings.filter(b => b.status === 'cancelled');
   const total = { gmv: 0, take: 0, refund: 0, fee: 0 };

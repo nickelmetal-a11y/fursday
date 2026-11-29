@@ -543,7 +543,9 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
     // Parents pay as they book; the money is only held until the sitter accepts.
     // Without online payments (not set up yet) the request goes out unpaid as before.
     // A plan is one checkout for all its visits; a free meet & greet has none.
-    if (ids.length && !isMeetGreet) {
+    // The server alerts the host: when the money is held for a paid request, or
+    // straight away when nothing is paid online (no gateway yet, a meet & greet).
+    if (ids.length) {
       try {
         const order = await createOrder(ids.length > 1 ? ids : ids[0]);
         if (CHECKOUT_MODES.includes(order.mode)) {
@@ -551,11 +553,12 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
           setProcessing(false);
           return;
         }
-      } catch (e) { console.error('Checkout unavailable, booking stays unpaid:', e.message); }
+      } catch (e) {
+        // The server never saw the booking, so the app tells the host itself.
+        console.error('Checkout unavailable, booking stays unpaid:', e.message);
+        await alertHost(ids.length, newBookingRef, ids[0]);
+      }
     }
-    // A paid request alerts the host from the server once the money is held; an
-    // unpaid one (no online payments yet, or a free meet & greet) is alerted here.
-    if (ids.length) await alertHost(ids.length, newBookingRef, ids[0]);
     setProcessing(false);
     setConfirmed(true);
   };

@@ -7,6 +7,7 @@ import {
   SectionHeader, Skeleton, Toolbar, fmtDateTime, humanize, serviceLabel, usePaged,
 } from './AdminUI';
 import { ledgerFor, ledgerTotals, ledgerCsv, eventsCsv, eventLabel } from './moneyLedger';
+import { commissionPctOf } from './adminInsights';
 import { adjustMoney } from './paymentsClient';
 
 const inr = (p) => (p < 0 ? '−' : '') + 'Rs.' + (Math.abs(p) % 100 ? (Math.abs(p) / 100).toFixed(2) : Math.abs(p) / 100).toLocaleString('en-IN');
@@ -41,11 +42,13 @@ const FIELDS = [
   { key: 'sitter_payout_paise', label: "Host's price before commission (Rs.)", money: true },
   { key: 'tip_paise', label: 'Tip (Rs.)', money: true },
   { key: 'tip_paid_out_paise', label: 'Tip paid to host (Rs.)', money: true },
+  { key: 'commission_pct', label: 'Commission %' },
 ];
 const fieldOf = (key) => FIELDS.find(f => f.key === key);
-const shown = (f, v) => (v == null || v === '' ? 'none' : f.money ? inr(v) : f.key === 'refund_percentage' ? v + '%' : humanize(v));
-const toStored = (f, v) => (f.money ? Math.round(Number(v) * 100) : f.key === 'refund_percentage' ? Number(v) : v);
-const validInput = (f, v) => (f.options ? true : v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && (f.key !== 'refund_percentage' || (Number.isInteger(Number(v)) && Number(v) <= 100)));
+const PCT = ['refund_percentage', 'commission_pct'];
+const shown = (f, v) => (v == null || v === '' ? 'none' : f.money ? inr(v) : PCT.includes(f.key) ? v + '%' : humanize(v));
+const toStored = (f, v) => (f.money ? Math.round(Number(v) * 100) : PCT.includes(f.key) ? Number(v) : v);
+const validInput = (f, v) => (f.options ? true : v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && (!PCT.includes(f.key) || (Number.isInteger(Number(v)) && Number(v) <= 100)));
 
 function download(name, text) {
   const a = document.createElement('a');
@@ -190,7 +193,8 @@ export default function AdminLedger({ bookings, sitters, showMsg, onChanged }) {
             ['Refund due', inr(b.refund_amount_paise || 0)],
             ['Refund sent', inr(open.refunded)],
             ["Host's price", inr(b.sitter_payout_paise || 0)],
-            ['Host gets', inr(open.hostShare) + (sitterById[b.sitter_id]?.is_founding_sitter ? ' (Founding, 0%)' : '')],
+            ['Host gets', inr(open.hostShare)],
+            ['Commission', commissionPctOf(b, sitterById[b.sitter_id]) + '%' + (b.commission_pct == null ? ' (from the host today)' : ' (fixed at booking)')],
             ['Paid to host', inr(open.hostPaid)],
             ['Fursday keeps', inr(open.fursday)],
             ['Payout', open.payout],
