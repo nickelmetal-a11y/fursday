@@ -352,7 +352,7 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
 - **Money scenario suite:** `src/scenarios/money-ledger.scenario.test.js` (22 scenarios, M1–M22).
   - Covers payment complete, Founding host, promo, tip, late tip, weekly plan, decline, no reply, cancel before acceptance, all 3 policies × timings, host cancel, admin cancel, dispute, refund by hand, and admin correction.
   - Running with `MONEY_REPORT=<file.json>` writes the data. The review page is https://claude.ai/artifact/J8d8n85kmQmwbPFgJTHM8j.
-- **Found on prod:** `notification_preferences.push_token` doesn't exist, so migration 036 (Mac push registration) has not been run on prod.
+- **Migration 036 has been run on prod** (verified 2026-11-29): `notification_preferences.push_token` and `push_platform` exist. Push still needs FIREBASE_SERVICE_ACCOUNT in Vercel.
 - **Tests:** don't run two Jest runs at once on this drive. Slow UI scenarios time out and look like failures.
 
 ## 🧪 END-TO-END SUITES (Phase 0, 2026-11-28)
