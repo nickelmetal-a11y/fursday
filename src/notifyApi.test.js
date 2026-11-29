@@ -278,3 +278,10 @@ test('notifications made by the payments server are delivered the same way', asy
   expect(made.emailed_at).toBeTruthy();
   expect(emails()[0].body).toMatchObject({ to: 'parent@gmail.com', subject: 'Full refund on its way' });
 });
+
+test('next-day booking reminders from the daily sweep are emailed too', async () => {
+  const L = require(path.join(__dirname, '..', 'api', 'payments', '_lib.js'));
+  await L.notify('u-parent', 'booking_reminder', 'Reminder: walk tomorrow at 7:00 AM', 'Booking FUR1 is confirmed.', 'bk-1');
+  expect(db.notifications.find(n => n.type === 'booking_reminder').emailed_at).toBeTruthy();
+  expect(emails().map(e => e.body.subject)).toContain('Reminder: walk tomorrow at 7:00 AM');
+});

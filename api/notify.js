@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Only these are worth an email; every type can still be a push.
 const EMAIL_TYPES = new Set([
-  'booking_request', 'booking_confirmed', 'booking_accepted', 'booking_declined', 'booking_cancelled', 'booking_reassigned',
+  'booking_request', 'booking_confirmed', 'booking_accepted', 'booking_declined', 'booking_cancelled', 'booking_reassigned', 'booking_reminder',
   'booking_paid', 'payment_released', 'payment_refunded',
   'broadcast_request', 'broadcast_offer', 'broadcast_chosen',
   'stay_checked_in', 'stay_checked_out', 'stay_update',

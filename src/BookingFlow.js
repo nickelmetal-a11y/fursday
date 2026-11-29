@@ -8,6 +8,7 @@ import { AddressForm, AreaSearch, loadSavedAddresses, addressIcon, addressLabelT
 import { isSitterAvailable, toISODate, CALENDAR_DAYS } from './AvailabilityCalendar';
 import PaymentScreen from './PaymentScreen';
 import { createOrder, CHECKOUT_MODES } from './paymentsClient';
+import { createNotification } from './notificationService';
 import { priceFor, NIGHT_SERVICES } from './pricing';
 import { hostCapacity, dogsByNight, roomOn, loadNightsTaken } from './broadcastMatching';
 import { writeWithFallback, BOOKING_OPTIONAL_GROUPS } from './schemaFallback';
@@ -18,6 +19,9 @@ const SERVICES = [
   { id: 'daycare', icon: 'sun', price: 649 },
   { id: 'meet_greet', icon: 'users', price: 0 },
 ];
+
+// Notification text is stored in English, whatever the parent's language.
+const SERVICE_EN = { walk30: 'walk', boarding: 'boarding stay', daycare: 'daycare day', meet_greet: 'meet & greet' };
 
 const SERVICE_I18N_KEYS = {
   walk30: { name: 'bookingFlow_svcWalkName', sub: 'bookingFlow_svcWalkSub', desc: 'bookingFlow_svcWalkDesc' },
@@ -549,8 +553,23 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
         }
       } catch (e) { console.error('Checkout unavailable, booking stays unpaid:', e.message); }
     }
+    // A paid request alerts the host from the server once the money is held; an
+    // unpaid one (no online payments yet, or a free meet & greet) is alerted here.
+    if (ids.length) await alertHost(ids.length, newBookingRef, ids[0]);
     setProcessing(false);
     setConfirmed(true);
+  };
+
+  const alertHost = async (count, ref, bookingId) => {
+    try {
+      const userId = sitter.user_id || (await supabase.from('sitter_profiles').select('user_id').eq('id', sitter.id).single()).data?.user_id;
+      const what = count > 1 ? count + ' visits from ' + visitDates[0] : 'a ' + (SERVICE_EN[selectedService] || 'booking') + ' on ' + visitDates[0] + ' at ' + (selectedTime || dropTime || '07:00');
+      const booked = broadcastRequestId || instant;
+      await createNotification(userId, booked ? 'booking_confirmed' : 'booking_request',
+        (booked ? 'New booking ' : 'New booking request ') + ref,
+        booked ? 'A parent booked ' + what + '. It is confirmed: open Fursday for the pet and address details.'
+          : 'A parent asked for ' + what + '. Open Fursday to accept or decline.', null, bookingId);
+    } catch (e) { console.error('Could not alert the host:', e.message); }
   };
 
   const canContinue = () => {

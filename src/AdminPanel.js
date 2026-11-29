@@ -12,6 +12,7 @@ import AdminBookings from './AdminBookings';
 import AdminBroadcast from './AdminBroadcast';
 import AdminOverview from './AdminOverview';
 import AdminPayouts from './AdminPayouts';
+import AdminLedger from './AdminLedger';
 import AdminZones from './AdminZones';
 import AdminReferrals from './AdminReferrals';
 import AdminFeedback from './AdminFeedback';
@@ -141,6 +142,7 @@ export default function AdminPanel({ onSignOut }) {
       { id: 'sitters', icon: 'users', label: 'Hosts (' + sitters.length + ')' },
       { id: 'bookings', icon: 'calendar', label: 'Bookings (' + bookings.length + ')' },
       { id: 'payouts', icon: 'wallet', label: 'Payouts (' + unpaidCount + ')' },
+      { id: 'ledger', icon: 'receipt', label: 'Ledger' },
       { id: 'disputes', icon: 'scale', label: 'Disputes' },
     ] },
     { title: 'Growth', items: [
@@ -227,6 +229,7 @@ export default function AdminPanel({ onSignOut }) {
               {tab === 'sitters' && <SitterDirectory sitters={sitters} bookings={bookings} actions={actions} />}
               {tab === 'bookings' && <AdminBookings bookings={bookings} sitters={sitters} focusId={focusBookingId} onChanged={loadData} />}
               {tab === 'payouts' && <AdminPayouts bookings={bookings} sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
+              {tab === 'ledger' && <AdminLedger bookings={bookings} sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
               {tab === 'disputes' && <AdminDisputes />}
               {tab === 'zones' && <AdminZones />}
               {tab === 'promotions' && <AdminPromotions />}

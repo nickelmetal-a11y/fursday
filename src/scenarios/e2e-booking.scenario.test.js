@@ -182,6 +182,10 @@ describe('A. Parent booking journeys', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ sitter_id: IDS.priya, service_type: 'walk30', pet_id: IDS.bruno, city_id: IDS.gurgaon, gross_amount_paise: 40000, sitter_payout_paise: 40000 });
     expect(window.alert).not.toHaveBeenCalled();
+    // No online payment yet, so the app itself tells the host a request arrived.
+    expect(db.rows('notifications', { user_id: IDS.priyaUser, booking_id: rows[0].id })).toEqual([
+      expect.objectContaining({ type: 'booking_request', title: 'New booking request ' + rows[0].booking_ref, body: expect.stringMatching(/^A parent asked for a walk on \d{4}-\d\d-\d\d at 7:00 AM\. Open Fursday to accept or decline\.$/) }),
+    ]);
 
     click('Back to home 🐾');
     expect(await screen.findByText('Top hosts near you')).toBeInTheDocument();
@@ -325,6 +329,7 @@ describe('A. Parent booking journeys', () => {
       expect.objectContaining({ sitter_id: IDS.priya, is_meet_greet: true, gross_amount_paise: 0, status: 'pending' }),
     ]);
     expect(createOrders()).toHaveLength(0);
+    expect(db.rows('notifications', { user_id: IDS.priyaUser, type: 'booking_request' }).map(n => n.body)).toEqual([expect.stringMatching(/^A parent asked for a meet & greet on /)]);
     expect(screen.queryByText(/test payment/)).toBeNull();
     click('Back to home 🐾');
     expect(await screen.findByText('Top hosts near you')).toBeInTheDocument();

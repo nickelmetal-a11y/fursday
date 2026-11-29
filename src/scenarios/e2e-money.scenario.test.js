@@ -459,6 +459,7 @@ describe('D. Payment reversal', () => {
   test('D4: Ananya cancels 10h before (moderate): no refund, and Priya keeps her payout through the sweep to Payouts', async () => {
     freezeTime('2026-12-03T21:00:00+05:30');
     heldBooking('d4', '2026-12-04', { cancellation_policy: 'moderate' });
+    clearSeedOn('2026-12-04', ['d4']);
     const parent = await parentBookings();
     const shown = await cancelFromCard(parent, '2026-12-04');
     expect(shown).toMatch(/Your refund₹0/);

@@ -1,0 +1,300 @@
+// Every money path, run through the real payments server (api/payments via
+// src/testing/fakePayments.js, with a fake Razorpay in test mode), then read
+// back through the admin Ledger's own maths (src/moneyLedger.js). Each scenario
+// asserts the expected rupees and records its steps, the booking's money fields
+// and the ledger entries. With MONEY_REPORT=<path> the record is written as JSON
+// for the owner to review.
+import crypto from 'crypto';
+import { db } from '../testing/fakeSupabase';
+import { payments } from '../testing/fakePayments';
+import { buildSeed, IDS } from '../testing/seed';
+import { createOrder, verifyPayment, capturePayment, releaseHold, releasePayout, cancelBooking, runReleaseCheck, startTip, verifyTip, adjustMoney } from '../paymentsClient';
+import { markPayoutsPaid } from '../AdminPayouts';
+import { ledgerFor } from '../moneyLedger';
+
+jest.mock('../supabase', () => require('../testing/fakeSupabase'));
+jest.mock('../paymentsClient', () => require('../testing/fakePayments'));
+
+const RealDate = Date;
+const HOUR = 3600e3;
+const SECRET = 'ledger-secret';
+const WALK_DAY = '2027-01-15';
+const START = WALK_DAY + 'T07:00:00+05:30';
+const before = (hours) => new RealDate(new RealDate(START).getTime() - hours * HOUR).toISOString();
+const after = (hours) => new RealDate(new RealDate(START).getTime() + hours * HOUR).toISOString();
+
+function at(iso) {
+  const target = new RealDate(iso).getTime();
+  class MockDate extends RealDate {
+    constructor(...a) { if (a.length === 0) super(target); else super(...a); }
+    static now() { return target; }
+  }
+  global.Date = MockDate;
+}
+
+const MONEY = ['status', 'payment_status', 'payment_mode', 'gross_amount_paise', 'sitter_payout_paise', 'tip_paise', 'tip_paid_out_paise', 'refund_percentage',
+  'refund_amount_paise', 'refunded_amount_paise', 'payout_status', 'payout_release_at', 'cancellation_policy', 'cancellation_reason'];
+const row = (id) => db.one('bookings', { id });
+const sitterOf = (b) => db.one('sitter_profiles', { id: b.sitter_id });
+const ledger = (id) => ledgerFor(row(id), sitterOf(row(id)), db.table('payment_events'));
+const NAMES = { [IDS.ananya]: 'Ananya (parent)', [IDS.priyaUser]: 'Priya (host, 15%)', [IDS.sunitaUser]: 'Sunita (Founding host, 0%)', [IDS.admin]: 'Admin', system: 'Daily sweep' };
+
+const report = [];
+let current;
+function scenario(code, title, expect) { current = { code, title, expect, steps: [], bookings: [] }; report.push(current); }
+async function step(who, what, fn, ids) {
+  db.signInAs(who === 'system' ? IDS.admin : who);
+  let outcome = 'ok';
+  try { const r = await fn(); if (r && r.outcome) outcome = r.outcome; } catch (e) { outcome = 'refused: ' + e.message; }
+  const watch = ids || current.bookings;
+  current.steps.push({ when: new Date().toISOString(), who: NAMES[who] || who, what, outcome, after: watch.map(id => ({ ref: row(id).booking_ref, ...Object.fromEntries(MONEY.map(k => [k, row(id)[k] ?? null])) })) });
+  return outcome;
+}
+function finish() {
+  current.result = current.bookings.map(id => {
+    const l = ledger(id);
+    return {
+      ref: row(id).booking_ref, booking: Object.fromEntries(MONEY.map(k => [k, row(id)[k] ?? null])),
+      ledger: { stage: l.stage, payout: l.payout, charged: l.charged, refunded: l.refunded, refundOwed: l.refundOwed, hostShare: l.hostShare, hostPaid: l.hostPaid, hostOwed: l.hostOwed, fursday: l.fursday, checks: l.checks },
+      entries: l.events.map(e => ({ when: e.created_at, kind: e.kind, amount_paise: e.amount_paise ?? null, ref: e.gateway_ref || null, note: e.note || null })),
+    };
+  });
+}
+
+let n = 0;
+function newBooking(extra = {}) {
+  n += 1;
+  const id = 'm' + n;
+  db.insert('bookings', {
+    id, booking_ref: 'FUR-M' + String(n).padStart(2, '0'), city_id: IDS.gurgaon, pet_parent_id: IDS.ananya, sitter_id: IDS.priya, pet_id: IDS.bruno,
+    service_type: 'walk30', booking_date: WALK_DAY, time_slot: '07:00 AM', gross_amount_paise: 40000, sitter_payout_paise: 40000,
+    status: 'pending', payment_status: 'unpaid', cancellation_policy: 'moderate', ...extra,
+  });
+  current.bookings.push(id);
+  return id;
+}
+const sign = (orderId, paymentId) => crypto.createHmac('sha256', SECRET).update(orderId + '|' + paymentId).digest('hex');
+async function pay(ids) {
+  const order = await createOrder(ids.length > 1 ? ids : ids[0]);
+  const paymentId = 'pay_' + ids[0];
+  return verifyPayment(ids[0], { razorpay_order_id: order.order_id, razorpay_payment_id: paymentId, razorpay_signature: sign(order.order_id, paymentId) });
+}
+const complete = (id) => { Object.assign(row(id), { status: 'completed', completed_at: new Date().toISOString() }); return { outcome: 'walk done' }; };
+const markPaid = (id) => markPayoutsPaid([{ id, amount: ledger(id).hostShare / 100, tipPaise: row(id).tip_paise || 0 }]);
+const rupees = (r) => Math.round(r * 100);
+
+// Paid, accepted: the usual start for the cancellation scenarios.
+async function paidAndAccepted(extra) {
+  const id = newBooking(extra);
+  at(before(200));
+  await step(IDS.ananya, 'Books a Rs.400 walk and pays', () => pay([id]));
+  await step(IDS.priyaUser, 'Accepts (money is charged now)', () => capturePayment(id));
+  return id;
+}
+
+beforeAll(() => {
+  process.env.RAZORPAY_KEY_ID = 'rzp_test_ledger';
+  process.env.RAZORPAY_KEY_SECRET = SECRET;
+  db.reset(buildSeed());
+  db.table('bookings').splice(0);
+  db.table('payment_events').splice(0);
+  payments.reset();
+});
+afterEach(() => { global.Date = RealDate; });
+afterAll(() => {
+  delete process.env.RAZORPAY_KEY_ID;
+  delete process.env.RAZORPAY_KEY_SECRET;
+  if (process.env.MONEY_REPORT) require('fs').writeFileSync(process.env.MONEY_REPORT, JSON.stringify({ ran: new RealDate().toISOString(), scenarios: report }, null, 2));
+});
+
+describe('Payment complete', () => {
+  test('M1: paid → accepted → walk done → released 24h later → admin pays the host', async () => {
+    scenario('M1', 'Payment complete, host paid', 'Parent charged Rs.400. Host gets Rs.340 (15% commission). Fursday keeps Rs.60.');
+    const id = await paidAndAccepted();
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    at(after(12)); await step('system', 'Daily sweep, 12h after: still inside the 24h hold', () => runReleaseCheck());
+    expect(row(id).payout_status).toBe('on_hold');
+    at(after(26)); await step('system', 'Daily sweep, 26h after: payout ready', () => runReleaseCheck());
+    await step(IDS.admin, 'Pays Rs.340 to the host by UPI and marks it paid', () => markPaid(id));
+    finish();
+    expect(ledger(id)).toMatchObject({ charged: rupees(400), refunded: 0, hostShare: rupees(340), hostPaid: rupees(340), hostOwed: 0, fursday: rupees(60), checks: [] });
+    expect(db.rows('payment_events', { booking_id: id }).map(e => e.kind)).toEqual(['authorized', 'captured', 'released', 'paid_out']);
+  });
+
+  test('M2: a Founding host pays no commission', async () => {
+    scenario('M2', 'Founding host, 0% commission', 'Parent charged Rs.400. Sunita gets all Rs.400. Fursday keeps Rs.0.');
+    const id = newBooking({ sitter_id: IDS.sunita });
+    at(before(100)); await step(IDS.ananya, 'Books and pays Rs.400', () => pay([id]));
+    await step(IDS.sunitaUser, 'Accepts', () => capturePayment(id));
+    at(after(1)); await step(IDS.sunitaUser, 'Finishes the walk', () => complete(id));
+    at(after(25)); await step('system', 'Daily sweep: payout ready', () => runReleaseCheck());
+    finish();
+    expect(ledger(id)).toMatchObject({ charged: rupees(400), hostShare: rupees(400), hostOwed: rupees(400), fursday: 0 });
+  });
+
+  test('M3: a promo makes the parent pay Rs.300; the host still gets the full share', async () => {
+    scenario('M3', 'Promo code (Rs.100 off)', 'Parent pays Rs.300. Host still gets Rs.340 of their Rs.400 price. Fursday is Rs.40 out of pocket, and the Ledger flags it.');
+    const id = newBooking({ gross_amount_paise: 30000 });
+    at(before(100)); await step(IDS.ananya, 'Books with WELCOME100 and pays Rs.300', () => pay([id]));
+    await step(IDS.priyaUser, 'Accepts', () => capturePayment(id));
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    at(after(25)); await step('system', 'Daily sweep: payout ready', () => runReleaseCheck());
+    finish();
+    expect(ledger(id)).toMatchObject({ charged: rupees(300), hostShare: rupees(340), fursday: -rupees(40) });
+    expect(ledger(id).checks).toEqual([expect.stringMatching(/out of pocket by Rs\.40/)]);
+  });
+
+  test('M4: a Rs.100 tip goes to the host in full', async () => {
+    scenario('M4', 'Tip after the walk', 'Parent charged Rs.400 + Rs.100 tip. Host gets Rs.340 + Rs.100 = Rs.440. Fursday keeps Rs.60 (no commission on tips).');
+    const id = await paidAndAccepted();
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    await step(IDS.ananya, 'Tips Rs.100', async () => {
+      const order = await startTip(id, 10000);
+      return verifyTip(id, { razorpay_order_id: order.order_id, razorpay_payment_id: 'pay_tip_' + id, razorpay_signature: sign(order.order_id, 'pay_tip_' + id) });
+    });
+    at(after(25)); await step('system', 'Daily sweep: payout ready', () => runReleaseCheck());
+    await step(IDS.admin, 'Pays Rs.440 and marks it paid', () => markPaid(id));
+    finish();
+    expect(ledger(id)).toMatchObject({ charged: rupees(500), hostShare: rupees(440), hostPaid: rupees(440), fursday: rupees(60), checks: [] });
+  });
+
+  test('M5: a tip after the payout was paid stays owed until the admin pays it', async () => {
+    scenario('M5', 'Late tip (after the payout)', 'Host was paid Rs.340. The Rs.100 tip that came later shows as still owed, and the Ledger flags it.');
+    const id = await paidAndAccepted();
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    at(after(25)); await step('system', 'Daily sweep: payout ready', () => runReleaseCheck());
+    await step(IDS.admin, 'Pays Rs.340 and marks it paid', () => markPaid(id));
+    at(after(30)); await step(IDS.ananya, 'Tips Rs.100', async () => {
+      const order = await startTip(id, 10000);
+      return verifyTip(id, { razorpay_order_id: order.order_id, razorpay_payment_id: 'pay_latetip', razorpay_signature: sign(order.order_id, 'pay_latetip') });
+    });
+    finish();
+    expect(ledger(id)).toMatchObject({ charged: rupees(500), hostShare: rupees(440), hostPaid: rupees(340), hostOwed: rupees(100), fursday: rupees(60) });
+    expect(ledger(id).checks).toEqual([expect.stringMatching(/Tip of Rs\.100 still to pay/)]);
+  });
+
+  test('M6: a weekly plan of 3 walks is paid once and charged when the host accepts', async () => {
+    scenario('M6', 'Weekly plan, 3 walks, one payment', 'One Rs.1,200 payment covers 3 walks. Accepting one charges all three. Each walk earns the host Rs.340.');
+    const ids = [newBooking(), newBooking({ booking_date: '2027-01-17' }), newBooking({ booking_date: '2027-01-19' })];
+    at(before(100)); await step(IDS.ananya, 'Books 3 walks and pays Rs.1,200 once', () => pay(ids));
+    await step(IDS.priyaUser, 'Accepts the plan', () => capturePayment(ids[0]));
+    finish();
+    ids.forEach(id => expect(row(id)).toMatchObject({ status: 'confirmed', payment_status: 'held', payout_status: 'on_hold' }));
+    expect(payments.razorpayCalls.filter(c => c.path === '/payments/pay_' + ids[0] + '/capture')).toEqual([expect.objectContaining({ body: { amount: 120000, currency: 'INR' } })]);
+  });
+});
+
+describe('No charge', () => {
+  test('M7: the host declines: the card hold is released', async () => {
+    scenario('M7', 'Host declines', 'Card hold of Rs.400 released. Nothing charged, nothing owed.');
+    const id = newBooking();
+    at(before(100)); await step(IDS.ananya, 'Books and pays (card hold)', () => pay([id]));
+    await step(IDS.priyaUser, 'Declines', () => releaseHold(id, 'Declined by host'));
+    finish();
+    expect(ledger(id)).toMatchObject({ stage: 'Hold released, no charge', charged: 0, refunded: 0, hostShare: 0, fursday: 0, checks: [] });
+  });
+
+  test('M8: the host never replies: the sweep releases the hold after 24h', async () => {
+    scenario('M8', 'Host never replies', 'After 24 hours the daily sweep releases the Rs.400 hold. Nothing charged.');
+    const id = newBooking();
+    at(before(100)); await step(IDS.ananya, 'Books and pays (card hold)', () => pay([id]));
+    at(before(70)); await step('system', 'Daily sweep, 30h later', () => runReleaseCheck());
+    finish();
+    expect(row(id)).toMatchObject({ status: 'cancelled', payment_status: 'voided' });
+    expect(ledger(id)).toMatchObject({ charged: 0, fursday: 0 });
+  });
+
+  test('M9: the parent cancels before the host accepts: the hold is released in full', async () => {
+    scenario('M9', 'Parent cancels before acceptance', 'Hold released whatever the timing. Nothing charged.');
+    const id = newBooking();
+    at(before(100)); await step(IDS.ananya, 'Books and pays (card hold)', () => pay([id]));
+    at(before(5)); await step(IDS.ananya, 'Cancels 5h before the walk', () => cancelBooking(id, 'Plans changed'));
+    finish();
+    expect(ledger(id)).toMatchObject({ stage: 'Hold released, no charge', charged: 0, refunded: 0 });
+  });
+});
+
+describe('Refunds by timing and policy', () => {
+  const cases = [
+    ['M10', 'moderate', 100, 100, 'more than 72h before'],
+    ['M11', 'moderate', 48, 75, '24 to 72h before'],
+    ['M12', 'moderate', 10, 0, 'less than 24h before'],
+    ['M13', 'flexible', 30, 100, 'more than 24h before'],
+    ['M14', 'flexible', 20, 0, 'less than 24h before'],
+    ['M15', 'strict', 200, 100, 'more than 7 days before'],
+    ['M16', 'strict', 60, 50, '48h to 7 days before'],
+    ['M17', 'strict', 30, 0, 'less than 48h before'],
+  ];
+  test.each(cases)('%s: %s policy, parent cancels %ih before: %i%% back', async (code, policy, hours, pct, when) => {
+    const back = 400 * pct / 100;
+    const fee = 400 - back;
+    scenario(code, 'Parent cancels ' + when + ' (' + policy + ' policy)',
+      'Refund ' + pct + '% = Rs.' + back + '. ' + (fee ? 'Host keeps a Rs.' + fee + ' fee, gets Rs.' + fee * 0.85 + ' after commission; Fursday keeps Rs.' + fee * 0.15 + '.' : 'Host gets nothing; Fursday keeps nothing.'));
+    const id = newBooking({ cancellation_policy: policy });
+    at(before(250)); await step(IDS.ananya, 'Books a Rs.400 walk and pays', () => pay([id]));
+    await step(IDS.priyaUser, 'Accepts (money is charged now)', () => capturePayment(id));
+    at(before(hours)); await step(IDS.ananya, 'Cancels ' + hours + 'h before the walk', () => cancelBooking(id, 'Plans changed'));
+    if (fee) { at(after(25)); await step('system', 'Daily sweep: the fee becomes payable', () => runReleaseCheck()); }
+    finish();
+    expect(row(id)).toMatchObject({ status: 'cancelled', refund_percentage: pct, refunded_amount_paise: rupees(back), refund_amount_paise: rupees(back) });
+    expect(ledger(id)).toMatchObject({ charged: rupees(400), refunded: rupees(back), refundOwed: 0, hostShare: rupees(fee * 0.85), fursday: rupees(fee * 0.15), checks: [] });
+    expect(payments.razorpayCalls.filter(c => c.path === '/payments/pay_' + id + '/refund').map(c => c.body.amount)).toEqual(back ? [rupees(back)] : []);
+    if (fee) expect(row(id).payout_status).toBe('ready');
+  });
+
+  test('M18: the host cancels after accepting: full refund, nothing for the host', async () => {
+    scenario('M18', 'Host cancels after accepting', 'Full Rs.400 refund to the parent. Host gets nothing. Fursday keeps nothing.');
+    const id = await paidAndAccepted();
+    at(before(5)); await step(IDS.priyaUser, 'Cancels the job 5h before', () => releaseHold(id, 'Host: Family emergency'));
+    finish();
+    expect(ledger(id)).toMatchObject({ stage: 'Refunded in full', charged: rupees(400), refunded: rupees(400), hostShare: 0, fursday: 0, checks: [] });
+  });
+
+  test('M19: the admin cancels: full refund even inside 24h', async () => {
+    scenario('M19', 'Fursday cancels', 'Admin cancels 3h before: full Rs.400 refund whatever the policy.');
+    const id = await paidAndAccepted({ cancellation_policy: 'strict' });
+    at(before(3)); await step(IDS.admin, 'Cancels for the parent', () => cancelBooking(id, 'Cancelled by Fursday: host unwell'));
+    finish();
+    expect(ledger(id)).toMatchObject({ charged: rupees(400), refunded: rupees(400), hostShare: 0, fursday: 0 });
+  });
+});
+
+describe('Disputes, refunds by hand and admin corrections', () => {
+  test('M20: a reported problem pauses the payout until the admin releases it', async () => {
+    scenario('M20', 'Parent reports a problem', 'Payout pauses at Rs.340 while the dispute is open, then the admin releases it.');
+    const id = await paidAndAccepted();
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    await step(IDS.ananya, 'Reports a problem', () => db.insert('disputes', { booking_id: id, status: 'open', reason: 'Walk was 10 minutes short' }));
+    at(after(25)); await step('system', 'Daily sweep: payout paused', () => runReleaseCheck());
+    expect(row(id).payout_status).toBe('disputed');
+    await step(IDS.admin, 'Settles the dispute and releases the payout', () => releasePayout(id, 'Dispute settled: released by Fursday'));
+    finish();
+    expect(ledger(id)).toMatchObject({ payout: 'Ready to pay', hostOwed: rupees(340), fursday: rupees(60) });
+  });
+
+  test('M21: an old payment without online refunds: refund owed until the admin records it', async () => {
+    scenario('M21', 'Refund sent by hand', 'Old payment (before online checkout). Cancel 100h before → Rs.400 owed by hand; the Ledger flags it until the admin records the refund with a reason.');
+    const id = newBooking({ status: 'confirmed', payment_status: 'paid', payment_id: 'pay_old' });
+    at(before(100)); await step(IDS.ananya, 'Cancels 100h before the walk', () => cancelBooking(id, 'Plans changed'));
+    expect(ledger(id)).toMatchObject({ refundOwed: rupees(400) });
+    expect(ledger(id).checks).toEqual([expect.stringMatching(/Refund of Rs\.400 still to send/)]);
+    await step(IDS.admin, 'Sends Rs.400 by UPI, then records it in the Ledger', () => adjustMoney(id, { refunded_amount_paise: 40000, payment_status: 'refunded' }, 'Refund sent by UPI, ref 4412'));
+    finish();
+    expect(ledger(id)).toMatchObject({ refunded: rupees(400), refundOwed: 0, fursday: 0, checks: [] });
+    expect(db.rows('payment_events', { booking_id: id, kind: 'adjusted' })[0].note).toBe('refunded_amount_paise: Rs.0 → Rs.400; payment_status: paid → refunded. Reason: Refund sent by UPI, ref 4412 (by admin@test.example)');
+  });
+
+  test('M22: the admin corrects the host price; the old value and reason stay in the history', async () => {
+    scenario('M22', 'Admin correction', 'Host was owed Rs.340; admin corrects the host price to Rs.450 (agreed extra time), so the host is owed Rs.382.50. The change and reason are kept.');
+    const id = await paidAndAccepted();
+    at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
+    at(after(25)); await step('system', 'Daily sweep: payout ready', () => runReleaseCheck());
+    await step(IDS.admin, 'Corrects the host price to Rs.450', () => adjustMoney(id, { sitter_payout_paise: 45000 }, 'Agreed 15 extra minutes with the parent'));
+    await step(IDS.priyaUser, 'A host tries the same correction', () => adjustMoney(id, { sitter_payout_paise: 90000 }, 'I want more'));
+    await step(IDS.admin, 'Tries to save without a reason', () => adjustMoney(id, { sitter_payout_paise: 50000 }, ''));
+    finish();
+    expect(ledger(id)).toMatchObject({ hostShare: 38250, fursday: 40000 - 38250 });
+    expect(current.steps.slice(-2).map(s => s.outcome)).toEqual(['refused: Only Fursday can correct the money record', 'refused: Give a reason of at least 5 characters']);
+    expect(db.rows('admin_audit_logs', { resource_id: id, action: 'money_override' })).toHaveLength(1);
+  });
+});

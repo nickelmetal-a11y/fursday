@@ -10,6 +10,7 @@
 //   cancel        parent   refund by the booking's cancellation policy (admin: always 100%)
 //   tip           parent   checkout for a tip on a completed booking (100% to the sitter)
 //   sweep         cron     daily: void unanswered holds, release finished payouts, next-day reminders
+//   adjust        admin    corrects a booking's money fields with a reason, kept in the ledger
 //
 // Several bookings paid in one order share one payment_id. Accepting any of
 // them captures the whole group (see capture in _lib.js); each booking is
@@ -72,6 +73,19 @@ async function markAuthorized(group, fields) {
   for (const b of group) rows.push(await L.loadBooking(b.id));
   return rows;
 }
+
+// What an admin may correct, and how each value is checked (undefined = refused).
+const MAX_PAISE = 10000000;
+const paise = (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= MAX_PAISE && v !== '' && v !== null ? Number(v) : undefined);
+const oneOf = (list) => (v) => (list.includes(v === '' ? null : v) ? (v === '' ? null : v) : undefined);
+const ADJUSTABLE = {
+  gross_amount_paise: paise, sitter_payout_paise: paise, refund_amount_paise: paise, refunded_amount_paise: paise,
+  tip_paise: paise, tip_paid_out_paise: paise,
+  refund_percentage: (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 100 && v !== '' && v !== null ? Number(v) : undefined),
+  payment_status: oneOf(['unpaid', 'pending', 'authorized', 'held', 'paid', 'partially_refunded', 'refunded', 'voided']),
+  payout_status: oneOf([null, 'on_hold', 'ready', 'paid', 'disputed']),
+};
+const show = (key, v) => (v == null ? 'none' : /_paise$/.test(key) ? 'Rs.' + (v % 100 ? (v / 100).toFixed(2) : v / 100) : String(v));
 
 const result = (b) => ({ ok: true, payment_status: b.payment_status, payout_status: b.payout_status, payout_release_at: b.payout_release_at, status: b.status });
 const groupResult = (rows) => ({ ...result(rows[0]), ...(rows.length > 1 ? { booking_ids: rows.map(b => b.id), count: rows.length } : null) });
@@ -222,6 +236,38 @@ const actions = {
     return result(await releasePayout(b, note));
   },
 
+  // Admin correction of a booking's money record. It changes no money at Razorpay:
+  // the admin sends any refund or payout by hand first, then records it here. The
+  // old and new values and the reason are kept as an 'adjusted' ledger entry.
+  async adjust(req, body) {
+    const b = await L.loadBooking(body.booking_id);
+    const caller = await L.callerFrom(req);
+    if (!(await L.isAdmin(caller))) throw new L.HttpError(403, 'Only Fursday can correct the money record', 'forbidden');
+    const reason = String(body.reason || '').trim();
+    if (reason.length < 5) throw new L.HttpError(400, 'Give a reason of at least 5 characters', 'bad_reason');
+    const changes = body.changes && typeof body.changes === 'object' ? body.changes : {};
+    const fields = {};
+    for (const [key, raw] of Object.entries(changes)) {
+      const rule = ADJUSTABLE[key];
+      if (!rule) throw new L.HttpError(400, key + ' cannot be changed here', 'bad_field');
+      const value = rule(raw);
+      if (value === undefined) throw new L.HttpError(400, 'Not a valid value for ' + key, 'bad_value');
+      if (value !== (b[key] ?? null)) fields[key] = value;
+    }
+    if (!Object.keys(fields).length) throw new L.HttpError(400, 'Nothing changed', 'no_change');
+    const updated = await L.updateBooking(b.id, fields);
+    const diff = Object.keys(fields).map(k => k + ': ' + show(k, b[k]) + ' → ' + show(k, fields[k])).join('; ');
+    await L.logEvent(b.id, 'adjusted', null, null, diff + '. Reason: ' + reason.slice(0, 400) + ' (by ' + (caller.email || 'admin') + ')');
+    try {
+      await L.rest('admin_audit_logs', 'POST', {
+        admin_id: caller.id, action: 'money_override', resource_type: 'booking', resource_id: b.id,
+        old_value: JSON.stringify(Object.fromEntries(Object.keys(fields).map(k => [k, b[k] ?? null]))),
+        new_value: JSON.stringify({ ...fields, reason }),
+      }, 'return=minimal');
+    } catch (e) { console.error('audit log failed:', e.message); }
+    return { ...result(updated), changed: Object.keys(fields) };
+  },
+
   async cancel(req, body) {
     const b = await L.loadBooking(body.booking_id);
     const caller = await L.callerFrom(req);
@@ -257,6 +303,9 @@ const actions = {
       payment_status: refunded >= gross && gross > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : b.payment_status,
     };
     const updated = await L.updateBooking(b.id, fields);
+    // The ledger keeps why the money went where it did: the amount is what was kept.
+    await L.logEvent(b.id, 'cancelled', gross - fields.refund_amount_paise, null, (admin ? 'Cancelled by Fursday' : 'Cancelled by the parent') + ': ' + pct + '% refund under the '
+      + (admin ? 'admin (full refund)' : policy + ' policy') + (kept ? '; the host keeps ' + rupees(kept.sitter_payout_paise) + ' of their price as a cancellation fee' : '') + '. ' + reason);
     if (amount > 0) await L.logEvent(b.id, r.manual ? 'refund_due' : 'refunded', amount, r.ref, (r.manual ? 'Refund by hand: ' : '') + pct + '% refund (' + policy + ' policy). ' + reason);
     return { ...result(updated), refund_percentage: pct, refund_amount_paise: fields.refund_amount_paise, policy, outcome: r.manual ? 'refund_manual' : amount > 0 ? 'refunded' : 'no_refund' };
   },
