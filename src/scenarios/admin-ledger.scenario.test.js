@@ -18,8 +18,7 @@ const booking = (id, extra) => db.insert('bookings', {
 function renderLedger() {
   const sitters = db.table('sitter_profiles').map(s => ({ ...s, users: { name: db.one('users', { id: s.user_id })?.name } }));
   const props = { sitters, showMsg: jest.fn(), onChanged: jest.fn() };
-  const view = render(<AdminLedger bookings={db.table('bookings')} {...props} />);
-  return { ...view, props, rerender: () => view.rerender(<AdminLedger bookings={[...db.table('bookings')]} {...props} />) };
+  return { ...render(<AdminLedger {...props} />), props };
 }
 
 beforeEach(() => {
@@ -47,7 +46,7 @@ test('totals and rows show where the money went; a refund still owed is flagged'
 });
 
 test('the admin records a refund sent by hand; the history keeps the old value and the reason', async () => {
-  const { rerender, props } = renderLedger();
+  const { props } = renderLedger();
   fireEvent.click(await screen.findByRole('button', { name: 'FUR-OWED' }, SLOW));
   const drawer = screen.getByRole('dialog');
   expect(within(drawer).getByText('Refund of Rs.400 still to send')).toBeInTheDocument();
@@ -65,7 +64,7 @@ test('the admin records a refund sent by hand; the history keeps the old value a
   await waitFor(() => expect(props.showMsg).toHaveBeenCalledWith('Refund sent (Rs.) changed to Rs.400 ✓'));
   expect(db.one('bookings', { id: 'owed' }).refunded_amount_paise).toBe(40000);
   expect(db.rows('payment_events', { booking_id: 'owed', kind: 'adjusted' }).map(e => e.note)).toEqual(['refunded_amount_paise: Rs.0 → Rs.400; payment_status: paid → refunded. Reason: Sent by UPI, ref 4412 (by admin@test.example)']);
-  rerender();
+  // The Ledger reloads itself after a correction.
   expect(await within(screen.getByRole('dialog')).findByText('Corrected by admin', {}, SLOW)).toBeInTheDocument();
   expect(within(screen.getByRole('dialog')).queryByText('Refund of Rs.400 still to send')).toBeNull();
 });

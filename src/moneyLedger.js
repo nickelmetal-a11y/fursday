@@ -13,7 +13,10 @@ const STAGES = {
   partially_refunded: 'Charged, part refunded',
   refunded: 'Refunded in full',
 };
-export const stageOf = (b) => STAGES[b.payment_status] || (b.status === 'cancelled' ? 'Cancelled before payment' : 'Not paid online');
+// Money marked paid with no gateway record came from before online checkout
+// (or was recorded by an admin from a UPI/cash payment).
+export const stageOf = (b) => (['held', 'paid'].includes(b.payment_status) && !b.payment_mode ? 'Paid outside online checkout'
+  : STAGES[b.payment_status] || (b.status === 'cancelled' ? 'Cancelled before payment' : 'Not paid online'));
 
 const PAYOUT = { on_hold: 'On hold', ready: 'Ready to pay', paid: 'Paid to host', disputed: 'Paused (dispute)', uncollected: 'Not collected' };
 export const payoutLabel = (b) => {
@@ -42,7 +45,7 @@ export function ledgerFor(b, sitter, allEvents = []) {
   const checks = [];
   // An admin correction of a field settles the check that compares it with the entries.
   const corrected = (field) => events.some(e => e.kind === 'adjusted' && String(e.note || '').includes(field + ':'));
-  const refundEvents = sumKind(events, ['refunded']);
+  const refundEvents = sumKind(events, ['refunded']) - sumKind(events, ['refund_failed']);
   if (refundEvents !== refunded && !corrected('refunded_amount_paise')) checks.push('Refund entries add up to ' + inr(refundEvents) + ' but the booking says ' + inr(refunded) + ' refunded');
   if (isCharged && b.payment_mode && !events.some(e => e.kind === 'captured')) checks.push('Charged, but there is no capture entry');
   if (b.payment_status === 'authorized' && !events.some(e => e.kind === 'authorized')) checks.push('Card hold, but there is no hold entry');
@@ -57,15 +60,17 @@ export function ledgerFor(b, sitter, allEvents = []) {
   if (bucket === 'uncollected' && !b.is_meet_greet && (b.gross_amount_paise || 0) > 0) checks.push('Completed, but Fursday has no payment for it: record it under Payouts → Not collected if the parent paid Fursday');
 
   return {
-    booking: b, events, gross, tip, charged, refunded, refundOwed, hostShare, hostPaid, hostOwed, fursday,
+    booking: b, events, bucket, gross, tip, charged, refunded, refundOwed, hostShare, hostPaid, hostOwed, fursday,
     stage: stageOf(b), payout: payoutLabel(b), checks, adjusted: events.filter(e => e.kind === 'adjusted').length,
   };
 }
 
 export function ledgerTotals(rows) {
-  const t = { charged: 0, refunded: 0, refundOwed: 0, hostShare: 0, hostPaid: 0, hostOwed: 0, fursday: 0, onHold: 0, flagged: 0 };
+  const t = { charged: 0, refunded: 0, refundOwed: 0, hostShare: 0, hostPaid: 0, hostOwed: 0, hostDue: 0, hostHeld: 0, fursday: 0, onHold: 0, flagged: 0 };
   rows.forEach(r => {
     ['charged', 'refunded', 'refundOwed', 'hostShare', 'hostPaid', 'hostOwed', 'fursday'].forEach(k => { t[k] += r[k]; });
+    // Due now: ready payouts and late tips; held: inside the 24h hold or paused for a dispute.
+    if (['on_hold', 'disputed'].includes(r.bucket)) t.hostHeld += r.hostOwed; else t.hostDue += r.hostOwed;
     if (r.booking.payment_status === 'authorized') t.onHold += r.gross;
     if (r.checks.length) t.flagged++;
   });
@@ -97,5 +102,7 @@ export const EVENT_LABELS = {
   refunded: 'Refund sent', refund_due: 'Refund owed (send by hand)',
   released: 'Payout ready', paid_out: 'Paid to host', disputed: 'Payout paused (dispute)',
   tipped: 'Tip paid by parent', tip_unpaid: 'Tip owed to host', tip_paid: 'Tip paid to host', adjusted: 'Corrected by admin',
+  price_check_failed: 'Price check failed (no payment taken)', refund_failed: 'Refund failed at Razorpay (owed again)',
+  payment_failed: 'Payment attempt failed', payment_mismatch: 'Payment amount did not match (not recorded)', payment_after_cancel: 'Paid after cancelling (refund it)',
 };
 export const eventLabel = (kind) => EVENT_LABELS[kind] || kind;

@@ -112,30 +112,49 @@ function Correction({ row, onSaved }) {
   );
 }
 
-export default function AdminLedger({ bookings, sitters, showMsg, onChanged }) {
+// Every row of a table, a page at a time: the Ledger must add up all bookings,
+// not only the latest few hundred the rest of the admin panel loads.
+async function loadAll(table, select) {
+  const all = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from(table).select(select).order('created_at', { ascending: true }).range(from, from + PAGE - 1);
+    if (error) throw error;
+    all.push(...(data || []));
+    if (!data || data.length < PAGE) return all;
+  }
+}
+const PAGE = 1000;
+
+export default function AdminLedger({ sitters, showMsg, onChanged }) {
+  const [bookings, setBookings] = useState(null);
   const [events, setEvents] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState(null);
 
-  const loadEvents = useCallback(async () => {
-    const { data, error } = await supabase.from('payment_events').select('*').order('created_at', { ascending: true }).limit(5000);
-    if (error) console.error('payment_events load failed:', error.message);
-    setEvents(data || []);
+  const load = useCallback(async () => {
+    try {
+      const [b, e] = await Promise.all([loadAll('bookings', '*, users(name)'), loadAll('payment_events', '*')]);
+      setBookings(b.reverse());
+      setEvents(e);
+      setLoadError('');
+    } catch (err) { setLoadError(err.message); }
   }, []);
-  useEffect(() => { loadEvents(); }, [loadEvents]);
+  useEffect(() => { load(); }, [load]);
 
   const sitterById = useMemo(() => Object.fromEntries(sitters.map(s => [s.id, s])), [sitters]);
   const parentName = (b) => b.users?.name || '—';
   const hostName = (b) => sitterById[b.sitter_id]?.users?.name || '—';
-  const rows = useMemo(() => (events ? bookings.map(b => ledgerFor(b, sitterById[b.sitter_id], events)) : []), [bookings, events, sitterById]);
+  const rows = useMemo(() => (events && bookings ? bookings.map(b => ledgerFor(b, sitterById[b.sitter_id], events)) : []), [bookings, events, sitterById]);
   const totals = ledgerTotals(rows);
   const q = query.trim().toLowerCase();
   const visible = rows.filter(keep[filter]).filter(r => !q || [r.booking.booking_ref, parentName(r.booking), hostName(r.booking)].some(v => String(v || '').toLowerCase().includes(q)));
   const paged = usePaged(visible, 50, filter + '|' + q);
   const open = rows.find(r => r.booking.id === openId);
 
-  if (!events) return <Skeleton label="Loading the ledger..." />;
+  if (loadError) return <Notice tone="danger" icon="alert">{'Could not load the ledger: ' + loadError}</Notice>;
+  if (!events || !bookings) return <Skeleton label="Loading the ledger..." />;
 
   const columns = [
     { key: 'ref', label: 'Booking', nowrap: true, render: r => (
@@ -160,7 +179,8 @@ export default function AdminLedger({ bookings, sitters, showMsg, onChanged }) {
         <KpiTile label="Charged to parents" value={inr(totals.charged)} sub="Bookings + tips" />
         <KpiTile label="Refunded" value={inr(totals.refunded)} />
         <KpiTile label="Refunds still owed" value={inr(totals.refundOwed)} tone={totals.refundOwed ? 'danger' : undefined} />
-        <KpiTile label="Owed to hosts" value={inr(totals.hostOwed)} tone={totals.hostOwed ? 'warning' : undefined} />
+        <KpiTile label="Owed to hosts now" value={inr(totals.hostDue)} tone={totals.hostDue ? 'warning' : undefined} sub="Ready to pay, and late tips" />
+        <KpiTile label="Owed later (on hold)" value={inr(totals.hostHeld)} sub="24h hold or a dispute" />
         <KpiTile label="Paid to hosts" value={inr(totals.hostPaid)} />
         <KpiTile label="Fursday keeps" value={inr(totals.fursday)} />
         <KpiTile label="Card holds (not charged)" value={inr(totals.onHold)} />
@@ -217,7 +237,7 @@ export default function AdminLedger({ bookings, sitters, showMsg, onChanged }) {
                   ))}
                 </ol>}
           </section>
-          <Correction key={b.id} row={open} onSaved={(text) => { showMsg(text + ' ✓'); loadEvents(); onChanged(); }} />
+          <Correction key={b.id} row={open} onSaved={(text) => { showMsg(text + ' ✓'); load(); onChanged(); }} />
         </Drawer>
       )}
     </div>

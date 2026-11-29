@@ -10,6 +10,8 @@ import { payments } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
 import { createOrder, verifyPayment, capturePayment, releaseHold, releasePayout, cancelBooking, runReleaseCheck, startTip, verifyTip, adjustMoney } from '../paymentsClient';
 import { markPayoutsPaid } from '../AdminPayouts';
+import { invokeServer } from '../testing/fakePayments';
+import webhook from '../../api/razorpay-webhook';
 import { ledgerFor } from '../moneyLedger';
 
 jest.mock('../supabase', () => require('../testing/fakeSupabase'));
@@ -37,7 +39,7 @@ const MONEY = ['status', 'payment_status', 'payment_mode', 'gross_amount_paise',
 const row = (id) => db.one('bookings', { id });
 const sitterOf = (b) => db.one('sitter_profiles', { id: b.sitter_id });
 const ledger = (id) => ledgerFor(row(id), sitterOf(row(id)), db.table('payment_events'));
-const NAMES = { [IDS.ananya]: 'Ananya (parent)', [IDS.priyaUser]: 'Priya (host, 15%)', [IDS.sunitaUser]: 'Sunita (Founding host, 0%)', [IDS.admin]: 'Admin', system: 'Daily sweep' };
+const NAMES = { [IDS.rohit]: 'Rohit (parent, real account)', [IDS.ananya]: 'Ananya (parent)', [IDS.priyaUser]: 'Priya (host, 15%)', [IDS.sunitaUser]: 'Sunita (Founding host, 0%)', [IDS.admin]: 'Admin', system: 'Daily sweep' };
 
 const report = [];
 let current;
@@ -98,6 +100,8 @@ beforeAll(() => {
   db.reset(buildSeed());
   db.table('bookings').splice(0);
   db.table('payment_events').splice(0);
+  // Test-mode keys only serve @example.com test accounts.
+  db.one('users', { id: IDS.ananya }).email = 'fursday.test.ananya@example.com';
   payments.reset();
 });
 afterEach(() => { global.Date = RealDate; });
@@ -135,6 +139,7 @@ describe('Payment complete', () => {
   test('M3: a promo makes the parent pay Rs.300; the host still gets the full share', async () => {
     scenario('M3', 'Promo code (Rs.100 off)', 'Parent pays Rs.300. Host still gets Rs.340 of their Rs.400 price. Fursday is Rs.40 out of pocket, and the Ledger flags it.');
     const id = newBooking({ gross_amount_paise: 30000 });
+    db.insert('promo_usage', { promo_code_id: 'promo-welcome100', booking_id: id, user_id: IDS.ananya, discount_amount: 100 });
     at(before(100)); await step(IDS.ananya, 'Books with WELCOME100 and pays Rs.300', () => pay([id]));
     await step(IDS.priyaUser, 'Accepts', () => capturePayment(id));
     at(after(1)); await step(IDS.priyaUser, 'Finishes the walk', () => complete(id));
@@ -366,11 +371,11 @@ describe('Safety fixes', () => {
 
   test('M27: the host is told about an unpaid request by the server, once, and the daily sweep catches any missed', async () => {
     scenario('M27', 'Host alert for unpaid requests', 'No online payments: the server alerts the host when the booking is made. A booking whose app closed before that is alerted by the next daily sweep. Nobody is alerted twice.');
-    const a = newBooking();
-    const missed = newBooking({ booking_date: '2027-01-16', created_at: before(240) });
+    const a = newBooking({ pet_parent_id: IDS.rohit });
+    const missed = newBooking({ pet_parent_id: IDS.rohit, booking_date: '2027-01-16', created_at: before(240) });
     at(before(239));
     await gatewayOff(async () => {
-      await step(IDS.ananya, 'Books; the app asks the server for checkout (none: payments are off)', () => createOrder(a), [a]);
+      await step(IDS.rohit, 'Books; the app asks the server for checkout (none: payments are off)', () => createOrder(a), [a]);
       await step('system', 'Daily sweep: finds the booking whose host was never told', () => runReleaseCheck(), [missed]);
       await step('system', 'Daily sweep again', () => runReleaseCheck(), [missed]);
     });
@@ -378,5 +383,80 @@ describe('Safety fixes', () => {
     const alerts = (id) => db.rows('notifications', { user_id: IDS.priyaUser, booking_id: id }).filter(n => n.type === 'booking_request');
     expect(alerts(a)).toHaveLength(1);
     expect(alerts(missed)).toEqual([expect.objectContaining({ title: 'New booking request FUR-M' + missed.slice(1).padStart(2, '0'), body: 'A parent asked for a walk on 2027-01-16 at 07:00 AM. Open Fursday to accept or decline.' })]);
+  });
+});
+
+describe('Razorpay readiness', () => {
+  const HOOK_SECRET = 'hook-secret';
+  const hook = async (event, payload, secret = HOOK_SECRET) => {
+    const body = JSON.stringify({ event, payload });
+    const res = await invokeServer(webhook, { headers: { 'x-razorpay-signature': crypto.createHmac('sha256', secret).update(body).digest('hex') }, body });
+    if (res.statusCode >= 400) throw new Error(res.statusCode + ' ' + res.body.error);
+    return res.body;
+  };
+  beforeAll(() => { process.env.RAZORPAY_WEBHOOK_SECRET = HOOK_SECRET; });
+  afterAll(() => { delete process.env.RAZORPAY_WEBHOOK_SECRET; });
+
+  test('M28: a booking sent with a tampered Rs.1 price is refused before any payment', async () => {
+    scenario('M28', 'Tampered price refused', "The app is made to send Rs.1 for Priya's Rs.400 walk. The server refuses checkout, records why, and no Razorpay order is made.");
+    const id = newBooking({ gross_amount_paise: 100, sitter_payout_paise: 100 });
+    at(before(100)); await step(IDS.ananya, 'Tries to pay Rs.1', () => pay([id]));
+    finish();
+    expect(current.steps[0].outcome).toBe('refused: This booking’s price doesn’t match the host’s prices. Please go back and book again.');
+    expect(db.rows('payment_events', { booking_id: id, kind: 'price_check_failed' })[0].note).toBe('Host price Rs.1 is below the host’s own minimum Rs.400');
+    expect(payments.razorpayCalls.filter(c => c.path === '/orders' && c.body.notes.booking_id === id)).toHaveLength(0);
+  });
+
+  test("M29: Razorpay's webhook records a payment when the parent's app closed before confirming", async () => {
+    scenario('M29', 'Payment recorded by webhook', "Ananya pays but her app closes before it can confirm. Razorpay's webhook records the card hold and alerts the host; the same event again changes nothing.");
+    const id = newBooking();
+    at(before(100));
+    let order;
+    const paid = { payment: { entity: { id: 'pay_hook', order_id: null, amount: 40000, status: 'authorized' } } };
+    await step(IDS.ananya, 'Opens checkout and pays; the app closes before confirming', async () => { order = await createOrder(id); paid.payment.entity.order_id = order.order_id; });
+    await step('system', 'Razorpay webhook: payment.authorized', () => hook('payment.authorized', paid));
+    await step('system', 'Razorpay sends the same event again', () => hook('payment.authorized', paid));
+    await step(IDS.priyaUser, 'Accepts (money is charged now)', () => capturePayment(id));
+    finish();
+    expect(row(id)).toMatchObject({ payment_status: 'held', payment_id: 'pay_hook', status: 'confirmed' });
+    expect(db.rows('payment_events', { booking_id: id, kind: 'authorized' })).toHaveLength(1);
+    expect(db.rows('notifications', { user_id: IDS.priyaUser, booking_id: id, type: 'booking_request' })).toHaveLength(1);
+  });
+
+  test('M30: a refund Razorpay could not complete is owed again', async () => {
+    scenario('M30', 'Refund failed at Razorpay', 'Ananya cancels 100h before: Rs.400 refund sent. Razorpay later reports the refund failed, so Rs.400 is owed again and the Ledger flags it.');
+    const id = await paidAndAccepted();
+    at(before(100)); await step(IDS.ananya, 'Cancels 100h before the walk', () => cancelBooking(id, 'Plans changed'));
+    const refund = db.rows('payment_events', { booking_id: id, kind: 'refunded' })[0];
+    const failed = { refund: { entity: { id: refund.gateway_ref, payment_id: row(id).payment_id, amount: 40000 } } };
+    await step('system', 'Razorpay webhook: refund.failed', () => hook('refund.failed', failed));
+    await step('system', 'Razorpay sends the same event again', () => hook('refund.failed', failed));
+    finish();
+    expect(row(id)).toMatchObject({ refunded_amount_paise: 0, payment_status: 'held' });
+    expect(ledger(id)).toMatchObject({ refunded: 0, refundOwed: rupees(400) });
+    expect(ledger(id).checks).toEqual(['Refund of Rs.400 still to send']);
+  });
+
+  test('M31: a webhook with a wrong signature is refused and changes nothing', async () => {
+    scenario('M31', 'Forged webhook refused', 'Someone posts a fake "payment.authorized" without Razorpay\'s secret: refused, the booking stays unpaid.');
+    const id = newBooking();
+    at(before(100));
+    let order;
+    await step(IDS.ananya, "Opens checkout but doesn't pay", async () => { order = await createOrder(id); });
+    await step('system', 'Forged webhook: payment.authorized', () => hook('payment.authorized', { payment: { entity: { id: 'pay_fake', order_id: order.order_id, amount: 40000, status: 'authorized' } } }, 'wrong-secret'));
+    finish();
+    expect(current.steps[1].outcome).toBe('refused: 400 Bad signature');
+    expect(row(id).payment_status).toBe('unpaid');
+  });
+
+  test('M32: a checkout opened but never paid is hidden from the host and cancelled after a day', async () => {
+    scenario('M32', 'Abandoned checkout', 'Ananya opens checkout and leaves. The host never sees it; the next daily sweep after 24h cancels it and tells Ananya.');
+    const id = newBooking({ created_at: before(100) });
+    at(before(100)); await step(IDS.ananya, 'Opens checkout and leaves without paying', () => createOrder(id));
+    at(before(70)); await step('system', 'Daily sweep, 30h later', () => runReleaseCheck());
+    finish();
+    expect(row(id)).toMatchObject({ status: 'cancelled', cancellation_reason: 'Payment not completed' });
+    expect(db.rows('notifications', { user_id: IDS.ananya, booking_id: id, type: 'booking_cancelled' })).toHaveLength(1);
+    expect(db.rows('notifications', { user_id: IDS.priyaUser, booking_id: id })).toHaveLength(0);
   });
 });

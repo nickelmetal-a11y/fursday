@@ -209,7 +209,7 @@ const defaultRpcs = {
     const prev = defaultRpcs.preview_promo({ p_code, p_amount_rupees: b.sitter_payout_paise / 100 });
     if (prev.error) return prev;
     b.gross_amount_paise = Math.max(0, b.sitter_payout_paise - prev.discount * 100);
-    db.insert('promo_usage', { promo_id: prev.promo_id, user_id: currentUser.id, booking_id: b.id });
+    db.insert('promo_usage', { promo_id: prev.promo_id, user_id: currentUser.id, booking_id: b.id, discount_amount: prev.discount });
     return prev;
   },
 };

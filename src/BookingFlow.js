@@ -7,7 +7,7 @@ import { pointFor, serviceability, sitterCovers, formatKm } from './geo';
 import { AddressForm, AreaSearch, loadSavedAddresses, addressIcon, addressLabelText, addressLine } from './AddressBook';
 import { isSitterAvailable, toISODate, CALENDAR_DAYS } from './AvailabilityCalendar';
 import PaymentScreen from './PaymentScreen';
-import { createOrder, CHECKOUT_MODES } from './paymentsClient';
+import { createOrder, CHECKOUT_MODES, serverUnavailable } from './paymentsClient';
 import { createNotification } from './notificationService';
 import { priceFor, NIGHT_SERVICES } from './pricing';
 import { hostCapacity, dogsByNight, roomOn, loadNightsTaken } from './broadcastMatching';
@@ -554,9 +554,14 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
           return;
         }
       } catch (e) {
-        // The server never saw the booking, so the app tells the host itself.
+        if (e.code === 'price_mismatch') {
+          alert(tr('bookingFlow_alertPriceMismatch'));
+          setProcessing(false);
+          return;
+        }
         console.error('Checkout unavailable, booking stays unpaid:', e.message);
-        await alertHost(ids.length, newBookingRef, ids[0]);
+        // The server never saw the booking, so the app tells the host itself.
+        if (serverUnavailable(e)) await alertHost(ids.length, newBookingRef, ids[0]);
       }
     }
     setProcessing(false);

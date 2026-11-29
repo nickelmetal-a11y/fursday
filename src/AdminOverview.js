@@ -2,10 +2,28 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import AdminAttention from './AdminAttention';
 import { weekOverWeek, unpaidPayouts, sitterNetPaise } from './adminInsights';
-import { A, KpiTile, Delta, DataTable, SectionHeader, StatusBadge, EmptyState, rs, rsPaise, serviceLabel } from './AdminUI';
+import { A, KpiTile, Delta, DataTable, SectionHeader, StatusBadge, EmptyState, Notice, rs, rsPaise, serviceLabel, fmtDateTime } from './AdminUI';
+
+// When the money job (/api/payments/sweep: releases, refunds, reminders, host
+// alerts) last ran, from migration 041's job_runs. Nothing shows before 041.
+export function JobStatus({ run, now = Date.now() }) {
+  if (!run) return null;
+  const hours = (now - new Date(run.created_at).getTime()) / 36e5;
+  const late = hours > 26;
+  const tone = !run.ok ? 'danger' : late ? 'warning' : 'success';
+  const what = run.summary ? ['released', 'reminded', 'alerted', 'voided', 'expired'].filter(k => run.summary[k]).map(k => run.summary[k] + ' ' + k).join(', ') : '';
+  return (
+    <Notice tone={tone} icon={run.ok && !late ? 'check' : 'alert'}>
+      {'Money job last ran ' + fmtDateTime(run.created_at) + ' (' + (run.trigger === 'admin' ? 'by an admin' : 'scheduled') + ')'}
+      {run.ok ? (what ? ': ' + what + '.' : ': nothing to do.') : ': problems: ' + (run.errors || []).join('; ')}
+      {late && ' It should run at least daily: check the Vercel cron or the hourly Supabase job.'}
+    </Notice>
+  );
+}
 
 export default function AdminOverview({ bookings, sitters, onOpenBooking, onGoTab }) {
   const [users, setUsers] = useState([]);
+  const [lastRun, setLastRun] = useState(null);
 
   useEffect(() => {
     let live = true;
@@ -14,6 +32,10 @@ export default function AdminOverview({ bookings, sitters, onOpenBooking, onGoTa
         const { data } = await supabase.from('users').select('id, created_at');
         if (live) setUsers(Array.isArray(data) ? data : []);
       } catch (e) { console.error('Could not load users for overview:', e); }
+      try {
+        const { data, error } = await supabase.from('job_runs').select('*').eq('job', 'sweep').order('created_at', { ascending: false }).limit(1);
+        if (live && !error && Array.isArray(data)) setLastRun(data[0] || null);
+      } catch (e) { /* before migration 041 */ }
     })();
     return () => { live = false; };
   }, []);
@@ -48,6 +70,7 @@ export default function AdminOverview({ bookings, sitters, onOpenBooking, onGoTa
         </div>
       </section>
 
+      <JobStatus run={lastRun} />
       <AdminAttention bookings={bookings} sitters={sitters} onOpenBooking={onOpenBooking} onGoTab={onGoTab} />
 
       <section>

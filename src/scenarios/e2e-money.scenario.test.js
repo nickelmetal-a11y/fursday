@@ -74,9 +74,11 @@ function heldBooking(id, date, extra) {
 }
 const doneBooking = (id, date, extra) => heldBooking(id, date, { status: 'completed', completed_at: isoAt(date, '07:45'), ...extra });
 
+// Test-mode keys only serve @example.com test accounts (api/payments checkoutKeys).
 function gatewayOn() {
   process.env.RAZORPAY_KEY_ID = 'rzp_test_e2e';
   process.env.RAZORPAY_KEY_SECRET = SECRET;
+  db.one('users', { id: IDS.ananya }).email = 'fursday.test.ananya@example.com';
 }
 const sign = (orderId, paymentId, secret = SECRET) => crypto.createHmac('sha256', secret).update(orderId + '|' + paymentId).digest('hex');
 
@@ -188,6 +190,8 @@ describe('C. Payment confirmation', () => {
   test('C2: real gateway: the order is for the gross the DB holds (promo price), a valid signature holds it, and paying again is refused', async () => {
     gatewayOn();
     addBooking('c2', { booking_date: futureDate(9), gross_amount_paise: 30000, sitter_payout_paise: 40000 });
+    // The promo the database applied (apply_promo_to_booking records it): the server's price check needs it.
+    db.insert('promo_usage', { promo_code_id: 'promo-welcome100', booking_id: 'c2', user_id: IDS.ananya, discount_amount: 100 });
     db.signInAs(IDS.ananya);
     const view = render(<PaymentScreen onBack={jest.fn()} onSuccess={jest.fn()} booking={{ id: 'c2', amount: 99999, service: 'Walk', ref: 'FUR-C2', sitterName: 'Priya Kapoor' }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Rs.300 securely' }));
@@ -833,4 +837,17 @@ describe('E. Disbursement', () => {
     expect(await releaseHold('e6r', 'Fursday: sitter suspended')).toMatchObject({ outcome: 'refunded' });
     expect(row('e6r')).toMatchObject({ status: 'cancelled', payment_status: 'refunded', refunded_amount_paise: 40000, payout_status: null });
   });
+});
+
+describe('Abandoned checkouts', () => {
+  test("a booking whose checkout was opened but never paid doesn't reach the host's Jobs; an unpaid request does", async () => {
+    const date = futureDate(6);
+    clearSeedOn(date, []);
+    addBooking('open-checkout', { booking_date: date, razorpay_order_id: 'order_left' });
+    addBooking('unpaid-request', { booking_date: date, time_slot: '06:00 PM' });
+    const jobs = await sitterJobs();
+    const cards = within(jobs.container).queryAllByText(date);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].closest(CARD).textContent).toMatch(/6:00 PM|06:00 PM/);
+  }, 30000);
 });

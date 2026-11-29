@@ -229,7 +229,7 @@ export default function AdminPanel({ onSignOut }) {
               {tab === 'sitters' && <SitterDirectory sitters={sitters} bookings={bookings} actions={actions} />}
               {tab === 'bookings' && <AdminBookings bookings={bookings} sitters={sitters} focusId={focusBookingId} onChanged={loadData} />}
               {tab === 'payouts' && <AdminPayouts bookings={bookings} sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
-              {tab === 'ledger' && <AdminLedger bookings={bookings} sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
+              {tab === 'ledger' && <AdminLedger sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
               {tab === 'disputes' && <AdminDisputes />}
               {tab === 'zones' && <AdminZones />}
               {tab === 'promotions' && <AdminPromotions />}

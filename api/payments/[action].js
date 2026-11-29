@@ -68,8 +68,70 @@ async function payable(caller, ids) {
   if (list.some(b => !['pending', 'confirmed'].includes(b.status))) throw new L.HttpError(409, 'This booking can no longer be paid', 'bad_state');
   if (list.some(b => !unpaid(b))) throw new L.HttpError(409, 'This booking is already paid', 'already_paid');
   if (new Set(list.map(b => b.sitter_id)).size > 1) throw new L.HttpError(400, 'Bookings paid together must be with the same host', 'mixed_sitters');
+  const bad = await priceProblem(list);
+  if (bad) {
+    await L.logEvent(bad.booking.id, 'price_check_failed', bad.booking.gross_amount_paise, null, bad.why);
+    throw new L.HttpError(409, 'This booking’s price doesn’t match the host’s prices. Please go back and book again.', 'price_mismatch');
+  }
   return list;
 }
+
+// The app sends the price, so the server checks it before any money moves. The
+// least a booking can honestly cost is the host's own price for the service (per
+// night for stays, less a long-stay discount), or a lower price the host offered
+// on one of this parent's nearby requests: weekend, extra dogs, size and pick-up
+// only ever add to it. What the parent pays must be that price less the promo
+// the database recorded (apply_promo_to_booking). Bookings made before this check
+// existed are left alone.
+const PRICE_CHECK_FROM = Date.parse('2026-11-29T00:00:00Z');
+const DEFAULT_PRICE_PAISE = { walk30: 34900, boarding: 84900, daycare: 64900 };
+const NIGHTS = ['boarding', 'housesit'];
+const enc = encodeURIComponent;
+const nightsOf = (b) => (b.end_date && b.booking_date
+  ? Math.max(1, Math.round((Date.parse(String(b.end_date).slice(0, 10)) - Date.parse(String(b.booking_date).slice(0, 10))) / 864e5)) : 1);
+
+async function priceFloorPaise(b) {
+  if (b.service_type === 'meet_greet' || b.is_meet_greet) return 0;
+  const svc = (await L.rest('sitter_services?select=price_paise&sitter_id=eq.' + enc(b.sitter_id) + '&service_type=eq.' + enc(b.service_type)) || [])[0];
+  const base = svc?.price_paise > 0 ? Math.round(svc.price_paise / 100) * 100 : DEFAULT_PRICE_PAISE[b.service_type];
+  if (base == null) return 0;
+  let floor = base;
+  if (NIGHTS.includes(b.service_type)) {
+    const rules = (await L.rest('sitter_profiles?select=pricing_rules&id=eq.' + enc(b.sitter_id)) || [])[0]?.pricing_rules || {};
+    const n = nightsOf(b), longNights = Math.floor(Number(rules.long_stay_nights) || 0), longPct = Math.min(100, Math.max(0, Number(rules.long_stay_pct) || 0));
+    floor = base * n * (longNights && longPct && n >= longNights ? 1 - longPct / 100 : 1);
+  }
+  try {
+    const requests = await L.rest('broadcast_requests?select=id&pet_parent_id=eq.' + enc(b.pet_parent_id)) || [];
+    if (requests.length) {
+      const offers = await L.rest('broadcast_responses?select=offered_price&sitter_id=eq.' + enc(b.sitter_id) + '&request_id=in.(' + requests.map(r => enc(r.id)).join(',') + ')') || [];
+      offers.forEach(o => { if (o.offered_price > 0) floor = Math.min(floor, o.offered_price); });
+    }
+  } catch { /* before migration 037 */ }
+  return Math.floor(floor);
+}
+
+async function priceProblem(list) {
+  for (const b of list) {
+    if (!b.created_at || Date.parse(b.created_at) < PRICE_CHECK_FROM) continue;
+    const usage = await L.rest('promo_usage?select=discount_amount&booking_id=eq.' + enc(b.id)) || [];
+    const discount = usage.reduce((s, u) => s + Math.round(Number(u.discount_amount || 0) * 100), 0);
+    const price = b.sitter_payout_paise ?? b.gross_amount_paise ?? 0;
+    const gross = b.gross_amount_paise || 0;
+    if (gross !== Math.max(0, price - discount)) return { booking: b, why: 'Parent pays ' + rupees(gross) + ' but the host price ' + rupees(price) + (discount ? ' less the ' + rupees(discount) + ' promo' : '') + ' is ' + rupees(Math.max(0, price - discount)) };
+    const floor = await priceFloorPaise(b);
+    if (price + 100 < floor) return { booking: b, why: 'Host price ' + rupees(price) + ' is below the host’s own minimum ' + rupees(floor) };
+  }
+  return null;
+}
+
+// Test-mode keys are for @example.com test accounts only, so a real parent never
+// "pays" with Razorpay test money. Live keys apply to everyone.
+function checkoutKeys(caller) {
+  const keys = L.razorpayKeys();
+  return keys && (L.gatewayMode(keys) === 'live' || L.TEST_EMAIL.test(caller.email)) ? keys : null;
+}
+const paymentsLive = () => { const keys = L.razorpayKeys(); return !!keys && L.gatewayMode(keys) === 'live'; };
 
 async function markAuthorized(group, fields) {
   const paidAt = new Date().toISOString();
@@ -185,7 +247,7 @@ const actions = {
       throw e;
     }
     const amount = sum(list);
-    const keys = L.razorpayKeys();
+    const keys = checkoutKeys(caller);
     const mode = amount === 0 ? 'free' : amount < 100 ? 'none_due' : keys ? null : L.TEST_EMAIL.test(caller.email) ? 'simulated' : 'unavailable';
     if (mode) {
       if (mode !== 'simulated') await alertHostOnce(list);
@@ -238,7 +300,7 @@ const actions = {
 
   async tip(req, body) {
     const { b, caller, amount } = await tippable(req, body);
-    const keys = L.razorpayKeys();
+    const keys = checkoutKeys(caller);
     if (!keys) return { ok: true, mode: L.TEST_EMAIL.test(caller.email) ? 'simulated' : 'unavailable', amount };
     const order = await L.razorpay('/orders', 'POST', {
       amount, currency: 'INR', receipt: ('tip-' + (b.booking_ref || b.id)).slice(0, 40),
@@ -367,15 +429,28 @@ const actions = {
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, errors: [] };
 
     // Requests whose host was never told (the parent's app closed before the
     // alert went out). Only while online payments are off: with them on, an
-    // unpaid booking is an abandoned checkout, not a request.
-    if (!L.razorpayKeys()) {
+    // unpaid booking is an abandoned checkout, not a request. Test-mode keys only
+    // serve test accounts, so real parents' unpaid requests still count then.
+    // Checkouts opened but never paid within a day are cancelled; the host never saw them.
+    try {
+      const stale = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
+        .filter(b => b.razorpay_order_id && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status))
+          && b.created_at && now - new Date(b.created_at).getTime() > 24 * L.HOUR);
+      for (const b of stale) {
+        await L.updateBooking(b.id, { status: 'cancelled', cancellation_reason: 'Payment not completed', cancelled_at: new Date(now).toISOString() });
+        await L.notify(b.pet_parent_id, 'booking_cancelled', 'Booking ' + (b.booking_ref || '') + ' was not completed', 'The payment for your ' + (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + ' was not finished, so the request was not sent to the host. Book again any time.', b.id);
+        out.expired++;
+      }
+    } catch (e) { out.errors.push('unpaid checkouts: ' + e.message); }
+
+    if (!paymentsLive()) {
       try {
         const open = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
-          .filter(b => (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status)) && b.created_at
+          .filter(b => !b.razorpay_order_id && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status)) && b.created_at
             && now - new Date(b.created_at).getTime() > 30 * 60e3 && now - new Date(b.created_at).getTime() < 7 * 24 * L.HOUR);
         const groups = {};
         open.forEach(b => { (groups[b.series_id || b.id] = groups[b.series_id || b.id] || []).push(b); });
@@ -426,18 +501,43 @@ const actions = {
       } catch (e) { out.errors.push((b.booking_ref || b.id) + ': ' + e.message); }
     }
 
-    // Reminders for tomorrow's confirmed bookings (IST), once per booking.
+    // Reminders, once per booking each: the day before (from 36h to 3h before the
+    // start) and shortly before (the last 3h). Run daily, the day-before one covers
+    // tomorrow; run hourly (supabase/manual/hourly_money_job.sql) it also reaches
+    // bookings made late, and the short one goes out for every booking.
     try {
-      const tomorrow = new Date(now + 5.5 * L.HOUR + 24 * L.HOUR).toISOString().slice(0, 10);
-      for (const b of await L.rest('bookings?select=*&status=eq.confirmed&booking_date=eq.' + tomorrow) || []) {
-        const sent = await L.rest('notifications?select=id&type=eq.booking_reminder&booking_id=eq.' + encodeURIComponent(b.id) + '&limit=1');
+      const istDay = (ms) => new Date(ms + 5.5 * L.HOUR).toISOString().slice(0, 10);
+      const days = [0, 1, 2].map(d => istDay(now + d * 24 * L.HOUR));
+      for (const b of await L.rest('bookings?select=*&status=eq.confirmed&booking_date=in.(' + days.join(',') + ')') || []) {
+        const start = L.istTime(b.booking_date, b.time_slot);
+        if (!start) continue;
+        const left = start.getTime() - now;
+        const type = left > 3 * L.HOUR && left <= 36 * L.HOUR ? 'booking_reminder' : left > 0 && left <= 3 * L.HOUR ? 'booking_reminder_soon' : null;
+        if (!type) continue;
+        const sent = await L.rest('notifications?select=id&type=eq.' + type + '&booking_id=eq.' + encodeURIComponent(b.id) + '&limit=1');
         if (sent?.length) continue;
-        const what = (SVC[b.service_type] || 'booking') + ' tomorrow' + (b.time_slot ? ' at ' + b.time_slot : '');
-        await L.notify(b.pet_parent_id, 'booking_reminder', 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Open Fursday for the details.', b.id);
-        await L.notify(await L.sitterUserId(b), 'booking_reminder', 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Check the pet notes before you go.', b.id);
+        const hours = Math.max(1, Math.round(left / L.HOUR));
+        const when = type === 'booking_reminder_soon' ? 'in about ' + hours + (hours === 1 ? ' hour' : ' hours')
+          : (istDay(start.getTime()) === istDay(now) ? 'today' : 'tomorrow') + (b.time_slot ? ' at ' + b.time_slot : '');
+        const what = (SVC[b.service_type] || 'booking') + ' ' + when;
+        await L.notify(b.pet_parent_id, type, 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Open Fursday for the details.', b.id);
+        await L.notify(await L.sitterUserId(b), type, 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Check the pet notes before you go.', b.id);
         out.reminded++;
       }
     } catch (e) { out.errors.push('reminders: ' + e.message); }
+
+    // Every run is kept (migration 041) so the admin sees when it last ran. While
+    // runs have problems, the admins are told at most once a day.
+    try {
+      const { errors, ...summary } = out;
+      await L.rest('job_runs', 'POST', { job: 'sweep', trigger: viaCron ? 'cron' : 'admin', ok: !errors.length, summary, errors }, 'return=minimal');
+      const told = errors.length && await L.rest('notifications?select=id&type=eq.job_failed&sent_at=gte.' + encodeURIComponent(new Date(now - 24 * L.HOUR).toISOString()) + '&limit=1');
+      if (errors.length && !told?.length) {
+        for (const a of await L.rest('users?select=id&is_admin=eq.true') || []) {
+          await L.notify(a.id, 'job_failed', 'Fursday money job had problems', errors.join('; ').slice(0, 600));
+        }
+      }
+    } catch (e) { console.error('job run log failed (migration 041?):', e.message); }
     return out;
   },
 };
@@ -462,3 +562,6 @@ async function handler(req, res) {
 
 module.exports = handler;
 module.exports.config = { maxDuration: 60 };
+// For api/razorpay-webhook.js, which records payments the app never confirmed.
+module.exports.markAuthorized = markAuthorized;
+module.exports.addTip = addTip;

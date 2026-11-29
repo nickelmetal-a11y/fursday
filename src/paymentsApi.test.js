@@ -63,7 +63,10 @@ const booking = (id, extra) => ({
   refunded_amount_paise: 0, ...istSlot(100), ...extra,
 });
 
-const withKeys = () => { process.env.RAZORPAY_KEY_ID = 'rzp_test_abc'; process.env.RAZORPAY_KEY_SECRET = SECRET; };
+// Test-mode keys only serve @example.com test accounts, so with them on the
+// parent in these tests is one. withRealParent() puts a real customer back.
+const withKeys = () => { process.env.RAZORPAY_KEY_ID = 'rzp_test_abc'; process.env.RAZORPAY_KEY_SECRET = SECRET; USERS['tok-parent'].email = 'fursday.test.parent1@example.com'; };
+const withRealParent = () => { USERS['tok-parent'].email = 'parent@gmail.com'; };
 const sign = (orderId, paymentId) => crypto.createHmac('sha256', SECRET).update(orderId + '|' + paymentId).digest('hex');
 const row = (id) => db.bookings.find(b => b.id === id);
 const events = (id, kind) => (db.payment_events || []).filter(e => e.booking_id === id && (!kind || e.kind === kind));
@@ -80,6 +83,7 @@ async function call(action, token, body = {}, method = 'POST') {
 
 beforeEach(() => {
   jest.resetModules();
+  withRealParent();
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
   delete process.env.RAZORPAY_KEY_ID; delete process.env.RAZORPAY_KEY_SECRET; delete process.env.CRON_SECRET;
   delete process.env.RESEND_API_KEY; delete process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -114,6 +118,15 @@ describe('create-order', () => {
     const res = await call('create-order', 'tok-othersitter', { booking_id: 'b1' });
     expect(res.statusCode).toBe(403);
     expect(rzCalls).toHaveLength(0);
+  });
+
+  test('with test-mode keys a real customer gets no checkout (no fake money), and the host is alerted as for any unpaid request', async () => {
+    withKeys();
+    withRealParent();
+    db.bookings.push(booking('b1'));
+    expect((await call('create-order', 'tok-parent', { booking_id: 'b1' })).body).toMatchObject({ ok: true, mode: 'unavailable' });
+    expect(rzCalls).toHaveLength(0);
+    expect(db.notifications.filter(n => n.type === 'booking_request').map(n => n.user_id)).toEqual(['u-sitter']);
   });
 
   test('without Razorpay keys: test accounts get simulated checkout, real customers get "unavailable"', async () => {
@@ -556,4 +569,28 @@ test('the daily sweep sends next-day reminders to both people, once', async () =
 test('rejects unknown actions and non-POST calls', async () => {
   expect((await call('everything', 'tok-admin')).statusCode).toBe(404);
   expect((await call('capture', 'tok-sitter', {}, 'GET')).statusCode).toBe(405);
+});
+
+test('a booking starting within 3 hours gets a short reminder, once, for both people', async () => {
+  db.bookings.push(booking('soon', { status: 'confirmed', ...istSlot(2) }));
+  expect((await call('sweep', 'tok-admin')).body.reminded).toBe(1);
+  await call('sweep', 'tok-admin');
+  const sent = db.notifications.filter(n => n.type === 'booking_reminder_soon');
+  expect(sent.map(n => n.user_id).sort()).toEqual(['u-parent', 'u-sitter']);
+  expect(sent[0].title).toBe('Reminder: walk in about 2 hours');
+  expect(db.notifications.filter(n => n.type === 'booking_reminder')).toHaveLength(0);
+});
+
+test('every run of the money job is recorded, and the admins hear once when runs start failing', async () => {
+  process.env.CRON_SECRET = 'cron-secret';
+  await call('sweep', 'cron-secret', {}, 'GET');
+  expect(db.job_runs).toEqual([expect.objectContaining({ job: 'sweep', trigger: 'cron', ok: true, errors: [] })]);
+  // An accepted card hold that can't be charged (no keys): the run reports a problem.
+  db.bookings.push(booking('stuck', { status: 'confirmed', payment_status: 'authorized', payment_mode: 'test', payment_id: 'pay_stuck' }));
+  await call('sweep', 'cron-secret', {}, 'GET');
+  await call('sweep', 'tok-admin');
+  expect(db.job_runs.map(r => [r.trigger, r.ok])).toEqual([['cron', true], ['cron', false], ['admin', false]]);
+  expect(db.job_runs[1].errors).toEqual([expect.stringMatching(/^FUR-stuck: /)]);
+  const alerts = db.notifications.filter(n => n.type === 'job_failed');
+  expect(alerts.map(n => n.user_id)).toEqual(['u-admin']);
 });

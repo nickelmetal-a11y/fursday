@@ -50,7 +50,7 @@ export const cityForCoords = (lat, lng) => Object.keys(CITY_CONFIG).find(key => 
   return lat > latMin && lat < latMax && lng > lngMin && lng < lngMax;
 }) || null;
 
-const BOOKING_NOTIFICATIONS = ['booking_request', 'booking_accepted', 'booking_confirmed', 'booking_cancelled', 'booking_completed', 'booking_reminder', 'broadcast_chosen',
+const BOOKING_NOTIFICATIONS = ['booking_request', 'booking_accepted', 'booking_confirmed', 'booking_cancelled', 'booking_completed', 'booking_reminder', 'booking_reminder_soon', 'broadcast_chosen',
   'walk_started', 'walk_completed', 'walk_proof', 'sitter_on_way', 'sitter_arrived', 'stay_update', 'series_update', 'schedule_proposed', 'schedule_accepted',
   'payment_failed', 'cancellation_reminder', 'message_received', 'response_timeout'];
 const SITTER_NOTIFICATIONS = ['booking_request', 'broadcast_chosen'];

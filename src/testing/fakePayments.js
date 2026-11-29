@@ -85,6 +85,16 @@ export const {
   apiBase, PaymentsError, serverUnavailable, CHECKOUT_MODES, moneyInHand, moneyCaptured, moneyLine,
   TIP_MIN_RUPEES, TIP_MAX_RUPEES, CANCELLATION_POLICIES, policyOf, refundPercentFor,
 } = real;
+// Runs another server function (api/razorpay-webhook.js) against the same fakes.
+export async function invokeServer(fn, req) {
+  process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'fake-service-key';
+  const res = { statusCode: 200, body: null, setHeader() {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
+  const previous = global.fetch;
+  global.fetch = bridge(previous);
+  try { await fn({ method: 'POST', headers: {}, ...req }, res); } finally { global.fetch = previous; }
+  return res;
+}
+
 const ids = (bookingIds) => (Array.isArray(bookingIds) ? { booking_ids: bookingIds } : { booking_id: bookingIds });
 export const createOrder = (bookingIds) => call('create-order', ids(bookingIds));
 export const verifyPayment = (bookingId, rz) => call('verify', { booking_id: bookingId, ...rz });

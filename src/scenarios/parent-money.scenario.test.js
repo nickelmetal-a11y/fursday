@@ -151,6 +151,8 @@ describe('Parent money scenarios', () => {
   test('S2: PaymentScreen says "unsuccessful" on the first failure and "failed again" only after a retry', async () => {
     process.env.RAZORPAY_KEY_ID = 'rzp_test_s2';
     process.env.RAZORPAY_KEY_SECRET = 's2-secret';
+    // Test-mode keys only serve @example.com test accounts.
+    db.one('users', { id: IDS.rohit }).email = 'fursday.test.rohit@example.com';
     db.signInAs(IDS.rohit);
     const instances = [];
     window.Razorpay = function FakeRazorpay(options) {

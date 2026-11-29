@@ -16,6 +16,9 @@ import StayHandover, { DailyUpdateCard, isStay, postedToday } from './StayHandov
 import { RateBookingCard, DogHistoryLine, loadParentReviews } from './ParentReviews';
 import PetCareCard from './PetCareCard';
 
+// A checkout the parent opened but never paid isn't a request yet.
+const awaitingPayment = (b) => !!b.razorpay_order_id && ['pending', 'confirmed'].includes(b.status) && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status));
+
 const SERVICE_NAME_KEYS = {
   walk30: 'service_walk',
   boarding: 'service_boarding',
@@ -107,7 +110,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
           .select('*, users(name), pet_profiles(name)')
           .eq('sitter_id', profile.id)
           .order('created_at', { ascending: false });
-        const bkgsWithContact = await Promise.all((bkgs || []).map(async (b) => {
+        const bkgsWithContact = await Promise.all((bkgs || []).filter(b => !awaitingPayment(b)).map(async (b) => {
           if (!b.pet_parent_id) return b;
           const { data: contact } = await supabase.rpc('get_user_contact', { target_id: b.pet_parent_id });
           return { ...b, users: { ...b.users, phone: contact?.[0]?.phone, email: contact?.[0]?.email } };

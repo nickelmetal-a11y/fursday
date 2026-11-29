@@ -101,7 +101,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
     setBusy(true);
     try {
       const r = await runReleaseCheck();
-      setCheck({ tone: r.errors?.length ? 'warning' : 'success', text: 'Release check done: ' + r.released + ' ready to pay, ' + r.disputed + ' paused for a dispute, ' + r.voided + ' unanswered holds released' + (r.captured ? ', ' + r.captured + ' captured' : '') + '.' + (r.errors?.length ? ' Problems: ' + r.errors.join('; ') : '') + (r.note ? ' ' + r.note : '') });
+      setCheck({ tone: r.errors?.length ? 'warning' : 'success', text: 'Release check done: ' + r.released + ' ready to pay, ' + r.disputed + ' paused for a dispute, ' + r.voided + ' unanswered holds released' + (r.captured ? ', ' + r.captured + ' captured' : '') + (r.reminded ? ', ' + r.reminded + ' reminders sent' : '') + (r.alerted ? ', ' + r.alerted + ' hosts told about a missed request' : '') + (r.expired ? ', ' + r.expired + ' unpaid checkouts cancelled' : '') + '.' + (r.errors?.length ? ' Problems: ' + r.errors.join('; ') : '') + (r.note ? ' ' + r.note : '') });
       onChanged();
     } catch (e) { setCheck({ tone: 'danger', text: 'Release check failed: ' + e.message }); }
     setBusy(false);

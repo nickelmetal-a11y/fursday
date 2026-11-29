@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { ui } from './theme';
 import { A, Field, Notice, SectionHeader, Skeleton } from './AdminUI';
+import { sendTestEmail } from './notificationService';
 
 const FIELDS = [
   { key: 'support_phone', label: 'Support phone', help: 'Called from the SOS button and Help in the app.' },
@@ -30,6 +31,38 @@ export function normalizeRupees(input) {
   if (!/^\d+$/.test(s)) return null;
   const n = parseInt(s, 10);
   return n <= MAX_REFERRAL_RS ? String(n) : null;
+}
+
+// What /api/notify said about the email, in words an admin can act on.
+const EMAIL_RESULT = {
+  sent: ['success', 'Sent. Check your inbox (and spam) in a minute: if it arrived, Resend works.'],
+  off: ['danger', 'Not sent: RESEND_API_KEY is not set on the fursday Vercel project.'],
+  no_address: ['danger', 'Not sent: your account has no email address, or it is an @example.com test address.'],
+  disabled: ['warning', 'Not sent: email is turned off in your own notification settings.'],
+  throttled: ['warning', 'Not sent: more than 12 emails to you in the last hour. Try again later.'],
+  failed: ['danger', 'Resend refused it: check the API key belongs to the account where fursday.in is verified (Resend → Domains).'],
+  already: ['warning', 'Already sent once.'],
+  needs_migration: ['danger', 'Not sent: run migration 038 first.'],
+};
+
+function EmailTest() {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const run = async () => {
+    setBusy(true); setResult(null);
+    try {
+      const r = await sendTestEmail();
+      setResult(EMAIL_RESULT[r.email] || ['warning', 'Result: ' + (r.email || r.error || 'unknown')]);
+    } catch (e) { setResult(['danger', 'Could not reach the server: ' + e.message]); }
+    setBusy(false);
+  };
+  return (
+    <section style={{ ...ui.card, ...A.stack(16) }}>
+      <SectionHeader title="Email check" subtitle="Sends a real email to your own address through Resend, the way booking alerts go out." />
+      {result && <Notice tone={result[0]} icon={result[0] === 'success' ? 'check' : 'alert'}>{result[1]}</Notice>}
+      <button onClick={run} disabled={busy} style={{ ...A.secondary, alignSelf: 'flex-start', ...(busy ? { opacity: 0.6 } : null) }}>{busy ? 'Sending...' : 'Send me a test email'}</button>
+    </section>
+  );
 }
 
 export default function AdminSettings() {
@@ -99,6 +132,8 @@ export default function AdminSettings() {
           {saving ? 'Saving...' : 'Save'}
         </button>
       </section>
+
+      <EmailTest />
 
       <section style={{ ...ui.card, ...A.stack(16) }}>
         <SectionHeader title="Referral amounts" subtitle="Credits are created as pending when someone uses a code. Apply them from the Referrals tab." />

@@ -46,6 +46,23 @@ export const createNotification = async (userId, type, title, body, actionUrl = 
   return row;
 };
 
+// Admin → Settings → Email check: a notification to yourself, delivered now,
+// returning what /api/notify did with the email ({ email: 'sent' | 'off' | ... }).
+export async function sendTestEmail() {
+  const { data: { session } = {} } = await supabase.auth.getSession();
+  const { data: { user } = {} } = await supabase.auth.getUser();
+  if (!session?.access_token || !user) throw new Error('Sign in first');
+  const row = { id: uuid(), user_id: user.id, type: 'email_test', title: 'Fursday test email', body: 'If you can read this, booking emails reach you.' };
+  const { error } = await supabase.from('notifications').insert(row);
+  if (error) throw new Error(error.message);
+  const r = await fetch(apiBase() + '/api/notify', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ notification_id: row.id }),
+  });
+  return r.json();
+}
+
 export const notifyBookingConfirmed = async ({ sitterId, petParentId, petName, sitterName, dateTime }) => {
   await createNotification(sitterId, 'booking_confirmed', `New booking: ${petName}`, `Scheduled for ${dateTime}`);
   await createNotification(petParentId, 'booking_confirmed', `Booking confirmed with ${sitterName}`, 'Your booking has been confirmed');
