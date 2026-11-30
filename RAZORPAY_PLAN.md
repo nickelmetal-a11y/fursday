@@ -9,8 +9,8 @@
 ## Part A — what you do
 
 **Database (5 min, Supabase → SQL Editor):** run these in order. Each is safe to run again.
-1. `supabase/migrations/040_booking_commission.sql`: commission fixed on each booking.
-2. `supabase/migrations/041_job_runs.sql`: run log for the money job; the Overview shows the last run.
+1. ~~`040_booking_commission.sql`~~ run on 30 Nov.
+2. ~~`041_job_runs.sql`~~ run on 30 Nov.
 3. `supabase/manual/hourly_money_job.sql`: runs the money job every hour, which gives late-booking and 2-hour reminders, faster refunds and faster payouts.
    - First replace `PASTE_CRON_SECRET_HERE` with the `CRON_SECRET` value from Vercel → fursday → Settings → Environment Variables.
    - This file is not a migration, because it holds the secret.

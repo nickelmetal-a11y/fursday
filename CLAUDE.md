@@ -135,9 +135,9 @@ Android: the Windows session is installing Android Studio + a JDK locally (user 
 | Email/push alerts, phone verification | api/notify.js, PhoneVerify.js | 🟡 Live, needs 038 + Firebase/Twilio |
 | Pay at booking, held payouts | api/payments/[action].js, _lib.js, paymentsClient.js, PaymentScreen.js | 🟡 Live, simulated only until Razorpay keys + 037 |
 | Admin money ledger + corrections | AdminLedger.js, moneyLedger.js, api/payments adjust | ✅ Live |
-| Commission fixed per booking | migration 040, adminInsights.commissionPctOf | 🟡 Live, needs 040 |
+| Commission fixed per booking | migration 040, adminInsights.commissionPctOf | ✅ Live (040 run on prod 2026-11-30) |
 | Razorpay readiness (price check, webhook, test-mode gate, abandoned checkouts) | api/payments/[action].js, api/razorpay-webhook.js | 🟡 Live, waiting for keys + webhook secret |
-| Money job run log + hourly reminders | migration 041, AdminOverview JobStatus, supabase/manual/hourly_money_job.sql | 🟡 Live, needs 041 + hourly SQL |
+| Money job run log + hourly reminders | migration 041, AdminOverview JobStatus, supabase/manual/hourly_money_job.sql | 🟡 Live, 041 run on prod 2026-11-30; needs hourly SQL |
 
 ---
 
@@ -402,7 +402,7 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
   - Tiles: "Owed to hosts now" / "Owed later (on hold)".
   - Stage "Paid outside online checkout" for held/paid rows without payment_mode.
 - **Admin Settings → Email check** (`sendTestEmail`, type `email_test`) explains each /api/notify result.
-- **Owner to run:** 040, 041, the hourly SQL; add the Razorpay test keys plus the webhook (RAZORPAY_PLAN.md Part A).
+- **040 and 041 run on prod** (verified 2026-11-30: `bookings.commission_pct` and `job_runs` exist). **Owner to run:** the hourly SQL; add the Razorpay test keys plus the webhook (RAZORPAY_PLAN.md Part A).
 - **Next:** `RAZORPAY_PLAN.md`: owner steps for keys/webhook, then B1–B5 (test-mode gate, server-side price, webhook, hide abandoned checkouts, live test), plus the remaining items 7–15.
 
 ## 🧪 END-TO-END SUITES (Phase 0, 2026-11-28)
