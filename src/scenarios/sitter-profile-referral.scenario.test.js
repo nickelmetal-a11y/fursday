@@ -116,8 +116,11 @@ describe('Availability calendar', () => {
     await screen.findByText('Availability calendar');
     await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading...' })).toBeNull());
   }
+  // Pages forward from whatever month is showing, so two calls for the same month click once.
   const showMonthOf = (iso) => {
-    if (Number(iso.slice(5, 7)) !== new Date().getMonth() + 1) fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    const [y, m] = iso.split('-').map(Number);
+    const want = new Date(y, m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    if (!screen.queryByText(want)) fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
   };
 
   test('CAL1: blocking a day writes an unavailable row; resetting deletes it', async () => {
