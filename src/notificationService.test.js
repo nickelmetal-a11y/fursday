@@ -37,7 +37,7 @@ test('asks /api/notify to deliver it, with the caller\'s session token', async (
   const row = await createNotification('u-parent', 'booking_accepted', 'Accepted', 'See you soon');
   await flush();
   const [url, opts] = global.fetch.mock.calls.find(([u]) => String(u).endsWith('/api/notify'));
-  expect(url).toBe('https://fursday.vercel.app/api/notify');
+  expect(url).toBe('https://app.fursday.in/api/notify');
   expect(opts.headers.Authorization).toBe('Bearer tok-123');
   expect(JSON.parse(opts.body)).toEqual({ notification_id: row.id });
 });

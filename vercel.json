@@ -2,6 +2,14 @@
   "crons": [
     { "path": "/api/payments/sweep", "schedule": "30 12 * * *" }
   ],
+  "redirects": [
+    {
+      "source": "/:path((?!api/).*)",
+      "has": [{ "type": "host", "value": "fursday.vercel.app" }],
+      "destination": "https://app.fursday.in/:path",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/s/:slug", "destination": "/index.html" }
   ]

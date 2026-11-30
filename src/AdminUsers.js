@@ -4,7 +4,7 @@ import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
 import { A, Badge, ChipGroup, ConfirmDialog, DataTable, EmptyState, LoadMore, Notice, SearchBox, SectionHeader, Skeleton, Toolbar, fmtDate, usePaged } from './AdminUI';
 
-const LINKS_API = 'https://fursday.vercel.app/api/test-login-links';
+const LINKS_API = 'https://app.fursday.in/api/test-login-links';
 
 export const whatsappMessage = (a) => [
   '🐾 Fursday test login',
@@ -69,7 +69,7 @@ function TestLogins() {
   );
 }
 
-const SEED_API = 'https://fursday.vercel.app/api/seed-test-data';
+const SEED_API = 'https://app.fursday.in/api/seed-test-data';
 
 // Fills the live database with TEST data (see api/seed-test-data.js): only
 // @example.com accounts are ever created or changed. Safe to run again.

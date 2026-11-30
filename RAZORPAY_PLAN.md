@@ -16,14 +16,14 @@
 **Email (2 min):** admin site → Settings → **Send me a test email**. It tells you exactly what's wrong if email isn't working (missing key, unverified domain, emails turned off, or a test address).
 
 **Razorpay (30–60 min, plus KYC wait):**
-1. Sign up at https://dashboard.razorpay.com as Fursday. You'll need your PAN, a bank account, a business address, and a website (https://fursday.in or https://fursday.vercel.app). Test Mode works immediately; Live Mode needs KYC approval, usually 1–3 working days.
+1. Sign up at https://dashboard.razorpay.com as Fursday. You'll need your PAN, a bank account, a business address, and a website (https://fursday.in or https://app.fursday.in). Test Mode works immediately; Live Mode needs KYC approval, usually 1–3 working days.
 2. **Test keys:** switch to **Test Mode** → Account & Settings → **API Keys** → Generate Key. You get a Key ID (`rzp_test_…`) and a Key Secret, which is shown only once.
 3. **Add them in Vercel, not in chat:** vercel.com → project **fursday** → Settings → Environment Variables → Production:
    - `RAZORPAY_KEY_ID` = the `rzp_test_…` id
    - `RAZORPAY_KEY_SECRET` = the secret
 4. **Payment capture:** Account & Settings → Payment Capture → **Manual** (auto-refund uncaptured payments after 5 days). The app captures when the host accepts.
 5. **Webhook:** Account & Settings → Webhooks → Add.
-   - URL: **`https://fursday.vercel.app/api/razorpay-webhook`**
+   - URL: **`https://app.fursday.in/api/razorpay-webhook`**
    - Secret: a long random string you make up.
    - Events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
 

@@ -11,7 +11,7 @@ const crypto = require('crypto');
 const L = require('./payments/_lib');
 
 const FROM = 'Fursday <noreply@fursday.in>';
-const APP_URL = 'https://fursday.vercel.app';
+const APP_URL = 'https://app.fursday.in';
 const FRESH_MS = 5 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const EMAILS_PER_HOUR = 12;

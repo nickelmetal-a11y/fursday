@@ -7,7 +7,7 @@ import { SITTER_CARD_SELECT } from './sitterCard';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 
-export const SHARE_BASE = 'https://fursday.vercel.app/s/';
+export const SHARE_BASE = 'https://app.fursday.in/s/';
 
 const ascii = (v) => String(v || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');

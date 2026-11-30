@@ -7,7 +7,7 @@ const SUPABASE_URL = 'https://vucboyiklqdxpqbpfplt.supabase.co';
 const RAZORPAY_API = 'https://api.razorpay.com/v1';
 const TEST_EMAIL = /@example\.com$/i;
 const ALLOWED_ORIGINS = [
-  'https://fursday.vercel.app', 'https://fursday-admin.vercel.app', 'http://localhost:3000',
+  'https://app.fursday.in', 'https://fursday.vercel.app', 'https://fursday-admin.vercel.app', 'http://localhost:3000',
   'capacitor://localhost', 'http://localhost', 'https://localhost',
 ];
 const HOUR = 60 * 60 * 1000;

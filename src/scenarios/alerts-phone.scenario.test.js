@@ -144,7 +144,7 @@ describe('alerts outside the app', () => {
     supabase.auth.getSession = () => Promise.resolve({ data: { session: { access_token: 'session-token', user: db.user } }, error: null });
     const row = await createNotification(IDS.priyaUser, 'booking_request', 'New request', 'Please reply', null, 'bk-done');
     expect(db.one('notifications', { id: row.id })).toMatchObject({ user_id: IDS.priyaUser, type: 'booking_request' });
-    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('https://fursday.vercel.app/api/notify', expect.objectContaining({ method: 'POST' })));
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledWith('https://app.fursday.in/api/notify', expect.objectContaining({ method: 'POST' })));
     const [, opts] = global.fetch.mock.calls.find(([u]) => u.endsWith('/api/notify'));
     expect(JSON.parse(opts.body)).toEqual({ notification_id: row.id });
     expect(opts.headers.Authorization).toBe('Bearer session-token');

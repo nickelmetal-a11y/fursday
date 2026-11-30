@@ -106,7 +106,7 @@ export default function PaymentScreen({ onBack, onSuccess, onUnavailable, city, 
       currency: order.currency || 'INR',
       name: 'Fursday',
       description: serviceName + (bookingRef ? ' - ' + bookingRef : ''),
-      image: 'https://fursday.vercel.app/favicon.ico',
+      image: 'https://app.fursday.in/favicon.ico',
       handler: async (response) => {
         try {
           const result = await verifyPayment(booking.id, response);

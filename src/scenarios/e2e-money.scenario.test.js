@@ -438,6 +438,7 @@ describe('D. Payment reversal', () => {
   test('D3: with no policy on the booking the server uses the host\'s current one (strict), and so does the sheet', async () => {
     freezeTime('2026-12-01T09:00:00+05:30');
     db.one('sitter_profiles', { id: IDS.priya }).cancellation_policy = 'strict';
+    clearSeedOn('2026-12-05', []);
     heldBooking('d3s', '2026-12-05', { time_slot: '01:00 PM' });
     const parent = await parentBookings();
     const shown = await cancelFromCard(parent, '2026-12-05');

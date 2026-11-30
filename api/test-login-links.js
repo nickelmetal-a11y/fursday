@@ -7,7 +7,7 @@
 
 const SUPABASE_URL = 'https://vucboyiklqdxpqbpfplt.supabase.co';
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const APP_URL = 'https://fursday.vercel.app';
+const APP_URL = 'https://app.fursday.in';
 const ALLOWED_ORIGINS = ['https://fursday-admin.vercel.app', 'http://localhost:3000'];
 // example.com is reserved (RFC 2606): no real person can sign up with it.
 const TEST_EMAIL = /@example\.com$/i;

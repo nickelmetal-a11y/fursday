@@ -222,8 +222,8 @@ describe('shareable sitter links', () => {
     expect(await screen.findByRole('heading', { name: /^सुनीता देवी/ }, SLOW)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share profile' }));
     const sheet = await screen.findByRole('dialog', { name: 'Share link' });
-    expect(within(sheet).getByText('https://fursday.vercel.app/s/sunita-golf-course-road-spsuni')).toBeInTheDocument();
-    expect(within(sheet).getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href')).toContain(encodeURIComponent('https://fursday.vercel.app/s/sunita-golf-course-road-spsuni'));
+    expect(within(sheet).getByText('https://app.fursday.in/s/sunita-golf-course-road-spsuni')).toBeInTheDocument();
+    expect(within(sheet).getByRole('link', { name: 'Send on WhatsApp' }).getAttribute('href')).toContain(encodeURIComponent('https://app.fursday.in/s/sunita-golf-course-road-spsuni'));
   }, 20000);
 
   test('S4: "Share my profile" saves a slug the first time and uses the browser share sheet when there is one', async () => {
@@ -232,10 +232,10 @@ describe('shareable sitter links', () => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: (p) => { shared.push(p); return Promise.resolve(); } });
     db.signInAs(IDS.priyaUser);
     render(<ShareProfileCard />);
-    expect(await screen.findByText('https://fursday.vercel.app/s/priya-dlf-phase-3-sppriy')).toBeInTheDocument();
+    expect(await screen.findByText('https://app.fursday.in/s/priya-dlf-phase-3-sppriy')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share my profile' }));
     await waitFor(() => expect(shared).toHaveLength(1));
-    expect(shared[0].url).toBe('https://fursday.vercel.app/s/priya-dlf-phase-3-sppriy');
+    expect(shared[0].url).toBe('https://app.fursday.in/s/priya-dlf-phase-3-sppriy');
     expect(db.one('sitter_profiles', { id: IDS.priya }).share_slug).toBe('priya-dlf-phase-3-sppriy');
   });
 

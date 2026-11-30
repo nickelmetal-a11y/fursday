@@ -3,9 +3,10 @@ import { supabase } from './supabase';
 // The browser never changes money fields itself (migration 037's trigger
 // refuses them); every payment step goes through /api/payments/* instead.
 
-const PROD = 'https://fursday.vercel.app';
+const PROD = 'https://app.fursday.in';
+const SAME_SITE = [PROD, 'https://fursday.vercel.app'];
 // The native apps, local dev and the admin site all call the customer site's API.
-export const apiBase = () => (typeof window !== 'undefined' && window.location?.origin === PROD ? '' : PROD);
+export const apiBase = () => (typeof window !== 'undefined' && SAME_SITE.includes(window.location?.origin) ? '' : PROD);
 
 export class PaymentsError extends Error {
   constructor(message, status = 0, code = 'unreachable') { super(message); this.status = status; this.code = code; }
