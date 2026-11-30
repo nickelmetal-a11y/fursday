@@ -129,6 +129,12 @@ describe('create-order', () => {
     expect(db.notifications.filter(n => n.type === 'booking_request').map(n => n.user_id)).toEqual(['u-sitter']);
   });
 
+  test('with test-mode keys an admin booking for themselves gets the test checkout', async () => {
+    withKeys();
+    db.bookings.push(booking('b1', { pet_parent_id: 'u-admin' }));
+    expect((await call('create-order', 'tok-admin', { booking_id: 'b1' })).body).toMatchObject({ ok: true, mode: 'test', order_id: 'order_1' });
+  });
+
   test('without Razorpay keys: test accounts get simulated checkout, real customers get "unavailable"', async () => {
     db.bookings.push(booking('b1'), booking('b2', { pet_parent_id: 'u-testparent' }));
     expect((await call('create-order', 'tok-parent', { booking_id: 'b1' })).body).toMatchObject({ ok: true, mode: 'unavailable' });

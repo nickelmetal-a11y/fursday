@@ -125,11 +125,13 @@ async function priceProblem(list) {
   return null;
 }
 
-// Test-mode keys are for @example.com test accounts only, so a real parent never
-// "pays" with Razorpay test money. Live keys apply to everyone.
-function checkoutKeys(caller) {
+// Test-mode keys are for @example.com test accounts and admins only, so a real
+// parent never "pays" with Razorpay test money. Live keys apply to everyone.
+async function checkoutKeys(caller) {
   const keys = L.razorpayKeys();
-  return keys && (L.gatewayMode(keys) === 'live' || L.TEST_EMAIL.test(caller.email)) ? keys : null;
+  if (!keys) return null;
+  if (L.gatewayMode(keys) === 'live' || L.TEST_EMAIL.test(caller.email)) return keys;
+  return (await L.isAdmin(caller)) ? keys : null;
 }
 const paymentsLive = () => { const keys = L.razorpayKeys(); return !!keys && L.gatewayMode(keys) === 'live'; };
 
@@ -247,7 +249,7 @@ const actions = {
       throw e;
     }
     const amount = sum(list);
-    const keys = checkoutKeys(caller);
+    const keys = await checkoutKeys(caller);
     const mode = amount === 0 ? 'free' : amount < 100 ? 'none_due' : keys ? null : L.TEST_EMAIL.test(caller.email) ? 'simulated' : 'unavailable';
     if (mode) {
       if (mode !== 'simulated') await alertHostOnce(list);
@@ -300,7 +302,7 @@ const actions = {
 
   async tip(req, body) {
     const { b, caller, amount } = await tippable(req, body);
-    const keys = checkoutKeys(caller);
+    const keys = await checkoutKeys(caller);
     if (!keys) return { ok: true, mode: L.TEST_EMAIL.test(caller.email) ? 'simulated' : 'unavailable', amount };
     const order = await L.razorpay('/orders', 'POST', {
       amount, currency: 'INR', receipt: ('tip-' + (b.booking_ref || b.id)).slice(0, 40),
