@@ -58,6 +58,7 @@ function TestLogins() {
           </div>
           {a.link && (
             <div style={A.row(6)}>
+              <button onClick={() => copy(a.link, 'link:' + a.email)} style={A.small}>{copied === 'link:' + a.email ? 'Copied ✓' : 'Copy link'}</button>
               <button onClick={() => copy(whatsappMessage(a), a.email)} style={A.small}>{copied === a.email ? 'Copied ✓' : 'Copy message'}</button>
               <a href={'https://wa.me/?text=' + encodeURIComponent(whatsappMessage(a))} target="_blank" rel="noreferrer"
                 style={{ ...A.smallPrimary, background: color.success, textDecoration: 'none' }}><Icon name="send" size={14} />WhatsApp</a>
