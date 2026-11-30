@@ -19,7 +19,6 @@ export default function PaymentScreen({ onBack, onSuccess, onUnavailable, city, 
   const [paid, setPaid] = useState(null);
   const [failed, setFailed] = useState(false);
   const [failReason, setFailReason] = useState('');
-  const [method, setMethod] = useState('upi');
   const [retryCount, setRetryCount] = useState(0);
 
   const amount = order?.amount ?? booking?.amount ?? 0;
@@ -240,12 +239,6 @@ export default function PaymentScreen({ onBack, onSuccess, onUnavailable, city, 
         style={{ ...ui.primaryButton, width: '100%', marginBottom: 10 }}>
         <Icon name="repeat" size={18} /> {tr('common_tryAgain')}
       </button>
-      {gateway && (
-        <button type="button" onClick={() => { setFailed(false); setMethod(method === 'upi' ? 'card' : 'upi'); }}
-          style={{ ...ui.secondaryButton, width: '100%', marginBottom: 8 }}>
-          {tr('payment_tryDifferentMethodButton')}
-        </button>
-      )}
       <button type="button" onClick={onBack}
         style={{ minHeight: 44, background: 'none', border: 'none', color: color.muted, fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 8px', fontFamily: font.family }}>
         {tr('payment_payLaterButton')}
@@ -291,31 +284,6 @@ export default function PaymentScreen({ onBack, onSuccess, onUnavailable, city, 
           <div role="note" style={{ background: color.warningSoft, borderRadius: radius.md, padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'center', marginBottom: 12 }}>
             <Icon name="info" size={18} color={color.warning} />
             <div style={{ fontSize: font.sm, color: color.warning, lineHeight: 1.55, fontWeight: 600 }}>{tr('pay_simulatedNotice')}</div>
-          </div>
-        )}
-        {gateway && (
-          <div style={{ ...ui.card, padding: '14px 16px 4px', marginBottom: 12 }}>
-            <div style={eyebrow}>{tr('payment_payWithLabel')}</div>
-            {[
-              { id: 'upi', label: tr('payment_methodUpiLabel'), sub: tr('payment_methodUpiSub'), icon: 'smartphone' },
-              { id: 'card', label: tr('payment_methodCardLabel'), sub: tr('payment_methodCardSub'), icon: 'card' },
-              { id: 'netbanking', label: tr('payment_methodNetbankingLabel'), sub: tr('payment_methodNetbankingSub'), icon: 'boarding' },
-            ].map((m, i) => {
-              const on = method === m.id;
-              return (
-                <button type="button" key={m.id} onClick={() => setMethod(m.id)} aria-pressed={on}
-                  style={{ width: '100%', minHeight: 60, display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', border: 'none', borderTop: i ? `1px solid ${color.line}` : 'none', background: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}>
-                  <span style={{ ...ui.iconTile, width: 40, height: 40, background: on ? color.navySoft : color.tile }}><Icon name={m.icon} size={20} /></span>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: font.md, fontWeight: 600, color: color.ink }}>{m.label}</div>
-                    <div style={{ fontSize: font.sm, color: color.muted }}>{m.sub}</div>
-                  </div>
-                  <span style={{ width: 20, height: 20, borderRadius: radius.pill, border: `1.5px solid ${on ? color.navy : color.line}`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxSizing: 'border-box' }}>
-                    {on && <span style={{ width: 10, height: 10, borderRadius: radius.pill, background: color.navy }} />}
-                  </span>
-                </button>
-              );
-            })}
           </div>
         )}
         {gateway && (
