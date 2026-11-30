@@ -137,7 +137,7 @@ Android: the Windows session is installing Android Studio + a JDK locally (user 
 | Admin money ledger + corrections | AdminLedger.js, moneyLedger.js, api/payments adjust | ✅ Live |
 | Commission fixed per booking | migration 040, adminInsights.commissionPctOf | ✅ Live (040 run on prod 2026-11-30) |
 | Razorpay readiness (price check, webhook, test-mode gate, abandoned checkouts) | api/payments/[action].js, api/razorpay-webhook.js | 🟡 Live, waiting for keys + webhook secret |
-| Money job run log + hourly reminders | migration 041, AdminOverview JobStatus, supabase/manual/hourly_money_job.sql | 🟡 Live, 041 run on prod 2026-11-30; needs hourly SQL |
+| Money job run log + hourly reminders | migration 041, AdminOverview JobStatus, .github/workflows/send-reminders.yml | 🟡 Live, 041 run on prod 2026-11-30; needs CRON_SECRET GitHub secret |
 
 ---
 
@@ -396,13 +396,13 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
   - New ledger kinds: `refund_failed` (subtracted from refund entries), `payment_failed`, `payment_mismatch`, `payment_after_cancel`, `price_check_failed`.
 - **Abandoned checkouts:** SitterDashboard hides bookings with `razorpay_order_id` + unpaid (`awaitingPayment`). The sweep cancels them after 24h ("Payment not completed", parent notified, `out.expired`).
 - **Reminders:** day-before window 36h–3h (`booking_reminder`) and last 3h (`booking_reminder_soon`, in EMAIL_TYPES).
-  - The hourly run is `supabase/manual/hourly_money_job.sql` (pg_cron + pg_net). The owner pastes CRON_SECRET; it's not a migration.
+  - The hourly run is the GitHub Action `.github/workflows/send-reminders.yml` (minute 7 every hour, Bearer `secrets.CRON_SECRET` → `/api/payments/sweep`, plus the Supabase keep-alive ping). It replaced the pg_cron SQL (deleted 2026-11-30). Before that fix it pinged `/api/send-reminders`, removed in b3bf836, and failed every 15 min with a 404.
 - **Migration 041 `job_runs`:** each sweep inserts a row. Overview `JobStatus` warns after 26h. Admins get `job_failed` at most once a day while runs fail.
 - **Ledger** loads all bookings and events in 1,000-row pages (no longer the AdminPanel 500 list).
   - Tiles: "Owed to hosts now" / "Owed later (on hold)".
   - Stage "Paid outside online checkout" for held/paid rows without payment_mode.
 - **Admin Settings → Email check** (`sendTestEmail`, type `email_test`) explains each /api/notify result.
-- **040 and 041 run on prod** (verified 2026-11-30: `bookings.commission_pct` and `job_runs` exist). **Owner to run:** the hourly SQL; add the Razorpay test keys plus the webhook (RAZORPAY_PLAN.md Part A).
+- **040 and 041 run on prod** (verified 2026-11-30: `bookings.commission_pct` and `job_runs` exist). **Owner to do:** add `CRON_SECRET` as a GitHub Actions repo secret; add the Razorpay test keys plus the webhook (RAZORPAY_PLAN.md Part A).
 - **Next:** `RAZORPAY_PLAN.md`: owner steps for keys/webhook, then B1–B5 (test-mode gate, server-side price, webhook, hide abandoned checkouts, live test), plus the remaining items 7–15.
 
 ## 🧪 END-TO-END SUITES (Phase 0, 2026-11-28)

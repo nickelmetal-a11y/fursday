@@ -11,9 +11,7 @@
 **Database (5 min, Supabase → SQL Editor):** run these in order. Each is safe to run again.
 1. ~~`040_booking_commission.sql`~~ run on 30 Nov.
 2. ~~`041_job_runs.sql`~~ run on 30 Nov.
-3. `supabase/manual/hourly_money_job.sql`: runs the money job every hour, which gives late-booking and 2-hour reminders, faster refunds and faster payouts.
-   - First replace `PASTE_CRON_SECRET_HERE` with the `CRON_SECRET` value from Vercel → fursday → Settings → Environment Variables.
-   - This file is not a migration, because it holds the secret.
+3. **Hourly money job (GitHub):** github.com/nickelmetal-a11y/fursday → Settings → Secrets and variables → Actions → New repository secret. Name `CRON_SECRET`, value = the same `CRON_SECRET` as in Vercel → fursday → Settings → Environment Variables. The workflow `.github/workflows/send-reminders.yml` then runs the money job every hour (late-booking and 2-hour reminders, faster refunds and payouts). Until the secret exists the run passes with a warning.
 
 **Email (2 min):** admin site → Settings → **Send me a test email**. It tells you exactly what's wrong if email isn't working (missing key, unverified domain, emails turned off, or a test address).
 
@@ -42,7 +40,7 @@
 | B2 (item 2) | Server checks the price | Before any order, the parent's price must equal the host's price less the promo the database recorded, and the host's price can't be below the host's own minimum: base × nights less any long-stay discount, or a lower price the host offered on this parent's nearby request. A mismatch is refused and logged as `price_check_failed`; the parent sees "book again". Bookings made before 29 Nov are not checked. |
 | B3 (item 3) | Razorpay webhook | `api/razorpay-webhook.js` checks the HMAC signature over the raw body. `payment.authorized`/`captured`/`order.paid` record a payment the app never confirmed. A wrong amount or a cancelled booking is logged for the admin, not recorded. `refund.processed` records refunds made at Razorpay; `refund.failed` makes the refund owed again. Receiving an event twice changes nothing. |
 | B4 (item 11) | Abandoned checkouts | A booking with a Razorpay order but no payment is hidden from the host's Jobs. The money job cancels it after 24h and tells the parent. |
-| 12 | Reminders | The day-before reminder goes out 36h–3h before the start, and a short one in the last 3h (`booking_reminder_soon`), once each. With the hourly job (Part A) every booking gets both. |
+| 12 | Reminders | The day-before reminder goes out 36h–3h before the start, and a short one in the last 3h (`booking_reminder_soon`), once each. With the hourly GitHub job (Part A) every booking gets both. |
 | 13 | Job run log + alerts | Every run is saved to `job_runs` (041). Admin Overview shows the last run, what it did and any problems, and warns if it hasn't run in 26h. While runs fail, admins get a `job_failed` email at most once a day. |
 | 7 | Ledger at scale | The Ledger loads every booking and entry in pages of 1,000, instead of the latest 500. |
 | 8 | Clearer tiles | "Owed to hosts now" (ready + late tips) vs "Owed later (on hold)". |

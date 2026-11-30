@@ -503,7 +503,7 @@ const actions = {
 
     // Reminders, once per booking each: the day before (from 36h to 3h before the
     // start) and shortly before (the last 3h). Run daily, the day-before one covers
-    // tomorrow; run hourly (supabase/manual/hourly_money_job.sql) it also reaches
+    // tomorrow; run hourly (.github/workflows/send-reminders.yml) it also reaches
     // bookings made late, and the short one goes out for every booking.
     try {
       const istDay = (ms) => new Date(ms + 5.5 * L.HOUR).toISOString().slice(0, 10);
