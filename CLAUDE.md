@@ -394,6 +394,7 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
 - **Scenarios M23–M27** in `money-ledger.scenario.test.js`.
 
 ## 💳 RAZORPAY READINESS (Phase 0, 2026-11-29) — see RAZORPAY_PLAN.md
+- **Legal owner (owner decision, 2026-11-30):** the Razorpay merchant account is in the name of **Leela Mathur** (the owner's mother), type **Individual**, on her PAN. Fursday will legally operate under her name. Live KYC, settlement bank account and tax are hers. Terms/Privacy don't name the operator yet; live KYC will likely need an "operated by" line plus Contact/Refund pages showing it. Udyam registration (free) would allow moving to Sole Proprietorship if Razorpay pushes back on a marketplace under an Individual account.
 - **Test-mode safety:** `checkoutKeys()`: test keys serve only @example.com accounts, so real parents keep the unpaid flow; live keys serve everyone. `paymentsLive()` gates the sweep's missed-alert catch-up.
 - **Server price check** (`priceProblem` in `payable()`, used by create-order and simulate).
   - gross must equal `sitter_payout_paise − promo_usage.discount_amount×100`.
