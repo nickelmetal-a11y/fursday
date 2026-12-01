@@ -122,9 +122,8 @@ function AdminTwoFactor({ onDone }) {
 }
 
 const IDLE_LIMIT_MS = 30 * 60 * 1000;
-// Phase 1 (before launch): set REACT_APP_ADMIN_REQUIRE_2FA=true for the admin
-// build, set ADMIN_REQUIRE_2FA=true in Vercel, and run migration 034.
-// Off during Phase 0 (preparation) by the owner's decision.
+// On for the admin build (package.json build:admin). The server side needs
+// ADMIN_REQUIRE_2FA=true in Vercel and migration 034.
 export const REQUIRE_TWO_FACTOR = process.env.REACT_APP_ADMIN_REQUIRE_2FA === 'true';
 
 export default function AdminApp() {
