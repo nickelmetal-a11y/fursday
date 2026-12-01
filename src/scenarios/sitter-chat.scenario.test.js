@@ -605,6 +605,8 @@ describe('S36: sitter earnings', () => {
   test("S36: sitter dashboard header earnings are net of Priya's 15% commission", async () => {
     const dash = await renderSitterDashboard(IDS.priyaUser);
     const label = within(dash.container).getByText('This month so far');
-    expect(label.nextSibling.textContent).toBe('Rs.340');
+    // The seeded job finished 3 days ago, so in the first days of a month it counts for last month.
+    const sameMonth = new Date(Date.now() - 3 * 86400000).getMonth() === new Date().getMonth();
+    expect(label.nextSibling.textContent).toBe(sameMonth ? 'Rs.340' : 'Rs.0');
   });
 });
