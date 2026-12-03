@@ -515,7 +515,7 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
 
 - **Phase 0 — Preparation (CURRENT).** Build, test, fix. Everything that isn't listed under Phase 1 is Phase 0 work.
 - **Phase 1 — Before launch.** Must all be done before real customers:
-  1. **Admin two-factor sign-in: turning on (2026-12-01).** Done: the admin build asks for an authenticator code (`REACT_APP_ADMIN_REQUIRE_2FA=true` in `package.json` `build:admin`, commit `2fcb474`, deployed). Still to do, in this order: (a) every admin signs in to the admin site and enrolls an authenticator app; (b) the owner sets `ADMIN_REQUIRE_2FA=true` in Vercel env for the `fursday` project and Claude redeploys; (c) the owner runs migration `034_admin_requires_two_factor.sql`. From then on an emailed code alone unlocks no admin data. Tests: `AdminApp.test.js`.
+  1. ~~Admin two-factor sign-in~~ **ON, 2026-12-03:** admin build asks for the authenticator code; `ADMIN_REQUIRE_2FA=true` in Vercel (redeployed); migration 034 run (is_admin_user requires aal2). Asked only on a new browser/device, after Sign out, or after 14 days away. Lost authenticator: `supabase/setup/admin_2fa_recovery.sql`. Undo if ever needed: re-create `is_admin_user()` without the aal check.
   2. Razorpay merchant account and live keys.
   3. ~~Grievance Officer name in Terms/Privacy~~ done 2026-11-26: "Neha" (owner: "for now"; add a full name and grievance@fursday.in inbox before launch).
   4. Set Supabase Email OTP Expiration back from 86400 (raised for testing) to 3600.
