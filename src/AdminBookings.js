@@ -22,6 +22,31 @@ const audit = async (action, bookingId, reason, newValue) => {
   await supabase.from('admin_audit_logs').insert({ admin_id: user.id, action, resource_type: 'bookings', resource_id: bookingId, new_value: newValue || null, reason, status: 'success' });
 };
 
+// Fursday cancels a booking with a full refund and tells both sides. Used by
+// the Bookings tab and when a host is suspended. The server refunds held money
+// through Razorpay; if it can't be reached the cancellation is still recorded,
+// and `manual` says the refund must be sent by hand.
+export async function cancelForFursday(b, why, hostUserId) {
+  const paid = moneyInHand(b);
+  let error = null, manual = false;
+  if (paid) {
+    try { manual = (await cancelOnServer(b.id, 'Fursday: ' + why)).outcome === 'refund_manual'; }
+    catch (e) { if (serverUnavailable(e)) manual = null; else error = e; }
+  }
+  if (!error && (!paid || manual === null)) {
+    ({ error } = await updateById('bookings', b.id, {
+      status: 'cancelled', cancellation_reason: 'Fursday: ' + why, cancelled_at: new Date().toISOString(),
+      refund_percentage: paid ? 100 : 0, refund_amount_paise: paid ? (b.gross_amount_paise || 0) : 0,
+    }));
+    manual = paid;
+  }
+  if (error) return { error, paid, manual };
+  await notify(b.pet_parent_id, 'booking_cancelled', 'Fursday cancelled booking ' + b.booking_ref, why + (paid ? ' You will get a full refund.' : ''));
+  await notify(hostUserId, 'booking_cancelled', 'Fursday cancelled booking ' + b.booking_ref, why);
+  await audit('admin_cancel_booking', b.id, why, { refund_paise: paid ? b.gross_amount_paise : 0 });
+  return { error: null, paid, manual };
+}
+
 const dayOf = (b) => b.booking_date || (b.created_at || '').slice(0, 10);
 
 // Operations view of every booking: find one fast, then act on it the way a
@@ -77,26 +102,9 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     const why = reason.trim();
     if (!why) return;
     setBusy(true);
-    const paid = moneyInHand(b);
-    // The server refunds held money through Razorpay. If it can't be reached the
-    // cancellation is still recorded, and the refund must be sent by hand.
-    let error = null, manual = false;
-    if (paid) {
-      try { manual = (await cancelOnServer(b.id, 'Fursday: ' + why)).outcome === 'refund_manual'; }
-      catch (e) { if (serverUnavailable(e)) manual = null; else error = e; }
-    }
-    if (!paid || manual === null) {
-      ({ error } = await updateById('bookings', b.id, {
-        status: 'cancelled', cancellation_reason: 'Fursday: ' + why, cancelled_at: new Date().toISOString(),
-        refund_percentage: paid ? 100 : 0, refund_amount_paise: paid ? (b.gross_amount_paise || 0) : 0,
-      }));
-      manual = paid;
-    }
+    const { error, paid, manual } = await cancelForFursday(b, why, sitterUserId(b));
     setBusy(false); setDialog(null); setReason('');
     if (error) { setMsg({ tone: 'danger', text: 'Could not cancel: ' + error.message }); return; }
-    await notify(b.pet_parent_id, 'booking_cancelled', 'Fursday cancelled booking ' + b.booking_ref, why + (paid ? ' You will get a full refund.' : ''));
-    await notify(sitterUserId(b), 'booking_cancelled', 'Fursday cancelled booking ' + b.booking_ref, why);
-    await audit('admin_cancel_booking', b.id, why, { refund_paise: paid ? b.gross_amount_paise : 0 });
     done('Cancelled' + (paid ? ' with a full refund of ' + rs(b.gross_amount_paise) + (manual ? '. Send the refund by hand: the payment could not be refunded automatically' : '') : ''));
   };
 

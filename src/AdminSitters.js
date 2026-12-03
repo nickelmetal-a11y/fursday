@@ -4,6 +4,8 @@ import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { sitterScorecard } from './adminInsights';
 import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled } from './auditService';
+import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
+import { cancelForFursday } from './AdminBookings';
 import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
   SectionHeader, KpiTile, rsPaise, fmtDate, fmtDateTime, serviceLabel, humanize, updateById
@@ -97,20 +99,35 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
-  const toggleSuspend = async (id, currentStatus) => {
+  // Suspend: the host is told why, and their upcoming bookings in `cancel`
+  // are cancelled with a full refund (parents are not told the reason).
+  const suspend = async (id, { reason, cancel = [] }) => {
     const user = await currentAdmin();
-    const next = currentStatus === 'suspended' ? 'active' : 'suspended';
-    const { error } = await saveHost(id, { status: next });
-    if (error) { showMsg('Could not update: ' + error.message, 'error'); return; }
-    if (user) await logSitterSuspended(user.id, id, next === 'suspended');
-    if (next === 'suspended') {
-      const data = await sitterUser(id);
-      if (data?.users) {
-        const { data: contact } = await supabase.rpc('get_user_contact', { target_id: data.users.id });
-        await notifyUser(n => n.notifySitterSuspended(data.users.id, contact?.[0]?.email, contact?.[0]?.phone, 'Your account has been suspended. Please contact support for details.'));
-      }
+    const { error } = await saveHost(id, { status: 'suspended', review_notes: reason });
+    if (error) { showMsg('Could not suspend: ' + error.message, 'error'); return; }
+    if (user) await logSitterSuspended(user.id, id, true, reason);
+    const data = await sitterUser(id);
+    const hostUserId = data?.users?.id;
+    if (hostUserId) await notifyUser(n => n.notifySitterSuspended(hostUserId, null, null, 'Your host account is suspended: ' + reason + ' Contact support@fursday.in if you have questions.'));
+    const failed = [];
+    for (const b of cancel) {
+      const r = await cancelForFursday(b, 'Your host is no longer available on Fursday.', hostUserId);
+      if (r.error) failed.push(b.booking_ref + ' (' + r.error.message + ')');
     }
-    showMsg(next === 'suspended' ? 'Host suspended' : 'Host reinstated ✓');
+    const cancelled = cancel.length - failed.length;
+    showMsg(failed.length ? 'Host suspended, but these bookings could not be cancelled: ' + failed.join(', ') + '. Cancel or move them in Bookings.'
+      : 'Host suspended' + (cancelled ? ' · ' + cancelled + ' upcoming ' + (cancelled === 1 ? 'booking' : 'bookings') + ' cancelled with a full refund' : ''), failed.length ? 'error' : undefined);
+    reload();
+  };
+
+  const reinstate = async (id) => {
+    const user = await currentAdmin();
+    const { error } = await saveHost(id, { status: 'active', review_notes: null });
+    if (error) { showMsg('Could not reinstate: ' + error.message, 'error'); return; }
+    if (user) await logSitterSuspended(user.id, id, false);
+    const data = await sitterUser(id);
+    if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'sitter_reinstated', 'Your host account is active again', 'You can take bookings on Fursday again. Welcome back.'));
+    showMsg('Host reinstated ✓');
     reload();
   };
 
@@ -137,7 +154,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
-  return { approve, requestChanges, reject, toggleSuspend, toggleTop, toggleFounding };
+  return { approve, requestChanges, reject, suspend, reinstate, toggleTop, toggleFounding, showMsg, reload };
 }
 
 const Avatar = ({ sitter, size = 48 }) => (sitter.profile_photo_url
@@ -208,6 +225,16 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
   const [status, setStatus] = useState('all');
   const [city, setCity] = useState('all');
   const [openId, setOpenId] = useState(null);
+  const [suspending, setSuspending] = useState(null);
+  const [suspendBusy, setSuspendBusy] = useState(false);
+  const deleter = useAccountDelete({ onMessage: (text, isError) => { if (text) actions.showMsg(text, isError ? 'error' : undefined); }, onDone: () => { setOpenId(null); actions.reload(); } });
+  const suspendOrReinstate = (s) => (s.status === 'suspended' ? actions.reinstate(s.id) : setSuspending(s));
+  const askDelete = (s) => deleter.start([{ id: s.user_id, name: s.users?.name }], 'Delete ' + (s.users?.name || 'this host') + '?');
+  const confirmSuspend = async (opts) => {
+    setSuspendBusy(true);
+    await actions.suspend(suspending.id, opts);
+    setSuspendBusy(false); setSuspending(null);
+  };
 
   const foundingCount = sitters.filter(s => s.is_founding_sitter).length;
   const cities = useMemo(() => [...new Set(sitters.map(s => s.cities?.name).filter(Boolean))].sort(), [sitters]);
@@ -255,11 +282,12 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
         )}
         {s.status === 'pending' && <button onClick={stop(() => actions.requestChanges(s.id))} style={A.small}>Needs changes</button>}
         {(s.status === 'active' || s.status === 'suspended') && (
-          <button onClick={stop(() => actions.toggleSuspend(s.id, s.status))} style={s.status === 'suspended' ? A.small : A.smallDanger}>
+          <button onClick={stop(() => suspendOrReinstate(s))} style={s.status === 'suspended' ? A.small : A.smallDanger}>
             <Icon name={s.status === 'suspended' ? 'play' : 'pause'} size={14} />{s.status === 'suspended' ? 'Reinstate' : 'Suspend'}
           </button>
         )}
         <button onClick={stop(() => setOpenId(s.id))} style={A.small} aria-label={'Open ' + (s.users?.name || 'host')}>View</button>
+        <button onClick={stop(() => askDelete(s))} style={A.smallDanger} aria-label={'Delete ' + (s.users?.name || 'host')}>Delete</button>
       </div>
     ) },
   ];
@@ -287,14 +315,17 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
           <DataTable label="Hosts" columns={columns} rows={paged.visible} onRowClick={s => setOpenId(s.id)} />
           <LoadMore paged={paged} total={filtered.length} />
         </>}
-      {open && <SitterDrawer sitter={open} phoneVerifiedAt={phoneVerifiedAt(open)} scorecard={cards[open.id]} bookings={bookings} actions={actions} foundingFull={foundingCount >= FOUNDING_LIMIT} onClose={() => setOpenId(null)} />}
+      {open && <SitterDrawer sitter={open} phoneVerifiedAt={phoneVerifiedAt(open)} scorecard={cards[open.id]} bookings={bookings} actions={actions} foundingFull={foundingCount >= FOUNDING_LIMIT}
+        onSuspendOrReinstate={() => suspendOrReinstate(open)} onDelete={() => askDelete(open)} onClose={() => setOpenId(null)} />}
+      {suspending && <SuspendDialog host={suspending} bookings={bookings} busy={suspendBusy} onCancel={() => setSuspending(null)} onConfirm={confirmSuspend} />}
+      {deleter.dialog}
     </div>
   );
 }
 
 const AUDIT_LABELS = { approve_sitter: 'Approved', reject_sitter: 'Rejected', suspend_sitter: 'Suspended', reinstate_sitter: 'Reinstated', toggle_top_sitter: 'Top Host badge changed', request_sitter_changes: 'Sent back for changes' };
 
-function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, actions, foundingFull, onClose }) {
+function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, actions, foundingFull, onSuspendOrReinstate, onDelete, onClose }) {
   const [history, setHistory] = useState(null);
   useEffect(() => {
     let live = true;
@@ -331,7 +362,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         )}
         {s.status === 'pending' && <button onClick={() => actions.requestChanges(s.id)} style={A.small}>Needs changes</button>}
         {(s.status === 'active' || s.status === 'suspended') && (
-          <button onClick={() => actions.toggleSuspend(s.id, s.status)} style={s.status === 'suspended' ? A.small : A.smallDanger}>
+          <button onClick={onSuspendOrReinstate} style={s.status === 'suspended' ? A.small : A.smallDanger}>
             <Icon name={s.status === 'suspended' ? 'play' : 'pause'} size={14} />{s.status === 'suspended' ? 'Reinstate' : 'Suspend'}
           </button>
         )}
@@ -342,7 +373,9 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         <button onClick={() => actions.toggleTop(s.id, s.is_top_sitter)} style={A.small}>
           <Icon name="star" size={14} />{s.is_top_sitter ? 'Remove Top Badge' : 'Give Top Badge'}
         </button>
+        <button onClick={onDelete} style={A.smallDanger}>Delete account</button>
       </div>
+      {s.status === 'suspended' && s.review_notes && <Notice tone="danger" icon="pause">Suspended: {s.review_notes}</Notice>}
 
       <section style={ui.card}>
         <SectionHeader title="Scorecard" />

@@ -171,7 +171,14 @@ describe('Admin trust & safety scenarios', () => {
     await goTab(/^Hosts \(/);
     const card = cardOf(screen.getByText('Priya Kapoor'), /Suspend/);
     fireEvent.click(within(card).getByRole('button', { name: /Suspend/ }));
-    await screen.findByText('Host suspended');
+    fireEvent.change(await screen.findByLabelText('Reason for suspending'), { target: { value: 'Two parents reported late arrivals' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend host' }));
+    await screen.findByText(/^Host suspended/);
+    expect(db.one('sitter_profiles', { id: IDS.priya }).review_notes).toBe('Two parents reported late arrivals');
+    expect(notesFor(IDS.priyaUser, 'sitter_suspended')[0].body).toMatch(/late arrivals/);
+    await waitFor(() => expect(db.one('bookings', { id: 'bk-unpaid' }).status).toBe('cancelled'));
+    await waitFor(() => expect(db.one('bookings', { id: 'bk-far' }).status).toBe('cancelled'));
+    expect(db.one('bookings', { id: 'bk-done' }).status).toBe('completed');
     expect(db.one('sitter_profiles', { id: IDS.priya }).status).toBe('suspended');
     expect(notesFor(IDS.priyaUser, 'sitter_suspended')).toHaveLength(1);
     cleanup();
@@ -421,7 +428,9 @@ describe('Admin trust & safety scenarios', () => {
 
     await goTab(/^Hosts \(/);
     fireEvent.click(within(cardOf(screen.getByText('Priya Kapoor'), /Suspend/)).getByRole('button', { name: /Suspend/ }));
-    await screen.findByText('Host suspended');
+    fireEvent.change(await screen.findByLabelText('Reason for suspending'), { target: { value: 'Policy check' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Suspend host' }));
+    await screen.findByText(/^Host suspended/);
     await waitFor(() => expect(screen.queryByText('Loading...')).not.toBeInTheDocument());
 
     expect(db.rows('admin_audit_logs', { action: 'approve_sitter', resource_id: IDS.vikram, admin_id: IDS.admin, status: 'success' })).toHaveLength(1);

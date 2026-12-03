@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { db } from '../testing/fakeSupabase';
 import { buildSeed, IDS } from '../testing/seed';
 import AdminUsers from '../AdminUsers';
@@ -86,4 +86,40 @@ test('S49: a refused delete shows the reason and nothing is deleted', async () =
 test('S50: before migration 042 the admin is told what to run', async () => {
   render(<AdminUsers />);
   expect(await screen.findByText('Run migration 042 in Supabase to delete accounts from here.')).toBeInTheDocument();
+});
+
+test('S51: admin blocks a pet parent with a reason, and can unblock', async () => {
+  const flags = { [IDS.rohit]: { id: IDS.rohit, is_admin: false, is_blocked: false, blocked_reason: null } };
+  const calls = [];
+  db.onRpc('admin_test_accounts', () => []);
+  db.onRpc('admin_people_flags', () => Object.values(flags));
+  db.onRpc('admin_set_blocked', (a) => { calls.push(a); flags[a.target] = { ...flags[a.target], is_blocked: a.blocked, blocked_reason: a.reason }; return null; });
+  render(<AdminUsers />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Block Rohit Verma' }));
+  const confirm = screen.getByRole('button', { name: 'Block' });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Reason for blocking'), { target: { value: 'Abusive messages to hosts' } });
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Rohit Verma is blocked')).toBeInTheDocument();
+  expect(calls[0]).toEqual({ target: IDS.rohit, blocked: true, reason: 'Abusive messages to hosts' });
+  expect(await screen.findByText('Blocked')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Unblock' }));
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Unblock' }));
+  expect(await screen.findByText('Rohit Verma is unblocked')).toBeInTheDocument();
+});
+
+test('S52: admin makes someone an admin after a warning; no admin or block buttons on yourself', async () => {
+  const calls = [];
+  db.onRpc('admin_test_accounts', () => []);
+  db.onRpc('admin_people_flags', () => [{ id: IDS.rohit, is_admin: false, is_blocked: false }, { id: IDS.admin, is_admin: true, is_blocked: false }]);
+  db.onRpc('admin_set_admin', (a) => { calls.push(a); return null; });
+  render(<AdminUsers />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Make Rohit Verma an admin' }));
+  expect(screen.getByText(/see every booking, payment, phone number and Aadhaar/)).toBeInTheDocument();
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Make admin' }));
+  expect(await screen.findByText('Rohit Verma is now an admin')).toBeInTheDocument();
+  expect(calls).toEqual([{ target: IDS.rohit, make: true }]);
+  const adminName = db.one('users', { id: IDS.admin }).name;
+  expect(screen.queryByRole('button', { name: 'Block ' + adminName })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Delete ' + adminName })).toBeNull();
 });

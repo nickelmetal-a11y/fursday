@@ -313,7 +313,10 @@ const actions = {
 
   async capture(req, body) {
     const b = await L.loadBooking(body.booking_id);
-    await asSitterOrAdmin(req, b);
+    const { admin } = await asSitterOrAdmin(req, b);
+    if (!admin && (await L.rest('sitter_profiles?select=status&id=eq.' + encodeURIComponent(b.sitter_id)))?.[0]?.status === 'suspended') {
+      throw new L.HttpError(403, 'Your host account is suspended. Contact support@fursday.in.', 'host_suspended');
+    }
     if (['cancelled', 'completed'].includes(b.status)) throw new L.HttpError(409, 'This booking is ' + b.status, 'bad_state');
     if (b.status === 'pending' && await L.seriesPaused(b)) throw new L.HttpError(409, 'The parent paused this weekly plan', 'plan_paused');
     return result(await L.capture(b));

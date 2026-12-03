@@ -42,6 +42,7 @@ jest.mock('./supabase', () => {
         onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
       },
       from: () => queryBuilder,
+      rpc: () => Promise.resolve({ data: null, error: null }),
     },
     sendLocalNotification: () => {},
     requestNotifications: () => Promise.resolve(),

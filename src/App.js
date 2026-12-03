@@ -27,6 +27,7 @@ import ConversationScreen from './ConversationScreen';
 import SitterRating from './SitterRating';
 import { SITTER_CARD_SELECT, toSitterCard } from './sitterCard';
 import { findSitterBySlug, slugFromPath } from './ShareProfileCard';
+import { BlockedBanner, HostSuspendedScreen } from './AccountNotices';
 import { useLanguage } from './i18n';
 import { checkLocationRestriction } from './geolocationService';
 import BottomNav, { PARENT_TABS, SITTER_TABS } from './ui/BottomNav';
@@ -79,6 +80,8 @@ export default function App() {
   const [isSitterMode, setIsSitterMode]   = useState(false);
   const [isSitter, setIsSitter]           = useState(false);
   const [sitterStatus, setSitterStatus]   = useState(null);
+  const [sitterNote, setSitterNote]       = useState(null);
+  const [accountBlock, setAccountBlock]   = useState(null);
   const [showPayment, setShowPayment]     = useState(false);
   const [paymentBooking, setPaymentBooking] = useState(null);
   const [chatBooking, setChatBooking]     = useState(null);
@@ -285,14 +288,22 @@ export default function App() {
     const checkIfSitter = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data } = await supabase.from('sitter_profiles').select('id,status').eq('user_id', user.id).single();
+        const { data } = await supabase.from('sitter_profiles').select('id,status,review_notes').eq('user_id', user.id).single();
         // A 'draft' row means onboarding was started but never submitted —
         // treat that as "not yet a sitter" so the home screen offers to
         // resume onboarding instead of claiming the sitter is live/pending.
-        if (data) { setIsSitter(data.status !== 'draft'); setSitterStatus(data.status); }
+        if (data) { setIsSitter(data.status !== 'draft'); setSitterStatus(data.status); setSitterNote(data.review_notes || null); }
       }
     };
     checkIfSitter();
+  }, [user]);
+
+  // Blocked by an admin (migration 044): tell them on every screen.
+  useEffect(() => {
+    if (!user) { setAccountBlock(null); return; }
+    let live = true;
+    supabase.rpc('my_account_status').then(({ data }) => { if (live) setAccountBlock(data?.blocked ? { reason: data.reason } : null); }, () => {});
+    return () => { live = false; };
   }, [user]);
 
   useEffect(() => {
@@ -514,6 +525,9 @@ export default function App() {
 
   if (isSitterMode) {
     navMode = 'sitter';
+    if (sitterStatus === 'suspended' && sitterTab !== 'account' && sitterTab !== 'messages') {
+      return <HostSuspendedScreen reason={sitterNote} onBack={() => { setIsSitterMode(false); setSitterTab('jobs'); goHome(); }} />;
+    }
     if (sitterTab === 'jobs') floatingToggle = false;
     if (sitterTab === 'earnings') return <SitterEarningsDashboard city={city} onBack={() => setSitterTab('jobs')} />;
     if (sitterConversation) return <ConversationScreen role="sitter" conversation={sitterConversation} city={city} onBack={() => setSitterConversation(null)} />;
@@ -756,7 +770,7 @@ export default function App() {
               {isSitter ? tr('home_switchToSitter') : sitterStatus === 'draft' ? tr('home_resumeSignup') : tr('home_becomeSitterTitle')}
             </span>
             <span style={{ display:'block', fontSize:12, color:color.muted, marginTop:2 }}>
-              {isSitter ? (sitterStatus === 'active' ? tr('live') : sitterStatus === 'needs_changes' ? tr('sitterEdit_statusNeedsChanges') : tr('pendingApproval')) : tr('home_becomeSitterSub')}
+              {isSitter ? (sitterStatus === 'active' ? tr('live') : sitterStatus === 'suspended' ? tr('home_hostSuspended') : sitterStatus === 'needs_changes' ? tr('sitterEdit_statusNeedsChanges') : tr('pendingApproval')) : tr('home_becomeSitterSub')}
             </span>
           </span>
           <Icon name="chevronRight" size={18} color={color.faint} />
@@ -776,6 +790,7 @@ export default function App() {
   return (
     <>
       {screen}
+      {accountBlock && <BlockedBanner reason={accountBlock.reason} />}
       {navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} />}
       {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setSitterJobsTab(null); setSitterTab(tab); }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
