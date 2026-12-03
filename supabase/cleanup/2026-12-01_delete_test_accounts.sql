@@ -2,7 +2,8 @@
 -- everything linked to them (pets, bookings, messages, reviews, payment
 -- history, requests, notifications...). Not a migration: run it once by hand.
 --
--- Deleted: accounts with an @example.com email or "(TEST" in the name.
+-- Deleted: accounts with an @example.com email, "(TEST" in the name, or
+-- named "Sitter Test ...".
 -- Always kept: every admin and every @fursday.in account, plus settings,
 -- promos, cities and zones.
 --
@@ -23,7 +24,7 @@ with accounts as (
   from public.users p where not exists (select 1 from auth.users a where a.id = p.id)
 )
 select id, email, name from accounts
-where (email ilike '%@example.com' or name ilike '%(TEST%')
+where (email ilike '%@example.com' or name ilike '%(TEST%' or name ilike 'Sitter Test%')
   and not is_admin
   and coalesce(email, '') not ilike '%@fursday.in';
 
