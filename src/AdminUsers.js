@@ -6,6 +6,11 @@ import { A, Badge, ChipGroup, ConfirmDialog, DataTable, EmptyState, LoadMore, No
 
 const daysOpen = (iso) => Math.floor((Date.now() - new Date(iso)) / 86400000);
 
+const NEEDS_042 = 'Run migration 042 in Supabase to delete accounts from here.';
+const rpcProblem = (error) => (error.code === 'PGRST202' ? NEEDS_042 : error.message);
+const tableName = (t) => (t === 'auth.users' ? 'sign-in accounts' : t.replace(/^public\./, '').replace(/_/g, ' '));
+const addRows = (a, b) => { const out = { ...a }; Object.entries(b || {}).forEach(([k, v]) => { out[k] = (out[k] || 0) + Number(v); }); return out; };
+
 // People on the platform, plus the account deletion queue (Apple 5.1.1 / DPDP:
 // a request must be acted on within 30 days, so the oldest is shown first).
 export default function AdminUsers() {
@@ -19,21 +24,25 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [confirm, setConfirm] = useState(null);
+  const [tests, setTests] = useState({ list: [], problem: '' });
+  const [del, setDel] = useState(null);
 
   const load = async () => {
     setLoading(true);
-    const [{ data: u }, { data: sp }, { data: bk }, { data: del }] = await Promise.all([
+    const [{ data: u }, { data: sp }, { data: bk }, { data: dq }, test] = await Promise.all([
       supabase.from('users').select('id, name, created_at, city_id').order('created_at', { ascending: false }),
       supabase.from('sitter_profiles').select('id, user_id, status'),
       supabase.from('bookings').select('pet_parent_id, status'),
       supabase.from('account_deletion_requests').select('*').eq('status', 'requested').order('requested_at', { ascending: true }),
+      supabase.rpc('admin_test_accounts'),
     ]);
     setUsers(u || []);
     setSitterByUser(Object.fromEntries((sp || []).map(s => [s.user_id, s])));
     const counts = {};
     (bk || []).forEach(b => { counts[b.pet_parent_id] = (counts[b.pet_parent_id] || 0) + 1; });
     setBookingCounts(counts);
-    setDeletions(del || []);
+    setDeletions(dq || []);
+    setTests(test.error ? { list: [], problem: rpcProblem(test.error) } : { list: test.data || [], problem: '' });
     setLoading(false);
   };
   useEffect(() => { load(); }, []);
@@ -48,6 +57,33 @@ export default function AdminUsers() {
     const { error } = await supabase.from('account_deletion_requests').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', req.id);
     if (error) { setMsg('Could not update: ' + error.message); return; }
     setMsg('Deletion marked as completed');
+    load();
+  };
+
+  // Step 1 counts what would go (nothing changes); step 2, after the admin
+  // confirms, deletes. The database refuses admins, yourself and real payments.
+  const previewDelete = async (targets, title, note) => {
+    setMsg('');
+    let rows = {};
+    for (const t of targets) {
+      const { data, error } = await supabase.rpc('admin_delete_account', { target: t.id, really: false });
+      if (error) { setMsg('Could not delete ' + (t.name || 'this account') + ': ' + rpcProblem(error)); return; }
+      rows = addRows(rows, data?.rows);
+    }
+    setDel({ targets, title, note, rows });
+  };
+
+  const runDelete = async () => {
+    setDel(d => ({ ...d, busy: true }));
+    const failed = [];
+    for (const t of del.targets) {
+      const { error } = await supabase.rpc('admin_delete_account', { target: t.id, really: true, note: del.note || null });
+      if (error) failed.push((t.name || t.id) + ': ' + rpcProblem(error));
+    }
+    const done = del.targets.length - failed.length;
+    setDel(null);
+    setMsg(failed.length ? 'Could not delete ' + failed.join('; ') + (done ? ' (' + done + ' deleted)' : '')
+      : (done === 1 ? 'Account deleted' : done + ' accounts deleted'));
     load();
   };
 
@@ -73,11 +109,23 @@ export default function AdminUsers() {
       return c ? <span style={{ fontSize: font.sm }}>{c.phone || 'no phone'} · {c.email || 'no email'}</span>
         : <button onClick={() => showContact(u.id)} style={A.small}><Icon name="eye" size={14} />Show</button>;
     } },
+    { key: 'delete', label: '', align: 'right', render: u => (
+      <button onClick={() => previewDelete([u], 'Delete ' + (u.name || 'this account') + '?')} style={A.smallDanger} aria-label={'Delete ' + (u.name || 'account')}>Delete</button>
+    ) },
   ];
+  const rowList = del ? Object.entries(del.rows).sort((a, b) => b[1] - a[1]) : [];
 
   return (
     <div style={A.stack(16)}>
       {msg && <Notice tone={msg.startsWith('Could not') ? 'danger' : 'success'} icon="check">{msg}</Notice>}
+
+      <section style={ui.card}>
+        <SectionHeader title={'Test accounts (' + tests.list.length + ')'} subtitle="Fake parents and hosts: @example.com email, or (TEST) in the name. Admins and @fursday.in accounts are never included."
+          action={tests.list.length > 0 && <button onClick={() => previewDelete(tests.list, 'Delete all ' + tests.list.length + ' test accounts?')} style={A.smallDanger}>Delete all test accounts</button>} />
+        {tests.problem ? <Notice tone="warning" icon="info">{tests.problem}</Notice>
+          : tests.list.length === 0 ? <div style={A.muted}>No test accounts left.</div>
+          : <div style={{ fontSize: font.sm, color: color.text, lineHeight: 1.6 }}>{tests.list.map(t => t.name || t.email).join(' · ')}</div>}
+      </section>
 
       <section style={ui.card}>
         <SectionHeader title={'Account deletion requests (' + deletions.length + ')'} subtitle="Must be completed within 30 days of the request. Oldest first." />
@@ -91,7 +139,10 @@ export default function AdminUsers() {
                 <div style={{ fontSize: font.sm, color: age >= 25 ? color.danger : color.muted }}>Requested {fmtDate(d.requested_at)} · {age} days ago{age >= 25 ? ' · due within 30 days' : ''}</div>
                 {d.reason && <div style={{ fontSize: font.sm, color: color.text, marginTop: 2 }}>“{d.reason}”</div>}
               </div>
-              <button onClick={() => setConfirm(d)} style={A.smallDanger}>Mark deleted</button>
+              <div style={A.row(6)}>
+                <button onClick={() => previewDelete([{ id: d.user_id, name: nameById[d.user_id] }], 'Delete ' + (nameById[d.user_id] || 'this account') + '?', 'Deletion request from ' + fmtDate(d.requested_at))} style={A.smallDanger}>Delete account</button>
+                <button onClick={() => setConfirm(d)} style={A.small}>Mark deleted</button>
+              </div>
             </div>
           );
         })}
@@ -109,6 +160,18 @@ export default function AdminUsers() {
           <LoadMore paged={paged} total={filtered.length} />
         </>}
       </section>
+
+      {del && (
+        <ConfirmDialog title={del.title} tone="danger" confirmLabel="Yes, delete for good" busy={del.busy} onCancel={() => setDel(null)} onConfirm={runDelete}>
+          <div>This can't be undone. It removes {del.targets.length === 1 ? 'the account' : 'the accounts'} and everything linked:</div>
+          {rowList.length === 0 ? <div style={A.muted}>No other records.</div> : (
+            <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>
+              {rowList.map(([t, n]) => <li key={t}>{n} {tableName(t)}</li>)}
+            </ul>
+          )}
+          <div style={{ ...A.muted, marginTop: 8 }}>Uploaded photos stay in storage.</div>
+        </ConfirmDialog>
+      )}
 
       {confirm && (
         <ConfirmDialog title="Mark this deletion as done?" tone="danger" confirmLabel="Yes, mark deleted" onCancel={() => setConfirm(null)} onConfirm={() => completeDeletion(confirm)}>

@@ -55,3 +55,35 @@ test('CSV escapes commas and quotes', () => {
 test('weeks start on Monday', () => {
   expect(weekStart('2026-11-26T10:00:00')).toBe('2026-11-23');
 });
+
+test('S48: admin deletes all test accounts after seeing what goes', async () => {
+  const calls = [];
+  db.onRpc('admin_test_accounts', () => [{ id: IDS.rohit, name: 'Rohit Verma', email: 'rohit@example.com' }, { id: IDS.meera, name: 'Meera Iyer', email: 'meera@example.com' }]);
+  db.onRpc('admin_delete_account', (a) => { calls.push(a); return { deleted: a.really, rows: { bookings: 2, pet_profiles: 1, users: 1, 'auth.users': 1 } }; });
+  render(<AdminUsers />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete all test accounts' }));
+  expect(await screen.findByText('Delete all 2 test accounts?')).toBeInTheDocument();
+  expect(screen.getByText('4 bookings')).toBeInTheDocument();
+  expect(screen.getByText('2 sign-in accounts')).toBeInTheDocument();
+  expect(calls.every(c => c.really === false)).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Yes, delete for good' }));
+  expect(await screen.findByText('2 accounts deleted')).toBeInTheDocument();
+  expect(calls.filter(c => c.really === true).map(c => c.target)).toEqual([IDS.rohit, IDS.meera]);
+});
+
+test('S49: a refused delete shows the reason and nothing is deleted', async () => {
+  const calls = [];
+  db.onRpc('admin_test_accounts', () => []);
+  db.onRpc('admin_delete_account', (a) => { calls.push(a); throw new Error('This account has real payments. Their booking records must be kept, so it cannot be deleted here.'); });
+  render(<AdminUsers />);
+  expect(await screen.findByText('No test accounts left.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete Rohit Verma' }));
+  expect(await screen.findByText(/Could not delete Rohit Verma: This account has real payments/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Yes, delete for good' })).toBeNull();
+  expect(calls.some(c => c.really)).toBe(false);
+});
+
+test('S50: before migration 042 the admin is told what to run', async () => {
+  render(<AdminUsers />);
+  expect(await screen.findByText('Run migration 042 in Supabase to delete accounts from here.')).toBeInTheDocument();
+});
