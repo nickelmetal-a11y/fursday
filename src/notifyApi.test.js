@@ -169,6 +169,17 @@ describe('email (Resend)', () => {
     expect(row().emailed_at).toBeTruthy();
   });
 
+  test('joining emails (parent welcome, host applied, host approved) come from hello@fursday.in with the full guide', async () => {
+    row().type = 'sitter_approved';
+    row().booking_id = null;
+    expect((await call('tok-sitter')).body.email).toBe('sent');
+    const [mail] = emails();
+    expect(mail.body).toMatchObject({ from: 'Fursday <hello@fursday.in>', reply_to: 'support@fursday.in', to: 'sitter@gmail.com', subject: 'You are live on Fursday, Priya 🎉' });
+    expect(mail.body.html).toContain('You keep 85% of each booking');
+    expect(mail.body.html).toContain('4-digit code');
+    expect(mail.body.text).toContain('Payouts: Paid to your UPI');
+  });
+
   test('respects email_enabled = false, skips unimportant types and @example.com test accounts', async () => {
     db.notification_preferences[0].email_enabled = false;
     expect((await call('tok-parent')).body.email).toBe('disabled');

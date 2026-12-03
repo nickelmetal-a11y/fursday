@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const L = require('./payments/_lib');
 
 const FROM = 'Fursday <noreply@fursday.in>';
+const WELCOME_FROM = 'Fursday <hello@fursday.in>';
 const APP_URL = 'https://app.fursday.in';
 const FRESH_MS = 5 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -26,6 +27,7 @@ const EMAIL_TYPES = new Set([
   'message_received', 'conversation_message',
   'payout_ready', 'payout_marked', 'tip_received',
   'sitter_approved', 'sitter_needs_changes', 'job_failed', 'email_test',
+  'welcome_parent', 'host_application_received',
 ]);
 // At most one email per conversation per hour; the push still goes out.
 const MESSAGE_TYPES = new Set(['message_received', 'conversation_message']);
@@ -48,6 +50,69 @@ function emailHtml(n, name) {
     + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">You get this email because of your Fursday account. Turn emails off any time in the app: Account, then Email notifications.</div>'
     + '</div>';
 }
+
+// Longer emails for joining Fursday: what to expect and the rules that matter.
+// Each is English, then a short Hindi version. Sent from hello@fursday.in.
+const WELCOME = {
+  welcome_parent: (name) => ({
+    subject: 'Welcome to Fursday, ' + (name || 'friend') + ' 🐾',
+    title: 'Welcome to Fursday',
+    intro: 'Here is how Fursday works, so your first booking goes smoothly.',
+    points: [
+      ['How booking works', 'Pick a host, choose the dates and your pet, and pay. Your card is only held. You are charged when the host accepts; if they decline or do not reply within 24 hours, the hold is released.'],
+      ['Cancelling', 'Most hosts: 100% back if you cancel 72 hours or more before, 75% between 24 and 72 hours, no refund under 24 hours. A host with a different policy shows it before you book.'],
+      ['On the day', 'The host can start only with your 4-digit code. You get walk photos and a walk report, or daily updates for stays.'],
+      ['Safety', 'Tell the host about any aggression or health needs when you book. The SOS button reaches Fursday support, 112 and the nearest vet.'],
+      ['Next step', 'Add your pet\'s profile so hosts know who they are caring for.'],
+    ],
+    hi: ['Fursday में आपका स्वागत है।', 'बुकिंग पर आपके कार्ड की राशि सिर्फ होल्ड होती है; होस्ट के स्वीकार करने पर ही पैसे कटते हैं। 24 घंटे में जवाब न मिले तो होल्ड हट जाता है।', 'रद्द करने पर: 72 घंटे पहले 100%, 24 से 72 घंटे में 75%, 24 घंटे से कम में कोई रिफंड नहीं।', 'होस्ट आपके 4 अंकों के कोड से ही काम शुरू करता है। SOS बटन से सपोर्ट, 112 और नज़दीकी वेट तक पहुँचें।'],
+    grievance: true,
+  }),
+  host_application_received: (name) => ({
+    subject: 'We got your Fursday host application',
+    title: 'Thanks for applying, ' + (name || 'there'),
+    intro: 'Your application is with us.',
+    points: [
+      ['What happens now', 'We review it within 1 to 2 working days. We check your Aadhaar and your profile.'],
+      ['If something is missing', 'We tell you exactly what to fix, and you can update it in the app.'],
+      ['Until then', 'Your profile is not shown to pet parents. We will email you as soon as you are live.'],
+    ],
+    hi: ['आपका होस्ट आवेदन हमें मिल गया है।', 'हम 1 से 2 कामकाजी दिनों में आपका आधार और प्रोफ़ाइल जाँचेंगे। कुछ कमी हुई तो बताएँगे।', 'तब तक आपकी प्रोफ़ाइल पेट पेरेंट्स को नहीं दिखेगी।'],
+  }),
+  sitter_approved: (name) => ({
+    subject: 'You are live on Fursday, ' + (name || 'host') + ' 🎉',
+    title: 'You are live on Fursday',
+    intro: 'Pet parents near you can now find and book you. The essentials:',
+    points: [
+      ['Earnings', 'You keep 85% of each booking (15% commission). Founding hosts keep 100%. Tips are always 100% yours.'],
+      ['Payouts', 'Paid to your UPI after the job. The money is held for 24 hours after the service ends, then paid out.'],
+      ['Every job', 'Accept or decline within 24 hours. Start only with the parent\'s 4-digit code. Send the walk report, or daily updates for stays.'],
+      ['Cancelling on a parent', 'It lowers your rating. Keep your calendar up to date instead, and pause your profile when you are away.'],
+      ['Safety', 'The SOS button is on every active job and reaches Fursday support and 112.'],
+    ],
+    hi: ['बधाई हो, आप Fursday पर लाइव हैं।', 'हर बुकिंग का 85% आपका (15% कमीशन); फाउंडिंग होस्ट 100% रखते हैं। टिप हमेशा पूरी आपकी।', 'काम खत्म होने के 24 घंटे बाद भुगतान आपके UPI पर।', '24 घंटे में स्वीकार या मना करें, पेरेंट के 4 अंकों के कोड से ही शुरू करें और वॉक रिपोर्ट भेजें।'],
+  }),
+};
+
+function welcomeHtml(t) {
+  const row = ([head, text]) => '<tr><td style="padding:0 0 14px"><div style="font-size:14px;font-weight:700;color:#15192a;margin:0 0 3px">' + esc(head) + '</div>'
+    + '<div style="font-size:14px;line-height:1.6;color:#2b3145">' + esc(text) + '</div></td></tr>';
+  return '<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;background:#ffffff;color:#15192a">'
+    + '<div style="background:#1f2a5c;padding:22px 24px;border-radius:0 0 16px 16px"><div style="font-size:21px;font-weight:800;color:#ffffff">fursday</div></div>'
+    + '<div style="padding:26px 24px">'
+    + '<h1 style="font-size:20px;line-height:1.35;margin:0 0 8px">' + esc(t.title) + '</h1>'
+    + '<p style="font-size:15px;line-height:1.6;color:#2b3145;margin:0 0 18px">' + esc(t.intro) + '</p>'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%">' + t.points.map(row).join('') + '</table>'
+    + '<a href="' + APP_URL + '" style="display:inline-block;margin-top:6px;background:#1f2a5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:12px">Open Fursday</a>'
+    + '<div style="margin-top:24px;padding:14px 16px;background:#fbf8f3;border-radius:12px;font-size:14px;line-height:1.7;color:#2b3145">' + t.hi.map(esc).join('<br>') + '</div>'
+    + '<p style="font-size:13px;line-height:1.6;color:#5b6275;margin:20px 0 0">Questions? Just reply to this email or write to support@fursday.in.'
+    + (t.grievance ? ' Complaints can also go to our Grievance Officer at grievance@fursday.in.' : '') + '</p>'
+    + '</div>'
+    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">You get this email because you joined Fursday.</div>'
+    + '</div>';
+}
+
+const welcomeText = (t) => [t.title, t.intro, ...t.points.map(([h, x]) => h + ': ' + x), APP_URL, t.hi.join('\n'), 'Questions? Reply to this email or write to support@fursday.in.'].join('\n\n');
 
 async function claim(n, column) {
   const rows = await L.rest('notifications?id=eq.' + q(n.id) + '&' + column + '=is.null', 'PATCH', { [column]: new Date().toISOString() });
@@ -75,10 +140,14 @@ async function sendEmail(n) {
   if ((lastHour || []).length >= EMAILS_PER_HOUR) return 'throttled';
   if (!(await claim(n, 'emailed_at'))) return 'already';
   try {
+    const w = WELCOME[n.type] && WELCOME[n.type](user.name);
+    const email = w
+      ? { from: WELCOME_FROM, subject: w.subject, html: welcomeHtml(w), text: welcomeText(w) }
+      : { from: FROM, subject: String(n.title || 'Fursday').slice(0, 150), html: emailHtml(n, user.name), text: [n.title, n.body, APP_URL].filter(Boolean).join('\n\n') };
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: FROM, reply_to: 'support@fursday.in', to: user.email, subject: String(n.title || 'Fursday').slice(0, 150), html: emailHtml(n, user.name), text: [n.title, n.body, APP_URL].filter(Boolean).join('\n\n') }),
+      body: JSON.stringify({ ...email, reply_to: 'support@fursday.in', to: user.email }),
     });
     if (!r.ok) throw new Error('Resend ' + r.status);
     return 'sent';
@@ -219,3 +288,5 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.deliver = deliver;
 module.exports.EMAIL_TYPES = EMAIL_TYPES;
+module.exports.WELCOME = WELCOME;
+module.exports.welcomeHtml = welcomeHtml;

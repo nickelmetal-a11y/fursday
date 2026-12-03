@@ -67,7 +67,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     if (error) { showMsg('Could not approve: ' + error.message, 'error'); return; }
     if (user) await logSitterApproved(user.id, id);
     const data = await sitterUser(id, 'users(id, name)');
-    if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'sitter_approved', '🎉 Account Approved!', 'You are now live and can start accepting bookings'));
+    if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'sitter_approved', 'You are live on Fursday', 'Pet parents can now find and book you. We emailed you the essentials: earnings, payouts and how each job works.'));
     showMsg('Host approved ✓');
     reload();
   };

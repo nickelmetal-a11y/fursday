@@ -485,7 +485,11 @@ export default function App() {
   // skipped for every brand-new email signup. Treat "name equals the
   // login email" as "no real name set yet" too.
   const needsFirstLogin = user && (!userName || userName.trim().toLowerCase() === user.email?.toLowerCase());
-  if (needsFirstLogin) return <FirstLoginPrompt user={user} onDone={(name, intent) => { setUserName(name); if (intent === 'offer') setShowOnboarding(true); }} />;
+  if (needsFirstLogin) return <FirstLoginPrompt user={user} onDone={(name, intent) => {
+    setUserName(name);
+    if (intent === 'offer') setShowOnboarding(true);
+    else import('./notificationService').then(n => n.createNotification(user.id, 'welcome_parent', tr('welcome_parentTitle'), tr('welcome_parentBody'))).catch(() => {});
+  }} />;
 
   const activeCities = Object.keys(CITY_CONFIG).map(c => CITY_CONFIG[c].displayName).join(tr('home_citiesJoiner'));
 

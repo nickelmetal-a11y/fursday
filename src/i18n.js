@@ -375,6 +375,10 @@ const translations = {
     // ── Sitter dashboard ─────────────────────────────────────────────────
     greeting: 'Hi',
     live: '● You are live',
+    welcome_parentTitle: 'Welcome to Fursday',
+    welcome_parentBody: 'We emailed you how booking, payment, cancelling and safety work. Next: add your pet.',
+    welcome_hostAppliedTitle: 'We got your host application',
+    welcome_hostAppliedBody: 'We review it within 1 to 2 working days and will tell you as soon as you are live.',
     home_hostSuspended: '● Host account suspended',
     account_blockedTitle: 'Your account is blocked',
     account_blockedBody: "You can't book, post requests or send messages right now. If you think this is a mistake, write to",
@@ -2610,6 +2614,10 @@ const translations = {
     // ── Sitter dashboard ─────────────────────────────────────────────────
     greeting: 'नमस्ते',
     live: '● आप लाइव हैं',
+    welcome_parentTitle: 'Fursday में आपका स्वागत है',
+    welcome_parentBody: 'बुकिंग, भुगतान, रद्द करने और सुरक्षा की जानकारी हमने ईमेल कर दी है। अब अपने पेट की प्रोफ़ाइल जोड़ें।',
+    welcome_hostAppliedTitle: 'आपका होस्ट आवेदन मिल गया',
+    welcome_hostAppliedBody: 'हम 1 से 2 कामकाजी दिनों में जाँच करेंगे और लाइव होते ही बताएँगे।',
     home_hostSuspended: '● होस्ट अकाउंट निलंबित',
     account_blockedTitle: 'आपका अकाउंट ब्लॉक है',
     account_blockedBody: 'अभी आप बुकिंग, रिक्वेस्ट या मैसेज नहीं कर सकते। अगर यह गलती लगे तो लिखें:',

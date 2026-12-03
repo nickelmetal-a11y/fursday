@@ -169,7 +169,7 @@ describe('AdminPanel sitter actions', () => {
 
     const { createNotification } = require('./notificationService');
     await waitFor(() => expect(createNotification).toHaveBeenCalledWith(
-      'sitter-user-9', 'sitter_approved', '🎉 Account Approved!', expect.any(String)
+      'sitter-user-9', 'sitter_approved', 'You are live on Fursday', expect.any(String)
     ));
     expect(updateCalls).toContainEqual({ table: 'sitter_profiles', fields: expect.objectContaining({ status: 'active', aadhaar_verified: true, approved_at: expect.any(String) }) });
   });

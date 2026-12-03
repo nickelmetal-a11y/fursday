@@ -345,6 +345,7 @@ export default function SitterOnboarding({ onDone, city }) {
         }, { onConflict: 'sitter_id' });
         if (piiError) { alert(tr('sitterOnboarding_couldNotSaveVerificationDetails', { error: piiError.message })); setSaving(false); return; }
       }
+      import('./notificationService').then(n => n.createNotification(currentUser.id, 'host_application_received', tr('welcome_hostAppliedTitle'), tr('welcome_hostAppliedBody'))).catch(() => {});
     } catch(e) {
       alert(tr('sitterOnboarding_somethingWentWrong'));
       setSaving(false);
