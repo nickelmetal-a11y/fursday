@@ -121,7 +121,11 @@ function AdminTwoFactor({ onDone }) {
   );
 }
 
-const IDLE_LIMIT_MS = 30 * 60 * 1000;
+// Two-step sign-in is asked only when something changes: a new browser or
+// device, after Sign out, or after this long away. Being idle doesn't sign
+// you out; the signed-in session keeps its two-step level while it refreshes.
+const AWAY_LIMIT_MS = 14 * 24 * 60 * 60 * 1000;
+const LAST_SEEN_KEY = 'fursday_admin_last_seen';
 // On for the admin build (package.json build:admin). The server side needs
 // ADMIN_REQUIRE_2FA=true in Vercel and migration 034.
 export const REQUIRE_TWO_FACTOR = process.env.REACT_APP_ADMIN_REQUIRE_2FA === 'true';
@@ -144,15 +148,17 @@ export default function AdminApp() {
 
   useEffect(() => { if (session) refreshAal(); else setAal(null); }, [session]);
 
-  // Sign out after 30 minutes without any interaction.
+  // Sign out only after 14 days without using the admin site on this browser.
   useEffect(() => {
     if (!session) return;
-    let timer;
-    const reset = () => { clearTimeout(timer); timer = setTimeout(() => supabase.auth.signOut(), IDLE_LIMIT_MS); };
-    const events = ['pointerdown', 'keydown', 'scroll', 'visibilitychange'];
-    events.forEach(e => window.addEventListener(e, reset, { passive: true }));
-    reset();
-    return () => { clearTimeout(timer); events.forEach(e => window.removeEventListener(e, reset)); };
+    const read = () => { try { return Number(localStorage.getItem(LAST_SEEN_KEY)) || 0; } catch { return 0; } };
+    const seen = () => { try { localStorage.setItem(LAST_SEEN_KEY, String(Date.now())); } catch { /* storage unavailable */ } };
+    const last = read();
+    if (last && Date.now() - last > AWAY_LIMIT_MS) { supabase.auth.signOut(); return; }
+    seen();
+    const events = ['pointerdown', 'keydown', 'visibilitychange'];
+    events.forEach(e => window.addEventListener(e, seen, { passive: true }));
+    return () => events.forEach(e => window.removeEventListener(e, seen));
   }, [session]);
 
   // Record each admin sign-in (at two-factor level once that is required).

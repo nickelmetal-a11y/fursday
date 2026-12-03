@@ -528,7 +528,7 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
 - **Sitter scorecards** on the Sitters tab (`sitterScorecard`): completed, rating, acceptance and cancellation rates, plus warning flags.
 - **Bookings tab** (`AdminBookings.js`): search and status filter, detail view, cancel with full refund, reassign to an active sitter in the same city, and admin notes (stored as `admin_audit_logs` rows, `action='booking_note'`).
 - **Messages tab** (`AdminBroadcast.js`): announcements to active sitters, parents or everyone, optionally by city, after a confirm step.
-- The admin site also signs out after 30 minutes idle and logs every admin sign-in.
+- The admin site signs out only after 14 days away from that browser (not when idle), so two-step sign-in is asked only on a new browser/device, after Sign out, or after 14 days away. Every admin sign-in is logged.
 - **Security finding:** any user could set their own `users.is_admin`. Migration **033** fixes it and must be run.
 
 **Parked: admin website + domain setup** (user: "add that to our develop… but you can park it, as it will be admin side"):
