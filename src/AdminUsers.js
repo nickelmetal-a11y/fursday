@@ -99,7 +99,7 @@ export default function AdminUsers() {
     { key: 'role', label: 'Role', nowrap: true, render: u => (
       <span style={A.row(4)}>
         <span>{sitterByUser[u.id] ? 'Host · ' + sitterByUser[u.id].status : 'Pet parent'}</span>
-        {flags.byId[u.id]?.is_admin && <Badge tone="navy" icon="shield">Admin</Badge>}
+        {flags.byId[u.id]?.is_admin && <Badge tone="navy" icon="shield">{flags.byId[u.id].is_super_admin ? 'Super admin' : 'Admin'}</Badge>}
         {flags.byId[u.id]?.is_blocked && <span title={flags.byId[u.id].blocked_reason || ''}><Badge tone="danger" icon="alert">Blocked</Badge></span>}
       </span>
     ) },
@@ -118,7 +118,7 @@ export default function AdminUsers() {
           {f && !self && !f.is_admin && (f.is_blocked
             ? <button onClick={() => setRoleDialog({ kind: 'unblock', user: u })} style={A.small}>Unblock</button>
             : <button onClick={() => { setBlockReason(''); setRoleDialog({ kind: 'block', user: u }); }} style={A.smallDanger} aria-label={'Block ' + (u.name || 'person')}>Block</button>)}
-          {f && !self && !f.is_blocked && (f.is_admin
+          {f && !self && !f.is_blocked && !f.is_super_admin && (f.is_admin
             ? <button onClick={() => setRoleDialog({ kind: 'unadmin', user: u })} style={A.small}>Remove admin</button>
             : <button onClick={() => setRoleDialog({ kind: 'admin', user: u })} style={A.small} aria-label={'Make ' + (u.name || 'person') + ' an admin'}>Make admin</button>)}
           {!self && !f?.is_admin && <button onClick={() => previewDelete([u], 'Delete ' + (u.name || 'this account') + '?')} style={A.smallDanger} aria-label={'Delete ' + (u.name || 'account')}>Delete</button>}
