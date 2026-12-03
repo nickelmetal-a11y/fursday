@@ -12,7 +12,7 @@ jest.mock('./supabase', () => {
     order: () => Promise.resolve({ data: global.__promos }),
   };
   const updateChain = {
-    eq: (col, val) => { global.__updateCalls.push({ col, val }); return Promise.resolve({ error: null }); },
+    eq: (col, val) => { global.__updateCalls.push({ col, val }); return Object.assign(Promise.resolve({ error: null }), { select: () => Promise.resolve({ data: [{ id: val }], error: null }) }); },
   };
   const deleteChain = {
     eq: (col, val) => { global.__deleteCalls.push({ col, val }); return Promise.resolve({ error: null }); },

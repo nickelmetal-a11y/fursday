@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { supabase } from './supabase';
 import { color, font, radius, shadow, ui } from './theme';
 import Icon from './ui/Icon';
 
@@ -57,6 +58,15 @@ const CSS = `
 @media (prefers-reduced-motion: reduce){.adm-skel{animation:none}}
 `;
 export const AdminStyles = () => <style>{CSS}</style>;
+
+// Row security that skips an update reports success with no rows changed, so
+// every admin change asks for its row back and treats "no row" as refused.
+export const NOT_SAVED = 'the database did not save it (admins need permission for this: run migration 043 in Supabase)';
+export async function updateById(table, id, patch) {
+  const { data, error } = await supabase.from(table).update(patch).eq('id', id).select('id');
+  if (error) return { error };
+  return data?.length ? { error: null } : { error: { message: NOT_SAVED } };
+}
 
 export function SectionHeader({ title, subtitle, action }) {
   return (

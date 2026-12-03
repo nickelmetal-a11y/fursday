@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
-import { A, Badge, ChipGroup, ConfirmDialog, DataTable, EmptyState, LoadMore, Notice, SearchBox, SectionHeader, Skeleton, Toolbar, fmtDate, usePaged } from './AdminUI';
+import { A, Badge, ChipGroup, ConfirmDialog, DataTable, EmptyState, LoadMore, Notice, SearchBox, SectionHeader, Skeleton, Toolbar, fmtDate, usePaged, updateById } from './AdminUI';
 
 const daysOpen = (iso) => Math.floor((Date.now() - new Date(iso)) / 86400000);
 
@@ -54,7 +54,7 @@ export default function AdminUsers() {
 
   const completeDeletion = async (req) => {
     setConfirm(null);
-    const { error } = await supabase.from('account_deletion_requests').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', req.id);
+    const { error } = await updateById('account_deletion_requests', req.id, { status: 'completed', completed_at: new Date().toISOString() });
     if (error) { setMsg('Could not update: ' + error.message); return; }
     setMsg('Deletion marked as completed');
     load();

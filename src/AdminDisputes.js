@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
-import { A, ChipGroup, Drawer, EmptyState, Facts, Notice, SearchBox, SectionHeader, Skeleton, StatusBadge, Toolbar, usePaged, LoadMore, fmtDate, rsPaise } from './AdminUI';
+import { A, ChipGroup, Drawer, EmptyState, Facts, Notice, SearchBox, SectionHeader, Skeleton, StatusBadge, Toolbar, usePaged, LoadMore, fmtDate, rsPaise, updateById } from './AdminUI';
 
 const DISPUTE_TYPES = {
   refund_request: { label: 'Refund request', icon: 'wallet' },
@@ -53,16 +53,13 @@ export default function AdminDisputes() {
     setFormError('');
     setResolving(true);
     try {
-      const { error: updateError } = await supabase
-        .from('disputes')
-        .update({
-          status: 'resolved',
-          resolution,
-          refund_amount: refundAmount ? parseFloat(refundAmount) : null,
-          admin_notes: adminNotes,
-          resolved_at: new Date().toISOString(),
-        })
-        .eq('id', disputeId);
+      const { error: updateError } = await updateById('disputes', disputeId, {
+        status: 'resolved',
+        resolution,
+        refund_amount: refundAmount ? parseFloat(refundAmount) : null,
+        admin_notes: adminNotes,
+        resolved_at: new Date().toISOString(),
+      });
       if (updateError) throw updateError;
 
       try {

@@ -41,7 +41,7 @@ jest.mock('./supabase', () => {
     then: (resolve) => resolve({ data: global.__disputes, error: null }),
   };
   const updateChain = {
-    eq: () => Promise.resolve({ error: global.__updateError }),
+    eq: () => Object.assign(Promise.resolve({ error: global.__updateError }), { select: () => Promise.resolve({ data: global.__updateError ? null : global.__updateRows ?? [{ id: 'd1' }], error: global.__updateError }) }),
   };
   const disputesTable = {
     select: () => listChain,

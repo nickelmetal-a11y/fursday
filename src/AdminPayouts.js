@@ -4,7 +4,7 @@ import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
 import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 import { logPayoutMarkedPaid } from './auditService';
-import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime } from './AdminUI';
+import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime, updateById } from './AdminUI';
 import { runReleaseCheck, releasePayout, adjustMoney } from './paymentsClient';
 
 // Marks completed jobs as paid out, logs each one, then tells the sitter once
@@ -16,7 +16,7 @@ export async function markPayoutsPaid(items) {
   const { data: { user } } = await supabase.auth.getUser();
   for (const it of items) {
     const fields = { payout_status: 'paid', ...(it.tipPaise != null ? { tip_paid_out_paise: it.tipPaise } : null) };
-    const { error } = await supabase.from('bookings').update(fields).eq('id', it.id);
+    const { error } = await updateById('bookings', it.id, fields);
     if (error) return { error: error.message };
     // A payout marked paid without its ledger entry is undone.
     const { error: logError } = await supabase.from('payment_events').insert({ booking_id: it.id, kind: 'paid_out', amount_paise: Math.round(it.amount * 100), note: "Paid to the host's UPI" });
@@ -130,7 +130,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
   const payTip = async ({ booking: b, amount }) => {
     setBusy(true);
     if (tracksTipPayouts(b)) {
-      const { error } = await supabase.from('bookings').update({ tip_paid_out_paise: (b.tip_paid_out_paise || 0) + amount }).eq('id', b.id);
+      const { error } = await updateById('bookings', b.id, { tip_paid_out_paise: (b.tip_paid_out_paise || 0) + amount });
       if (error) { setBusy(false); showMsg('Could not mark the tip paid: ' + error.message, 'error'); return; }
     }
     const paidRefs = new Set(tipEvents.filter(e => e.booking_id === b.id && e.kind === 'tip_paid').map(e => e.gateway_ref));

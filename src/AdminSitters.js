@@ -6,7 +6,7 @@ import { sitterScorecard } from './adminInsights';
 import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled } from './auditService';
 import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
-  SectionHeader, KpiTile, rsPaise, fmtDate, fmtDateTime, serviceLabel, humanize,
+  SectionHeader, KpiTile, rsPaise, fmtDate, fmtDateTime, serviceLabel, humanize, updateById
 } from './AdminUI';
 
 export const FOUNDING_LIMIT = 20;
@@ -47,6 +47,8 @@ const notifyUser = async (fn) => {
 
 // Everything an admin can do to a sitter. Each action writes the change,
 // logs it to admin_audit_logs, tells the sitter, then refreshes the panel.
+const saveHost = (id, patch) => updateById('sitter_profiles', id, patch);
+
 export function makeSitterActions({ sitters, showMsg, reload }) {
   const currentAdmin = async () => (await supabase.auth.getUser()).data.user;
   const sitterUser = async (id, cols = 'users(id)') => (await supabase.from('sitter_profiles').select(cols).eq('id', id).single()).data;
@@ -55,10 +57,10 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     const user = await currentAdmin();
     if (!sitters.find(s => s.id === id)?.aadhaar_number) { showMsg('Aadhaar is required before approval. Use "Needs changes" to ask for it.', 'error'); return; }
     const now = new Date().toISOString();
-    let { error } = await supabase.from('sitter_profiles').update({ status: 'active', aadhaar_verified: true, approved_at: now, aadhaar_verified_at: now }).eq('id', id);
+    let { error } = await saveHost(id, { status: 'active', aadhaar_verified: true, approved_at: now, aadhaar_verified_at: now });
     // Before migration 032 the two date columns don't exist yet; approve without them.
     if (error && /approved_at|aadhaar_verified_at|column/i.test(error.message || '')) {
-      ({ error } = await supabase.from('sitter_profiles').update({ status: 'active', aadhaar_verified: true }).eq('id', id));
+      ({ error } = await saveHost(id, { status: 'active', aadhaar_verified: true }));
     }
     if (error) { showMsg('Could not approve: ' + error.message, 'error'); return; }
     if (user) await logSitterApproved(user.id, id);
@@ -72,7 +74,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     const notes = window.prompt('What does this host need to fix before re-review?');
     if (!notes) return;
     const user = await currentAdmin();
-    const { error } = await supabase.from('sitter_profiles').update({ status: 'needs_changes', review_notes: notes }).eq('id', id);
+    const { error } = await saveHost(id, { status: 'needs_changes', review_notes: notes });
     if (error) { showMsg('Could not update: ' + error.message, 'error'); return; }
     if (user) await logSitterNeedsChanges(user.id, id, notes);
     const data = await sitterUser(id);
@@ -83,7 +85,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
 
   const reject = async (id) => {
     const user = await currentAdmin();
-    const { error } = await supabase.from('sitter_profiles').update({ status: 'rejected' }).eq('id', id);
+    const { error } = await saveHost(id, { status: 'rejected' });
     if (error) { showMsg('Could not reject: ' + error.message, 'error'); return; }
     if (user) await logSitterRejected(user.id, id);
     const data = await sitterUser(id);
@@ -98,7 +100,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
   const toggleSuspend = async (id, currentStatus) => {
     const user = await currentAdmin();
     const next = currentStatus === 'suspended' ? 'active' : 'suspended';
-    const { error } = await supabase.from('sitter_profiles').update({ status: next }).eq('id', id);
+    const { error } = await saveHost(id, { status: next });
     if (error) { showMsg('Could not update: ' + error.message, 'error'); return; }
     if (user) await logSitterSuspended(user.id, id, next === 'suspended');
     if (next === 'suspended') {
@@ -114,7 +116,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
 
   const toggleTop = async (id, current) => {
     const user = await currentAdmin();
-    const { error } = await supabase.from('sitter_profiles').update({ is_top_sitter: !current }).eq('id', id);
+    const { error } = await saveHost(id, { is_top_sitter: !current });
     if (error) { showMsg('Could not update: ' + error.message, 'error'); return; }
     if (user) await logTopSitterToggled(user.id, id, !current);
     if (!current) {
@@ -129,7 +131,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
   };
 
   const toggleFounding = async (id, current) => {
-    const { error } = await supabase.from('sitter_profiles').update({ is_founding_sitter: !current }).eq('id', id);
+    const { error } = await saveHost(id, { is_founding_sitter: !current });
     if (error) { showMsg('Could not update: ' + error.message, 'error'); return; }
     showMsg(current ? 'Founding Host perk removed' : 'Founding Host perk granted — 0% commission');
     reload();
@@ -237,7 +239,7 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
       </div>
     ) },
     { key: 'city', label: 'City', render: s => s.cities?.name || '—', nowrap: true },
-    { key: 'status', label: 'Status', render: s => <StatusBadge status={s.status} /> },
+    { key: 'status', label: 'Status', render: s => <span style={A.row(4)}><StatusBadge status={s.status} />{s.is_paused && <Badge tone="warning" icon="pause">Paused by host</Badge>}</span> },
     { key: 'done', label: 'Done', align: 'right', render: s => cards[s.id].completed },
     { key: 'rating', label: 'Rating', align: 'right', nowrap: true, render: s => (cards[s.id].rating ? cards[s.id].rating.toFixed(1) + ' (' + cards[s.id].reviews + ')' : '—') },
     { key: 'accepts', label: 'Accepts', align: 'right', render: s => (cards[s.id].acceptanceRate == null ? '—' : cards[s.id].acceptanceRate + '%') },
@@ -313,6 +315,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         <div style={A.stack(6)}>
           <div style={A.row(6)}>
             <StatusBadge status={s.status} />
+            {s.is_paused && <Badge tone="warning" icon="pause">Paused by host</Badge>}
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top Host</Badge>}
             {s.is_founding_sitter && <Badge tone="navy" icon="award">Founding (0% commission)</Badge>}
             {s.aadhaar_verified && <Badge tone="success" icon="shield">Aadhaar verified</Badge>}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './supabase';
 import { color, font, radius, ui } from './theme';
 import PromoBanner from './PromoBanner';
-import { A, Badge, ChipGroup, ConfirmDialog, DataTable, EmptyState, Notice, SectionHeader, Skeleton, Toast, Toolbar, SearchBox, fmtDate } from './AdminUI';
+import { A, Badge, ChipGroup, ConfirmDialog, DataTable, EmptyState, Notice, SectionHeader, Skeleton, Toast, Toolbar, SearchBox, fmtDate, updateById } from './AdminUI';
 
 const isoDateInDays = (days) => {
   const d = new Date();
@@ -112,19 +112,19 @@ export default function AdminPromotions() {
   const toggleFeatured = async (promo) => {
     if (!promo.featured_home) {
       await supabase.from('promo_codes').update({ featured_home: false }).eq('featured_home', true);
-      await supabase.from('promo_codes').update({ featured_home: true }).eq('id', promo.id);
-      flash(promo.code + ' is now shown on the home page');
+      const { error } = await updateById('promo_codes', promo.id, { featured_home: true });
+      flash(error ? 'Could not update ' + promo.code + ': ' + error.message : promo.code + ' is now shown on the home page');
     } else {
-      await supabase.from('promo_codes').update({ featured_home: false }).eq('id', promo.id);
-      flash(promo.code + ' removed from the home page');
+      const { error } = await updateById('promo_codes', promo.id, { featured_home: false });
+      flash(error ? 'Could not update ' + promo.code + ': ' + error.message : promo.code + ' removed from the home page');
     }
     loadPromos();
   };
 
   const togglePaused = async (promo) => {
     const newStatus = promo.status === 'active' ? 'paused' : 'active';
-    await supabase.from('promo_codes').update({ status: newStatus }).eq('id', promo.id);
-    flash(promo.code + (newStatus === 'paused' ? ' paused' : ' reactivated'));
+    const { error } = await updateById('promo_codes', promo.id, { status: newStatus });
+    flash(error ? 'Could not update ' + promo.code + ': ' + error.message : promo.code + (newStatus === 'paused' ? ' paused' : ' reactivated'));
     loadPromos();
   };
 

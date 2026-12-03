@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from './supabase';
 import { color, font, radius } from './theme';
 import Icon from './ui/Icon';
-import { A, Badge, ChipGroup, EmptyState, KpiTile, LoadMore, Notice, SearchBox, SectionHeader, Skeleton, Toolbar, fmtDateTime, humanize, usePaged } from './AdminUI';
+import { A, Badge, ChipGroup, EmptyState, KpiTile, LoadMore, Notice, SearchBox, SectionHeader, Skeleton, Toolbar, fmtDateTime, humanize, usePaged, updateById } from './AdminUI';
 
 const KIND = {
   idea: { label: 'Idea', tone: 'info', icon: 'bulb' },
@@ -24,7 +24,7 @@ function FeedbackItem({ item, onSaved }) {
 
   const save = async () => {
     setSaving(true);
-    const { error } = await supabase.from('app_feedback').update({ status, admin_note: note.trim() || null }).eq('id', item.id);
+    const { error } = await updateById('app_feedback', item.id, { status, admin_note: note.trim() || null });
     setSaving(false);
     onSaved(error ? error.message : null, { ...item, status, admin_note: note.trim() || null });
   };

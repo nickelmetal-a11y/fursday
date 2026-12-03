@@ -4,7 +4,7 @@ import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
 import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
-  SectionHeader, ConfirmDialog, TONE, rsPaise, fmtDateTime, serviceLabel, humanize,
+  SectionHeader, ConfirmDialog, TONE, rsPaise, fmtDateTime, serviceLabel, humanize, updateById
 } from './AdminUI';
 import { cancelBooking as cancelOnServer, moneyInHand, serverUnavailable } from './paymentsClient';
 
@@ -86,10 +86,10 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
       catch (e) { if (serverUnavailable(e)) manual = null; else error = e; }
     }
     if (!paid || manual === null) {
-      ({ error } = await supabase.from('bookings').update({
+      ({ error } = await updateById('bookings', b.id, {
         status: 'cancelled', cancellation_reason: 'Fursday: ' + why, cancelled_at: new Date().toISOString(),
         refund_percentage: paid ? 100 : 0, refund_amount_paise: paid ? (b.gross_amount_paise || 0) : 0,
-      }).eq('id', b.id));
+      }));
       manual = paid;
     }
     setBusy(false); setDialog(null); setReason('');
@@ -105,9 +105,9 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
   const markRefundSent = async (b) => {
     setBusy(true);
     const owed = (b.refund_amount_paise || 0) - (b.refunded_amount_paise || 0);
-    const { error } = await supabase.from('bookings').update({
+    const { error } = await updateById('bookings', b.id, {
       refunded_amount_paise: b.refund_amount_paise, payment_status: b.refund_amount_paise >= (b.gross_amount_paise || 0) ? 'refunded' : 'partially_refunded',
-    }).eq('id', b.id);
+    });
     if (error) { setBusy(false); setDialog(null); setMsg({ tone: 'danger', text: 'Could not record the refund: ' + error.message }); return; }
     // A refund recorded without its ledger entry is undone.
     const { error: logError } = await supabase.from('payment_events').insert({ booking_id: b.id, kind: 'refunded', amount_paise: owed, note: 'Refunded by hand by Fursday' });
@@ -127,7 +127,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     const target = sitterById[reassignTo];
     if (!target) return;
     setBusy(true);
-    const { error } = await supabase.from('bookings').update({ sitter_id: target.id, status: 'pending' }).eq('id', b.id);
+    const { error } = await updateById('bookings', b.id, { sitter_id: target.id, status: 'pending' });
     setBusy(false); setDialog(null);
     if (error) { setMsg({ tone: 'danger', text: 'Could not reassign: ' + error.message }); return; }
     await notify(target.user_id, 'booking_request', 'New booking request ' + b.booking_ref, 'Fursday assigned you a ' + b.service_type + ' on ' + (b.booking_date || '') + ' ' + (b.time_slot || '') + '. Please accept or decline.');

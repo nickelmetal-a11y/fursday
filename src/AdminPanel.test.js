@@ -54,7 +54,7 @@ jest.mock('./supabase', () => {
       }
       return makeSingleChain(singleRowChains[cols] || { data: null });
     },
-    update: (fields) => { global.__updateCalls.push({ table: 'sitter_profiles', fields }); return { eq: () => Promise.resolve({ error: null }) }; },
+    update: (fields) => { global.__updateCalls.push({ table: 'sitter_profiles', fields }); return { eq: () => Object.assign(Promise.resolve({ error: null }), { select: () => Promise.resolve({ data: [{ id: 'row' }], error: null }) }) }; },
   };
 
   const bookingsTable = {
@@ -62,12 +62,12 @@ jest.mock('./supabase', () => {
       if (cols === 'sitter_id') return makeSingleChain(singleRowChains['sitter_id']);
       return { order: () => ({ limit: () => Promise.resolve({ data: global.__unpaidBookings }) }) };
     },
-    update: (fields) => { global.__updateCalls.push({ table: 'bookings', fields }); return { eq: () => Promise.resolve({ error: null }) }; },
+    update: (fields) => { global.__updateCalls.push({ table: 'bookings', fields }); return { eq: () => Object.assign(Promise.resolve({ error: null }), { select: () => Promise.resolve({ data: [{ id: 'row' }], error: null }) }) }; },
   };
 
   const referralBonusesTable = {
     select: () => ({ eq: () => ({ eq: () => ({ single: () => Promise.resolve({ data: global.__pendingBonus }) }) }) }),
-    update: (fields) => { global.__updateCalls.push({ table: 'referral_bonuses', fields }); return { eq: () => Promise.resolve({ error: null }) }; },
+    update: (fields) => { global.__updateCalls.push({ table: 'referral_bonuses', fields }); return { eq: () => Object.assign(Promise.resolve({ error: null }), { select: () => Promise.resolve({ data: [{ id: 'row' }], error: null }) }) }; },
   };
 
   const usersTable = {

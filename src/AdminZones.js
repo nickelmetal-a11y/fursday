@@ -4,7 +4,7 @@ import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { searchLocalities, nearestLocality, serviceability } from './geo';
 import {
-  A, Badge, ChipGroup, ConfirmDialog, DataTable, Drawer, EmptyState, Field, KpiTile, Notice, SectionHeader, Skeleton, Toast, fmtDate,
+  A, Badge, ChipGroup, ConfirmDialog, DataTable, Drawer, EmptyState, Field, KpiTile, Notice, SectionHeader, Skeleton, Toast, fmtDate, updateById
 } from './AdminUI';
 
 // localities.js keys the NCR service city as 'Gurgaon'.
@@ -80,7 +80,7 @@ export default function AdminZones() {
 
   const toggleOpen = async (z) => {
     const next = !z.is_open;
-    const { error } = await supabase.from('service_zones').update({ is_open: next }).eq('id', z.id);
+    const { error } = await updateById('service_zones', z.id, { is_open: next });
     if (error) { flash('Could not update: ' + error.message, 'error'); return; }
     await audit(next ? 'zone_opened' : 'zone_closed', z.id, z.name);
     setZones(list => list.map(x => (x.id === z.id ? { ...x, is_open: next } : x)));
@@ -234,7 +234,7 @@ function ZoneForm({ zone, cities, cityName, onClose, onSaved }) {
     setSaving(true);
     const { data: savedRow, error: err } = isNew
       ? await supabase.from('service_zones').insert(row).select('id').single()
-      : await supabase.from('service_zones').update(row).eq('id', zone.id);
+      : await updateById('service_zones', zone.id, row);
     setSaving(false);
     if (err) { setError('Could not save: ' + err.message); return; }
     await audit(isNew ? 'zone_created' : 'zone_updated', isNew ? savedRow?.id : zone.id, row.name + ' · ' + coverage(row));
