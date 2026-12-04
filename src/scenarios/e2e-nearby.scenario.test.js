@@ -246,7 +246,7 @@ describe('B5–B8: the request over time', () => {
   test('B5: with no offers, reopening after 15 minutes widens to 8 km, then after another 15 to 12 km', async () => {
     const far = addSitter('far', { name: 'Far Walker', dLat: 0.09 });
     const start = new RealDate();
-    const req = await parentSends();
+    const req = await parentSends({ urgent: true });
     expect(invitedIds(req.id)).toEqual([IDS.ram, IDS.priya]);
 
     freezeTime(new RealDate(+start + 16 * MIN));
@@ -286,7 +286,7 @@ describe('B5–B8: the request over time', () => {
   }, 45000);
 
   test('B7: once the request expires, invited sitters see "Closed" (whether or not they replied) and can no longer reply', async () => {
-    const req = await parentSends();
+    const req = await parentSends({ urgent: true });
     await openRequestsTab(IDS.ramUser, 1);
     fireEvent.click(await screen.findByRole('button', { name: 'Accept at my price · Rs.350' }, SLOW));
     await screen.findByText('Waiting for the parent');

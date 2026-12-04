@@ -10,6 +10,7 @@ export const TIME_SLOTS = ['6:00 AM', '7:00 AM', '8:00 AM', '10:00 AM', '11:00 A
 export function formatLeft(ms, tr) {
   const mins = Math.max(0, Math.ceil(ms / 60000));
   const h = Math.floor(mins / 60), m = mins % 60;
+  if (h >= 48) return tr('nearby_dh', { d: Math.floor(h / 24), h: h % 24 });
   return h ? tr('nearby_hm', { h, m }) : tr('nearby_m', { m });
 }
 
@@ -22,6 +23,11 @@ export const WAVE_SIZE = 8;
 export const WAVE_GAP_MS = 15 * 60 * 1000;
 export const URGENT_WINDOW_MS = 2 * 60 * 60 * 1000;
 export const COMPARE_WINDOW_MS = 12 * 60 * 60 * 1000;
+// A booking more than a day away stays open until it starts (at most a week)
+// and widens once a day instead of every 15 minutes.
+export const LONG_LEAD_MS = 24 * 60 * 60 * 1000;
+export const LONG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const LONG_WAVE_GAP_MS = 24 * 60 * 60 * 1000;
 const MIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_NIGHTS = 30;
 export const NIGHT_SERVICES = ['boarding', 'housesit'];
@@ -77,12 +83,21 @@ export function startsAt(dateISO, time) {
 // never past the start time (with a short minimum so it can still be answered).
 export function expiryFor(mode, start, now = new Date()) {
   const t = +now;
-  let end = t + (mode === 'urgent' ? URGENT_WINDOW_MS : COMPARE_WINDOW_MS);
+  const longLead = mode !== 'urgent' && start && +start - t > LONG_LEAD_MS;
+  let end = t + (mode === 'urgent' ? URGENT_WINDOW_MS : longLead ? LONG_WINDOW_MS : COMPARE_WINDOW_MS);
   if (start && +start < end) end = Math.max(+start, t + MIN_WINDOW_MS);
   return new Date(end);
 }
 
-export const isExpired = (request, now = Date.now()) => !!request?.expires_at && +now >= Date.parse(request.expires_at);
+// Long requests are the ones left open for more than the usual 12 hours.
+export const isLongRequest = (request) => {
+  const from = Date.parse(request?.created_at || request?.last_wave_at);
+  const to = Date.parse(request?.expires_at);
+  return Number.isFinite(from) && Number.isFinite(to) && to - from > COMPARE_WINDOW_MS;
+};
+export const waveGapMs = (request) => (isLongRequest(request) ? LONG_WAVE_GAP_MS : WAVE_GAP_MS);
+
+export const isExpired =(request, now = Date.now()) => !!request?.expires_at && +now >= Date.parse(request.expires_at);
 
 // The app has one city key per region ('Gurgaon' is all of Delhi NCR), but the
 // cities table also has rows for places inside it (Delhi, Noida). A row belongs
@@ -205,13 +220,14 @@ export function matchCarers({ sitters, availability = [], bookings = [], request
 }
 
 // The next wave to send, or null. A wave goes out only while the request is
-// open and unexpired, nobody has offered yet, and 15 minutes have passed.
+// open and unexpired, nobody has offered yet, and the gap has passed (15
+// minutes, or a day for a long request).
 export function nextWave(request, now = Date.now(), { offerCount = 0 } = {}) {
   if (!request || request.status !== 'open' || offerCount > 0 || isExpired(request, now)) return null;
   const next = WAVES.find(w => w.wave === Number(request.wave || 1) + 1);
   if (!next) return null;
   const last = Date.parse(request.last_wave_at || request.created_at);
-  if (!Number.isFinite(last) || +now - last < WAVE_GAP_MS) return null;
+  if (!Number.isFinite(last) || +now - last < waveGapMs(request)) return null;
   return next;
 }
 

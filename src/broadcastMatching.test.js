@@ -1,7 +1,7 @@
 import { toISODate } from './AvailabilityCalendar';
 import {
   matchCarers, nextWave, requestDates, dogsByNight, roomOn, hostCapacity, loadNightsTaken, expiryFor, startsAt, petSize, petSummary, waveRadius, dateRangeLabel, formatLeft,
-  WAVE_GAP_MS, URGENT_WINDOW_MS, COMPARE_WINDOW_MS,
+  WAVE_GAP_MS, URGENT_WINDOW_MS, COMPARE_WINDOW_MS, LONG_WINDOW_MS, LONG_WAVE_GAP_MS,
 } from './broadcastMatching';
 
 jest.mock('./supabase', () => ({ supabase: {} }));
@@ -116,6 +116,13 @@ describe('nextWave', () => {
     expect(nextWave(open(), t0 + WAVE_GAP_MS)).toEqual({ wave: 2, radiusKm: 8 });
     expect(nextWave(open({ wave: 2 }), t0 + WAVE_GAP_MS + 1)).toEqual({ wave: 3, radiusKm: 12 });
     expect(nextWave(open({ wave: 3 }), t0 + 5 * WAVE_GAP_MS)).toBeNull();
+  });
+
+  test('a long request widens once a day, not every 15 minutes', () => {
+    const long = open({ created_at: new Date(t0).toISOString(), expires_at: new Date(t0 + LONG_WINDOW_MS).toISOString() });
+    expect(nextWave(long, t0 + WAVE_GAP_MS)).toBeNull();
+    expect(nextWave(long, t0 + LONG_WAVE_GAP_MS - 1000)).toBeNull();
+    expect(nextWave(long, t0 + LONG_WAVE_GAP_MS)).toEqual({ wave: 2, radiusKm: 8 });
     expect(waveRadius(1)).toBe(5);
   });
 
@@ -139,7 +146,10 @@ describe('dates, expiry and pets', () => {
   test('urgent closes after ~2h, compare after ~12h, never after the start (min 15 min)', () => {
     const now = new Date('2026-12-02T08:00:00');
     expect(+expiryFor('urgent', null, now) - +now).toBe(URGENT_WINDOW_MS);
-    expect(+expiryFor('compare', startsAt('2026-12-05', '7:00 AM'), now) - +now).toBe(COMPARE_WINDOW_MS);
+    expect(+expiryFor('compare', startsAt('2026-12-03', '6:00 AM'), now) - +now).toBe(COMPARE_WINDOW_MS);
+    expect(expiryFor('compare', startsAt('2026-12-05', '7:00 AM'), now)).toEqual(new Date('2026-12-05T07:00:00'));
+    expect(+expiryFor('compare', startsAt('2026-12-20', '7:00 AM'), now) - +now).toBe(LONG_WINDOW_MS);
+    expect(+expiryFor('urgent', startsAt('2026-12-20', '7:00 AM'), now) - +now).toBe(URGENT_WINDOW_MS);
     expect(expiryFor('compare', startsAt('2026-12-02', '6:00 PM'), now)).toEqual(new Date('2026-12-02T18:00:00'));
     expect(+expiryFor('urgent', startsAt('2026-12-02', '8:00 AM'), now) - +now).toBe(15 * 60 * 1000);
     expect(startsAt('2026-12-02', '12:00 AM').getHours()).toBe(0);

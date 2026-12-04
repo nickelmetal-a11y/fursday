@@ -9,7 +9,7 @@ import { formatKm, pointFor, sitterCovers } from './geo';
 import { createNotification } from './notificationService';
 import { writeWithFallback } from './schemaFallback';
 import {
-  matchCarers, nextWave, waveRadius, lastWave, petSummary, expiryFor, startsAt, isExpired,
+  matchCarers, nextWave, waveRadius, lastWave, petSummary, expiryFor, startsAt, isExpired, isLongRequest,
   requestPoint, dateRangeLabel, formatLeft, TIME_SLOTS, NIGHT_SERVICES, loadNightsTaken, regionCityIds,
 } from './broadcastMatching';
 
@@ -281,7 +281,7 @@ function RequestStatus({ requestId, notice, onBack, onSitterAccepted, onViewSitt
                   <Icon name="clock" size={14} />{expired ? tr('nearby_closed') : tr('nearby_closesIn', { t: formatLeft(Date.parse(request.expires_at) - now, tr) })}
                 </div>
               )}
-              {smart && !expired && wave < lastWave && responses.length === 0 && <div style={{ fontSize:font.xs, color:color.muted, marginTop:4 }}>{tr('nearby_widening')}</div>}
+              {smart && !expired && wave < lastWave && responses.length === 0 && <div style={{ fontSize:font.xs, color:color.muted, marginTop:4 }}>{tr(isLongRequest(request) ? 'nearby_wideningDaily' : 'nearby_widening')}</div>}
             </div>
           </div>
         )}

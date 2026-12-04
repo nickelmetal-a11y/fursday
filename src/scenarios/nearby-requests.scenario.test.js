@@ -89,7 +89,7 @@ describe('Parent sends one request', () => {
     expect(req.address_lat).toBe(28.47);
     expect(req.address_lng).toBe(77.1);
     expect(Date.parse(req.expires_at)).toBeLessThanOrEqual(+startsAt(WED_ISO, '7:00 AM'));
-    expect(Date.parse(req.expires_at) - Date.now()).toBeLessThanOrEqual(12 * 60 * MIN);
+    expect(Date.parse(req.expires_at) - Date.now()).toBeLessThanOrEqual(7 * 24 * 60 * MIN);
 
     const invited = db.rows('broadcast_recipients', { request_id: req.id });
     expect(invited.map(r => r.sitter_id)).toEqual([IDS.ram, IDS.priya]);
