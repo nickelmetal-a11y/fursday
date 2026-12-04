@@ -232,7 +232,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
   const timeLabel = (iso) => new Date(iso).toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour:'2-digit', minute:'2-digit' });
 
   return (
-    <div style={{ ...ui.page, height:'100dvh', minHeight:0, display:'flex', flexDirection:'column' }}>
+    <div style={{ ...ui.page, position:'fixed', top:0, bottom:0, left:0, right:0, width:'100%', minHeight:0, display:'flex', flexDirection:'column' }}>
       <div style={{ ...ui.header, flexShrink:0 }}>
         <div onClick={onBack} role="button" tabIndex={0} aria-label={tr('common_back')}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onBack && onBack(); } }}

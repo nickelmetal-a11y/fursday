@@ -22,6 +22,7 @@ import BroadcastRequest from './BroadcastRequest';
 import SettingsScreen from './SettingsScreen';
 import LanguageToggle from './LanguageToggle';
 import FeedbackTab from './FeedbackTab';
+import IncomingAlert from './IncomingAlert';
 import GuestPrompt from './GuestPrompt';
 import ConversationScreen from './ConversationScreen';
 import SitterRating from './SitterRating';
@@ -812,6 +813,8 @@ export default function App() {
       {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setSitterJobsTab(null); setSitterTab(tab); }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {floatingToggle && <LanguageToggle />}
+      {user && <IncomingAlert userId={user.id} onOpen={notificationLink}
+        muteFor={n => showChat && !!chatBooking?.id && n.booking_id === chatBooking.id && n.type === 'message_received'} />}
       {showFeedback && <FeedbackTab screen={feedbackScreen} role={isSitterMode ? 'sitter' : 'parent'} userId={user.id} userName={userName} />}
     </>
   );
