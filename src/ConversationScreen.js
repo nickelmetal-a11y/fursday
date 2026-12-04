@@ -82,8 +82,13 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
     try {
       let conv = conversation;
       if (!conv) {
-        const { data, error } = await supabase.from('conversations').insert({ pet_parent_id: me.id, sitter_id: sitter.id }).select('*').single();
-        if (error) { if (tableMissing(error)) { setUnavailable(true); setSending(false); return; } throw error; }
+        // Insert, then read back separately: the read rule checks membership through a
+        // function that can't see a row added by the same statement, so insert(...).select()
+        // is refused by row security.
+        const { error } = await supabase.from('conversations').insert({ pet_parent_id: me.id, sitter_id: sitter.id });
+        if (error && error.code !== '23505') { if (tableMissing(error)) { setUnavailable(true); setSending(false); return; } throw error; }
+        const { data, error: readError } = await supabase.from('conversations').select('*').eq('pet_parent_id', me.id).eq('sitter_id', sitter.id).single();
+        if (readError) throw readError;
         conv = data;
         setConversation(conv);
       }
@@ -101,7 +106,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
         }
       } catch (notifErr) { console.error('Conversation notification failed:', notifErr); }
     } catch (e) {
-      alert(tr('convo_sendFailed'));
+      alert(tr('convo_sendFailed') + (e?.message ? ' (' + e.message + ')' : ''));
     }
     setSending(false);
   };

@@ -115,7 +115,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
       if (sendError) {
         console.error('Send message failed:', sendError);
         setText(messageText);
-        alert(tr('chat_sendFailedAlert'));
+        alert(tr('chat_sendFailedAlert') + ' (' + sendError.message + ')');
         return;
       }
 

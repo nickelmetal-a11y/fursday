@@ -30,6 +30,8 @@ beforeEach(() => {
 
 afterEach(() => {
   global.fetch = realFetch;
+  // The app remembers each person's last mode (host or parent) in localStorage.
+  try { window.localStorage.clear(); } catch { /* no window */ }
 });
 
 // Scenario tests drive several screens per test; under a full parallel run the

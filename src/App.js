@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabase';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -40,6 +40,9 @@ import WalkingPaws from './ui/WalkingPaws';
 import AddressBook, { loadSavedAddresses, makeDefaultAddress, addressIcon, addressLabelText, addressLine } from './AddressBook';
 import { nearestLocality } from './geo';
 
+const readRole = (id) => { try { return localStorage.getItem('fursday_role_' + id); } catch { return null; } };
+const writeRole = (id, role) => { try { localStorage.setItem('fursday_role_' + id, role); } catch { /* private window */ } };
+
 const CITY_CONFIG = {
   Gurgaon: { displayName: 'Delhi NCR', bounds: { lat: [28.2, 29.0], lng: [76.7, 77.7] }, center: [28.4595, 77.0266] },
   Pune:    { displayName: 'Pune', bounds: { lat: [18.35, 18.8], lng: [73.6, 74.2] }, center: [18.5204, 73.8567] },
@@ -77,6 +80,7 @@ export default function App() {
   const [realSitters, setRealSitters]     = useState([]);
   const [userLocation, setUserLocation]   = useState(null);
   const [sittersLoading, setSittersLoading] = useState(true);
+  const roleRestored = useRef(false);
   const [isSitterMode, setIsSitterMode]   = useState(false);
   const [isSitter, setIsSitter]           = useState(false);
   const [sitterStatus, setSitterStatus]   = useState(null);
@@ -292,11 +296,20 @@ export default function App() {
         // A 'draft' row means onboarding was started but never submitted —
         // treat that as "not yet a sitter" so the home screen offers to
         // resume onboarding instead of claiming the sitter is live/pending.
-        if (data) { setIsSitter(data.status !== 'draft'); setSitterStatus(data.status); setSitterNote(data.review_notes || null); }
+        if (data) {
+          setIsSitter(data.status !== 'draft'); setSitterStatus(data.status); setSitterNote(data.review_notes || null);
+          if (data.status !== 'draft' && readRole(user.id) === 'host') setIsSitterMode(true);
+        }
       }
+      roleRestored.current = true;
     };
+    roleRestored.current = false;
     checkIfSitter();
   }, [user]);
+
+  useEffect(() => {
+    if (user && roleRestored.current) writeRole(user.id, isSitterMode ? 'host' : 'parent');
+  }, [user, isSitterMode]);
 
   // Blocked by an admin (migration 044): tell them on every screen.
   useEffect(() => {

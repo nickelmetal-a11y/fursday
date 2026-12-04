@@ -62,6 +62,7 @@ function addBoardingHost(extra = {}) {
 }
 
 async function openApp(userId = null) {
+  window.localStorage.clear();
   db.signInAs(userId);
   const view = render(<App />);
   await screen.findByText('Top hosts near you', {}, SLOW);
