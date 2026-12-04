@@ -115,7 +115,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
   const iconBtn = { width: 44, height: 44, borderRadius: radius.pill, border: 'none', background: color.navy, color: color.surface, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, padding: 0 };
 
   return (
-    <div style={{ ...ui.page, position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, width: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ ...ui.page, position: 'fixed', top: 0, bottom: isSitter ? 'calc(82px + env(safe-area-inset-bottom))' : 0, left: 0, right: 0, width: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div style={{ ...ui.header, flexShrink: 0 }}>
         <button type="button" onClick={onBack} aria-label={tr('common_back')} style={ui.backButton}>
           <Icon name="arrowLeft" size={20} />
