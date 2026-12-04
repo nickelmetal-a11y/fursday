@@ -111,7 +111,7 @@ describe('Boarding earnings estimate at signup', () => {
     expect(screen.getByText('Rs.19,000')).toBeInTheDocument();
     expect(screen.queryByTestId('boarding-estimate')).toBeNull();
 
-    click(/Home boarding only/);
+    click(/^Home Boarding/);
     expect(screen.queryByText('Rs.19,000')).toBeNull();
     expect(screen.getByText('Host 2 dogs × 8 nights a month')).toBeInTheDocument();
     expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.12,800/);
@@ -395,7 +395,7 @@ describe('Hindi', () => {
     db.table('users').push({ id: 'u-new', name: 'n@test.example', email: 'n@test.example' });
     db.signInAs('u-new');
     const { unmount: closeSignup } = render(<SitterOnboarding city="Pune" onDone={jest.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: /सिर्फ़ घर पर बोर्डिंग/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^होम बोर्डिंग/ }));
     expect(screen.getByText('महीने में 2 डॉग × 8 रातें होस्ट करें')).toBeInTheDocument();
     closeSignup();
 

@@ -84,7 +84,7 @@ async function startBoardingSignup() {
   db.signInAs('u-new');
   const view = render(<SitterOnboarding city="Pune" onDone={jest.fn()} />);
   await screen.findByText('How do you want to help?');
-  click(/Home boarding only/);
+  click(/^Home Boarding/);
   fireEvent.click(screen.getByRole('switch', { name: /Also offer daycare at my home/ }));
   click(/I want to earn this/);
   fireEvent.change(screen.getByLabelText('Your full name...'), { target: { value: 'Kavya Nair' } });
@@ -157,7 +157,7 @@ describe('Boarding-only signup', () => {
     db.signInAs('u-walker');
     render(<SitterOnboarding city="Pune" onDone={jest.fn()} />);
     await screen.findByText('How do you want to help?');
-    expect(pressed(/Walks and sitting/)).toBe('true');
+    expect(pressed(/^Walk Walk dogs near you/)).toBe('true');
     click(/I want to earn this/);
     fireEvent.change(screen.getByLabelText('Your full name...'), { target: { value: 'Walker' } });
     click('Send');
@@ -258,14 +258,14 @@ describe('Edit profile for boarding hosts', () => {
     await screen.findByText('Priya Kapoor');
     expect(screen.queryByRole('button', { name: 'Your home' })).toBeNull();
     click('Services');
-    click('Home boarding only');
+    click(/^Home Boarding/);
     expect(screen.queryByRole('switch', { name: 'Request a walker toggle' })).toBeNull();
     expect(screen.getByRole('switch', { name: 'Home boarding toggle' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('button', { name: 'Your home' })).toBeInTheDocument();
     click('Save changes');
     await waitFor(() => expect(db.one('sitter_profiles', { id: IDS.priya }).provider_type).toBe('boarding'));
     expect(db.rows('sitter_services', { sitter_id: IDS.priya }).map(s => s.service_type)).toEqual(['boarding']);
-    expect(changeList()).toEqual(expect.arrayContaining(['How you help: Walks and sitting → Home boarding only', 'Request a walker: Rs.400 → Off']));
+    expect(changeList()).toEqual(expect.arrayContaining(['How you help: Walk → Home Boarding', 'Request a walker: Rs.400 → Off']));
   });
 });
 
