@@ -57,14 +57,18 @@ const ADVANCE_NOTICE_KEYS = {
   '24hrs': 'sitterOnboarding_notice24hrs', '48hrs': 'sitterOnboarding_notice48hrs', '1 week': 'sitterOnboarding_notice1Week',
 };
 
+const groupOf = (item) => (item.walkOnly ? 0 : item.boardingOnly ? 1 : 2);
+
 const RESPONSIBILITIES = [
   { icon: 'briefcase', labelKey: 'sitterOnboarding_respKitLabel', detailKey: 'sitterOnboarding_respKitDetail', required: true, walkOnly: true },
-  { icon: 'clock', labelKey: 'sitterOnboarding_respTimeLabel', detailKey: 'sitterOnboarding_respTimeDetail', required: true },
-  { icon: 'smartphone', labelKey: 'sitterOnboarding_respOtpLabel', detailKey: 'sitterOnboarding_respOtpDetail', required: true },
-  { icon: 'check', labelKey: 'sitterOnboarding_respPottyLabel', detailKey: 'sitterOnboarding_respPottyDetail', required: true },
+  { icon: 'clock', labelKey: 'sitterOnboarding_respTimeLabel', detailKey: 'sitterOnboarding_respTimeDetail', required: true, walkOnly: true },
+  { icon: 'smartphone', labelKey: 'sitterOnboarding_respOtpLabel', detailKey: 'sitterOnboarding_respOtpDetail', required: true, walkOnly: true },
+  { icon: 'check', labelKey: 'sitterOnboarding_respPottyLabel', detailKey: 'sitterOnboarding_respPottyDetail', required: true, walkOnly: true },
   { icon: 'paw', labelKey: 'sitterOnboarding_respWipeLabel', detailKey: 'sitterOnboarding_respWipeDetail', required: true, walkOnly: true },
   { icon: 'fileText', labelKey: 'sitterOnboarding_respReportLabel', detailKey: 'sitterOnboarding_respReportDetail', required: true, walkOnly: true },
   { icon: 'alert', labelKey: 'sitterOnboarding_respNoFoodLabel', detailKey: 'sitterOnboarding_respNoFoodDetail', required: false, walkOnly: true },
+  { icon: 'clock', labelKey: 'onbResp_handoverLabel', detailKey: 'onbResp_handoverDetail', required: true, boardingOnly: true },
+  { icon: 'check', labelKey: 'onbResp_cleanLabel', detailKey: 'onbResp_cleanDetail', required: true, boardingOnly: true },
   { icon: 'droplet', labelKey: 'onbResp_feedLabel', detailKey: 'onbResp_feedDetail', required: true, boardingOnly: true },
   { icon: 'camera', labelKey: 'onbResp_updatesLabel', detailKey: 'onbResp_updatesDetail', required: true, boardingOnly: true },
   { icon: 'lock', labelKey: 'onbResp_safeLabel', detailKey: 'onbResp_safeDetail', required: true, boardingOnly: true },
@@ -872,8 +876,12 @@ export default function SitterOnboarding({ onDone, city }) {
         </div>
 
         <div style={{ background: color.surface, borderRadius: radius.lg, border: `1px solid ${color.line}`, overflow: 'hidden', marginBottom: 12 }}>
-          {RESPONSIBILITIES.filter(item => (providerType === 'sitter' ? !item.boardingOnly : providerType === 'boarding' ? !item.walkOnly : true)).map((item, i) => (
-            <div key={i} style={{ padding: '12px 14px', display: 'flex', gap: 12, alignItems: 'flex-start', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
+          {RESPONSIBILITIES.filter(item => (providerType === 'sitter' ? !item.boardingOnly : providerType === 'boarding' ? !item.walkOnly : true))
+            .sort((a, b) => (providerType === 'both' ? groupOf(a) - groupOf(b) : 0)).map((item, i, list) => (
+            <div key={i} style={{ padding: '12px 14px', display: 'flex', gap: 12, alignItems: 'flex-start', borderTop: i ? `1px solid ${color.line}` : 'none', flexWrap: 'wrap' }}>
+              {providerType === 'both' && (i === 0 || groupOf(list[i - 1]) !== groupOf(item)) && (
+                <div style={{ width: '100%', fontSize: font.xs, fontWeight: 700, color: color.muted, textTransform: 'uppercase', letterSpacing: 0.6 }}>{tr(['sitterOnboarding_respGroupWalk', 'sitterOnboarding_respGroupBoarding', 'sitterOnboarding_respGroupAll'][groupOf(item)])}</div>
+              )}
               <span style={{ ...ui.iconTile, width: 40, height: 40 }}><Icon name={item.icon} size={19} /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 }}>
