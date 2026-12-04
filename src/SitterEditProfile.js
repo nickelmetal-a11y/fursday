@@ -150,6 +150,7 @@ export default function SitterEditProfile({ onBack, city }) {
   const [experience, setExperience] = useState('');
   const [languages, setLanguages] = useState(['Hindi', 'English']);
   const [upiId, setUpiId] = useState('');
+  const [aadhaarInput, setAadhaarInput] = useState('');
   const [isPaused, setIsPaused] = useState(false);
   const [photoUrl, setPhotoUrl] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -194,6 +195,7 @@ export default function SitterEditProfile({ onBack, city }) {
       setLanguages(profile.languages || ['Hindi', 'English']);
       const { data: piiData } = await supabase.from('sitter_pii').select('upi_id, aadhaar_number').eq('sitter_id', profile.id).maybeSingle();
       setUpiId(piiData?.upi_id || '');
+      setAadhaarInput(piiData?.aadhaar_number || '');
       setSitterProfile({ ...profile, aadhaar_number: piiData?.aadhaar_number || null });
       setIsPaused(profile.is_paused || false);
       setPhotoUrl(profile.profile_photo_url || null);
@@ -335,12 +337,16 @@ export default function SitterEditProfile({ onBack, city }) {
       if (profileError) throw profileError;
 
       if (sitterProfile) {
-        if (upiId) {
+        const aadhaarChanged = !sitterProfile.aadhaar_verified && aadhaarInput !== (sitterProfile.aadhaar_number || '');
+        if (aadhaarChanged && aadhaarInput && aadhaarInput.length !== 12) throw new Error(t('sitterEdit_aadhaarInvalid'));
+        if (upiId || (aadhaarChanged && aadhaarInput)) {
           const { error: piiError } = await supabase.from('sitter_pii').upsert({
             sitter_id: sitterProfile.id,
-            upi_id: upiId,
+            ...(upiId ? { upi_id: upiId } : {}),
+            ...(aadhaarChanged && aadhaarInput ? { aadhaar_number: aadhaarInput } : {}),
           }, { onConflict: 'sitter_id' });
           if (piiError) throw piiError;
+          if (aadhaarChanged && aadhaarInput) setSitterProfile(sp => ({ ...sp, aadhaar_number: aadhaarInput }));
         }
 
         const { error: svcDelError } = await supabase.from('sitter_services').delete().eq('sitter_id', sitterProfile.id);
@@ -599,6 +605,14 @@ export default function SitterEditProfile({ onBack, city }) {
                 <div style={{ fontSize: font.sm, color: color.muted }}>{sitterProfile?.aadhaar_verified ? t('sitterEdit_aadhaarVerifiedDesc') : t('sitterEdit_aadhaarRequiredDesc')}</div>
               </div>
             </div>
+            {!sitterProfile?.aadhaar_verified && (
+              <div style={card}>
+                <label htmlFor="sitter-edit-aadhaar" style={{ ...cardTitle, display: 'block', marginBottom: 4 }}>{t('sitterEdit_aadhaarLabel')}</label>
+                <div style={{ fontSize: font.sm, color: color.muted, marginBottom: 12 }}>{t('sitterEdit_aadhaarHint')}</div>
+                <input id="sitter-edit-aadhaar" inputMode="numeric" value={aadhaarInput} onChange={e => setAadhaarInput(e.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="XXXX XXXX XXXX" style={ui.input} />
+                {aadhaarInput && aadhaarInput.length < 12 && <div style={{ marginTop: 8, fontSize: font.sm, color: color.warning }}>{t('sitterEdit_aadhaarInvalid')}</div>}
+              </div>
+            )}
             <div style={card}>
               <label htmlFor="sitter-edit-headline" style={{ ...cardTitle, display: 'block', marginBottom: 4 }}>{t('sitterEdit_headlineLabel')}</label>
               <div style={{ fontSize: font.sm, color: color.muted, marginBottom: 8 }}>{t('sitterEdit_headlineHint')}</div>

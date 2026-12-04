@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from './supabase';
+import { saveMyProfile } from './saveMyProfile';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
@@ -44,11 +45,7 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
     });
     if (error) { setError(tr('login_errInvalidCode')); setLoading(false); return; }
     if (data?.user) {
-      await supabase.from('users').upsert({
-        id: data.user.id,
-        email: data.user.email,
-        terms_agreed_at: new Date().toISOString(),
-      }, { onConflict: 'id', ignoreDuplicates: false });
+      await saveMyProfile(data.user.id, { terms_agreed_at: new Date().toISOString() }, data.user.email);
       onLogin(data.user);
     }
     setLoading(false);

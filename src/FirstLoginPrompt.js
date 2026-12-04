@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from './supabase';
+import { saveMyProfile } from './saveMyProfile';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
@@ -15,12 +16,8 @@ export default function FirstLoginPrompt({ user, onDone }) {
   const handleSave = async () => {
     if (name.trim().length < 2) { setError(tr('firstLogin_errName')); return; }
     setSaving(true);
-    const { error } = await supabase.from('users').upsert({
-      id: user.id,
-      name: name.trim(),
-      email: user.email,
-    }, { onConflict: 'id' });
-    if (error) { setError(tr('firstLogin_errSave')); setSaving(false); return; }
+    const { error } = await saveMyProfile(user.id, { name: name.trim() }, user.email);
+    if (error) { setError(tr('firstLogin_errSave') + ' (' + error.message + ')'); setSaving(false); return; }
     if (petName.trim()) {
       const { error: petError } = await supabase.from('pet_profiles').insert({ user_id: user.id, name: petName.trim() });
       if (petError) console.error('Could not save pet:', petError.message);

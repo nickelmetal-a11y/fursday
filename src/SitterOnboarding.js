@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { supabase } from './supabase';
+import { saveMyProfile } from './saveMyProfile';
 import { writeWithFallback } from './schemaFallback';
 import { choosePhoto } from './photoPicker';
 import { useLanguage } from './i18n';
@@ -306,9 +307,7 @@ export default function SitterOnboarding({ onDone, city }) {
         return;
       }
 
-      const { error: userError } = await supabase.from('users').upsert(
-        { id: currentUser.id, name, phone: '+91' + phone, city_id: cityRow.id }
-      );
+      const { error: userError } = await saveMyProfile(currentUser.id, { name, phone: '+91' + phone, city_id: cityRow.id }, currentUser.email);
       if (userError) { alert(tr('sitterOnboarding_couldNotSaveDetails', { error: userError.message })); setSaving(false); return; }
 
       const { data: sitter, error: sitterError } = await writeWithFallback(row => supabase.from('sitter_profiles').upsert(row, { onConflict: 'user_id' }).select().single(), {
@@ -559,7 +558,7 @@ export default function SitterOnboarding({ onDone, city }) {
             )}
             {phone.length === 10 && /^[6-9]\d{9}$/.test(phone) && (
               <div style={{ textAlign: 'right', marginBottom: 16 }}>
-                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (user) await supabase.from('users').upsert({ id: user.id, name, phone: '+91' + phone }); await goNext(1); }} style={smallPrimary}>{tr('common_next')}</button>
+                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (user) await saveMyProfile(user.id, { name, phone: '+91' + phone }, user.email); await goNext(1); }} style={smallPrimary}>{tr('common_next')}</button>
               </div>
             )}
           </div>
