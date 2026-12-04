@@ -58,6 +58,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoInputRef = useRef(null);
   const bottomRef = useRef(null);
@@ -75,11 +76,13 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
     if (!booking?.id) { setLoading(false); return; }
     const { data: { user } } = await supabase.auth.getUser();
     setCurrentUserId(user ? user.id : null);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('messages')
       .select('*')
       .eq('booking_id', booking.id)
       .order('created_at', { ascending: true });
+    if (error) console.error('Load messages failed:', error);
+    setLoadError(error ? error.message : '');
     setMessages(data || []);
     setLoading(false);
   };
@@ -229,7 +232,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
   const timeLabel = (iso) => new Date(iso).toLocaleTimeString(lang === 'hi' ? 'hi-IN' : 'en-IN', { hour:'2-digit', minute:'2-digit' });
 
   return (
-    <div style={{ ...ui.page, height:'100vh', minHeight:0, display:'flex', flexDirection:'column' }}>
+    <div style={{ ...ui.page, height:'100dvh', minHeight:0, display:'flex', flexDirection:'column' }}>
       <div style={{ ...ui.header, flexShrink:0 }}>
         <div onClick={onBack} role="button" tabIndex={0} aria-label={tr('common_back')}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onBack && onBack(); } }}
@@ -257,6 +260,11 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
               <div key={i} style={{ display:'flex', justifyContent:side, marginBottom:10 }}><div style={{ width:w, height:40, borderRadius:radius.lg, background:color.tile }} /></div>
             ))}
             <div style={{ textAlign:'center', color:color.muted, fontSize:13, marginTop:8 }}>{tr('chat_loadingMessages')}</div>
+          </div>
+        )}
+        {!loading && loadError && (
+          <div role="alert" style={{ background:color.dangerSoft, color:color.danger, borderRadius:radius.md, padding:'10px 12px', marginBottom:12, fontSize:13 }}>
+            {tr('chat_loadFailed')} ({loadError})
           </div>
         )}
         {!loading && messages.length === 0 && (

@@ -196,6 +196,7 @@ const translations = {
     chat_attachPhoto: 'Attach photo',
     chat_send: 'Send message',
     chat_sendFailedAlert: 'Message failed to send. Please try again.',
+    chat_loadFailed: 'Could not load earlier messages.',
     chat_scheduleFailedAlert: 'Could not share schedule: ',
     chat_photoFailedAlert: 'Photo failed to send: ',
 
@@ -2445,6 +2446,7 @@ const translations = {
     chat_attachPhoto: 'फोटो जोड़ें',
     chat_send: 'संदेश भेजें',
     chat_sendFailedAlert: 'संदेश नहीं भेजा जा सका। कृपया फिर से कोशिश करें।',
+    chat_loadFailed: 'पिछले संदेश लोड नहीं हो सके।',
     chat_scheduleFailedAlert: 'समय शेयर नहीं हो सका: ',
     chat_photoFailedAlert: 'फोटो नहीं भेजी जा सकी: ',
 
