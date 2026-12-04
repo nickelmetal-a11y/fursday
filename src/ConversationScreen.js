@@ -46,6 +46,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
           if (error && tableMissing(error)) { if (!cancelled) setUnavailable(true); }
           else if (!cancelled) setMessages(data || []);
           if (user) await supabase.from('conversation_messages').update({ read_at: new Date().toISOString() }).eq('conversation_id', conv.id).neq('sender_id', user.id).is('read_at', null);
+          if (user) import('./notificationService').then(n => n.markChatRead(user.id, { conversationId: conv.id })).catch(() => {});
         }
       } catch (e) {
         console.error('Conversation load failed:', e?.message || e);
@@ -154,11 +155,13 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
         )}
         {!loading && !unavailable && messages.map(m => {
           const mine = m.sender_id === me?.id;
+          // Colour says who wrote it, the same on both phones: parent navy, host green.
+          const fromHost = conversation?.pet_parent_id ? m.sender_id !== conversation.pet_parent_id : (mine ? isSitter : !isSitter);
           return (
             <div key={m.id} style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', marginBottom: 8 }}>
-              <div style={{ maxWidth: '78%', background: mine ? color.navy : color.surface, border: mine ? 'none' : `1px solid ${color.line}`, borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', padding: '9px 13px' }}>
-                <div style={{ fontSize: font.md, color: mine ? color.surface : color.ink, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</div>
-                <div style={{ fontSize: 10, color: mine ? 'rgba(255,255,255,0.65)' : color.faint, marginTop: 3, textAlign: 'right' }}>{m.created_at ? timeLabel(m.created_at) : ''}</div>
+              <div style={{ maxWidth: '78%', background: fromHost ? color.success : color.navy, borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', padding: '9px 13px' }}>
+                <div style={{ fontSize: font.md, color: color.surface, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</div>
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 3, textAlign: 'right' }}>{m.created_at ? timeLabel(m.created_at) : ''}</div>
               </div>
             </div>
           );

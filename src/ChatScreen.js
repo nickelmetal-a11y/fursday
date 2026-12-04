@@ -59,6 +59,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
   const [loading, setLoading] = useState(true);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const currentUserRef = useRef(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const photoInputRef = useRef(null);
   const bottomRef = useRef(null);
@@ -76,6 +77,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
     if (!booking?.id) { setLoading(false); return; }
     const { data: { user } } = await supabase.auth.getUser();
     setCurrentUserId(user ? user.id : null);
+    currentUserRef.current = user ? user.id : null;
     const { data, error } = await supabase
       .from('messages')
       .select('*')
@@ -84,6 +86,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
     if (error) console.error('Load messages failed:', error);
     setLoadError(error ? error.message : '');
     setMessages(data || []);
+    if (user) import('./notificationService').then(n => n.markChatRead(user.id, { bookingId: booking.id })).catch(() => {});
     setLoading(false);
   };
 
@@ -94,6 +97,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
       .channel('messages-' + booking.id)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'booking_id=eq.' + booking.id }, payload => {
         setMessages(prev => [...prev, payload.new]);
+        if (payload.new?.sender_id !== currentUserRef.current) import('./notificationService').then(n => n.markChatRead(currentUserRef.current, { bookingId: booking.id })).catch(() => {});
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
@@ -286,13 +290,15 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
               </div>
             </div>
           );
-          const ink = isMine ? color.surface : color.ink;
+          // Colour says who wrote it, the same on both phones: parent navy, host green.
+          const fromHost = m.sender_type ? m.sender_type === 'sitter' : (isMine ? userType === 'sitter' : userType !== 'sitter');
+          const ink = color.surface;
           return (
             <div key={m.id || i} style={{ display:'flex', justifyContent:isMine?'flex-end':'flex-start', marginBottom:8 }}>
-              <div style={{ maxWidth:'78%', background:isMine ? color.navy : color.surface, border:isMine ? 'none' : `1px solid ${color.line}`, borderRadius:isMine?'18px 18px 4px 18px':'18px 18px 18px 4px', padding:isImage ? 4 : schedule ? 0 : '9px 13px', overflow:'hidden' }}>
+              <div style={{ maxWidth:'78%', background:fromHost ? color.success : color.navy, borderRadius:isMine?'18px 18px 4px 18px':'18px 18px 18px 4px', padding:isImage ? 4 : schedule ? 0 : '9px 13px', overflow:'hidden' }}>
                 {schedule ? (
                   <div style={{ minWidth:220 }}>
-                    <div style={{ padding:'10px 14px', display:'flex', alignItems:'center', gap:6, borderBottom:`1px solid ${isMine ? 'rgba(255,255,255,0.14)' : color.line}`, background:isMine ? 'transparent' : color.navySoft, color:isMine ? color.surface : color.navy }}>
+                    <div style={{ padding:'10px 14px', display:'flex', alignItems:'center', gap:6, borderBottom:'1px solid rgba(255,255,255,0.14)', background:'transparent', color:color.surface }}>
                       <Icon name="calendar" size={15} />
                       <span style={{ fontSize:font.sm, fontWeight:700 }}>{tr('chat_proposedSchedule')}</span>
                     </div>
@@ -300,11 +306,11 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
                       {schedule.service && <div style={{ fontWeight:600 }}>{SERVICE_NAME_KEYS[schedule.service] ? tr(SERVICE_NAME_KEYS[schedule.service]) : schedule.service}</div>}
                       {schedule.date && <div style={{ display:'flex', alignItems:'center', gap:6 }}><Icon name="calendar" size={14} style={{ opacity:0.7 }} />{schedule.date}</div>}
                       {schedule.time && <div style={{ display:'flex', alignItems:'center', gap:6 }}><Icon name="clock" size={14} style={{ opacity:0.7 }} />{schedule.time}</div>}
-                      {schedule.price != null && <div style={{ fontWeight:700, fontVariantNumeric:'tabular-nums', color:isMine ? color.surface : color.navy }}>{tr('chat_priceLabel', { amount: Math.round(schedule.price/100) })}</div>}
+                      {schedule.price != null && <div style={{ fontWeight:700, fontVariantNumeric:'tabular-nums', color:color.surface }}>{tr('chat_priceLabel', { amount: Math.round(schedule.price/100) })}</div>}
                       {!isMine && m.id && (acceptedProposalIds.has(m.id)
-                        ? <div style={{ marginTop:4, display:'flex', alignItems:'center', gap:6, fontSize:font.sm, fontWeight:600, color:color.success }}><Icon name="check" size={14} strokeWidth={2.25} />{tr('chat_scheduleAcceptedShort')}</div>
+                        ? <div style={{ marginTop:4, display:'flex', alignItems:'center', gap:6, fontSize:font.sm, fontWeight:600, color:color.surface }}><Icon name="check" size={14} strokeWidth={2.25} />{tr('chat_scheduleAcceptedShort')}</div>
                         : <button onClick={() => acceptSchedule(m, schedule)}
-                            style={{ ...ui.primaryButton, marginTop:4, width:'100%', minHeight:44, fontSize:font.md }}>
+                            style={{ ...ui.primaryButton, marginTop:4, width:'100%', minHeight:44, fontSize:font.md, background:color.surface, color:color.navy }}>
                             {tr('chat_acceptNewTime')}
                           </button>)}
                     </div>
@@ -312,7 +318,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
                 ) : isImage
                   ? <img src={m.message} alt={tr('chat_sharedPhotoAlt')} style={{ width:200, height:200, maxWidth:'100%', objectFit:'cover', borderRadius:14, display:'block' }} />
                   : <div style={{ fontSize:font.md, color:ink, lineHeight:1.45, whiteSpace:'pre-wrap', overflowWrap:'anywhere' }}>{m.message}</div>}
-                <div style={{ fontSize:10, color:isMine ? 'rgba(255,255,255,0.65)' : color.faint, marginTop:schedule ? 0 : 3, padding:schedule ? '0 14px 8px' : isImage ? '4px 6px 2px' : 0, textAlign:'right' }}>
+                <div style={{ fontSize:10, color:'rgba(255,255,255,0.7)', marginTop:schedule ? 0 : 3, padding:schedule ? '0 14px 8px' : isImage ? '4px 6px 2px' : 0, textAlign:'right' }}>
                   {timeLabel(m.created_at)}
                 </div>
               </div>

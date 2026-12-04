@@ -308,6 +308,21 @@ export default function App() {
     checkIfSitter();
   }, [user]);
 
+  // Unread chat alerts: a red count on the Messages tab (host) or Bookings tab (parent).
+  const [unreadChats, setUnreadChats] = useState(0);
+  useEffect(() => {
+    if (!user) { setUnreadChats(0); return undefined; }
+    let live = true, channel = null;
+    const refresh = () => import('./notificationService').then(n => n.getUnreadChatCount(user.id)).then(c => { if (live) setUnreadChats(c); }).catch(() => {});
+    refresh();
+    try {
+      channel = supabase.channel('unread-' + user.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + user.id }, refresh)
+        .subscribe();
+    } catch { /* counts then refresh on the next screen change */ }
+    return () => { live = false; try { if (channel) supabase.removeChannel(channel); } catch { /* ignore */ } };
+  }, [user, isSitterMode, showChat, sitterConversation]);
+
   useEffect(() => {
     if (user && roleRestored.current) writeRole(user.id, isSitterMode ? 'host' : 'parent');
   }, [user, isSitterMode]);
@@ -809,8 +824,8 @@ export default function App() {
     <>
       {screen}
       {accountBlock && <BlockedBanner reason={accountBlock.reason} />}
-      {navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} />}
-      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setSitterJobsTab(null); setSitterTab(tab); }} />}
+      {navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} badges={{ bookings: unreadChats }} />}
+      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {floatingToggle && <LanguageToggle />}
       {user && <IncomingAlert userId={user.id} onOpen={notificationLink}

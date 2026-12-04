@@ -64,10 +64,15 @@ export default function InboxScreen({ role, onOpenChat, onOpenConversation }) {
         const { data: msgs } = await supabase.from('messages').select('booking_id, message, created_at, sender_id').in('booking_id', bookings.map(b => b.id)).order('created_at', { ascending: false });
         const latest = {};
         (msgs || []).forEach(m => { if (!latest[m.booking_id]) latest[m.booking_id] = m; });
+        const unreadByBooking = {};
+        try {
+          const { data: unreadRows } = await supabase.from('notifications').select('booking_id').eq('user_id', user.id).eq('read', false).eq('type', 'message_received').in('booking_id', bookings.map(b => b.id));
+          (unreadRows || []).forEach(r => { unreadByBooking[r.booking_id] = (unreadByBooking[r.booking_id] || 0) + 1; });
+        } catch { /* no badge */ }
         rows = bookings
           .filter(b => latest[b.id] || ['pending', 'confirmed', 'active'].includes(b.status))
           .map(b => ({
-            kind: 'booking', key: 'b-' + b.id, booking: b, at: latest[b.id]?.created_at || b.created_at, preview: latest[b.id]?.message,
+            kind: 'booking', key: 'b-' + b.id, booking: b, unread: unreadByBooking[b.id] || 0, at: latest[b.id]?.created_at || b.created_at, preview: latest[b.id]?.message,
             name: role === 'sitter' ? b.users?.name : b.sitter_profiles?.users?.name,
           }));
       }

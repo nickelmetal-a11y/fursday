@@ -210,6 +210,28 @@ export const notifyAdminAction = async (sitterId, sitterEmail, sitterPhone, acti
   await createNotification(sitterId, 'admin_action', ADMIN_ACTIONS[actionType] || actionType, details || 'An admin action has been taken on your account.');
 };
 
+export const CHAT_TYPES = ['message_received', 'conversation_message'];
+
+export const getUnreadChatCount = async (userId) => {
+  try {
+    const { count } = await supabase.from('notifications').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).eq('read', false).in('type', CHAT_TYPES);
+    return count || 0;
+  } catch { return 0; }
+};
+
+// Opening a chat reads its alerts. Booking chats match on booking_id, questions
+// before booking on action_url 'conversation:<id>'.
+export const markChatRead = async (userId, { bookingId, conversationId }) => {
+  if (!userId || !(bookingId || conversationId)) return;
+  try {
+    let q = supabase.from('notifications').update({ read: true, read_at: new Date().toISOString() })
+      .eq('user_id', userId).eq('read', false);
+    q = bookingId ? q.eq('booking_id', bookingId).eq('type', 'message_received') : q.eq('action_url', 'conversation:' + conversationId).eq('type', 'conversation_message');
+    await q;
+  } catch { /* the badge just stays until the next open */ }
+};
+
 export const getUserUnreadNotificationCount = async (userId) => {
   try {
     const { count } = await supabase
