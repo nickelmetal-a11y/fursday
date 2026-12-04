@@ -159,7 +159,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
           const fromHost = conversation?.pet_parent_id ? m.sender_id !== conversation.pet_parent_id : (mine ? isSitter : !isSitter);
           return (
             <div key={m.id} style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', marginBottom: 8 }}>
-              <div style={{ maxWidth: '78%', background: fromHost ? color.success : color.navy, borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', padding: '9px 13px' }}>
+              <div style={{ maxWidth: '78%', background: fromHost ? color.host : color.parent, borderRadius: mine ? '18px 18px 4px 18px' : '18px 18px 18px 4px', padding: '9px 13px' }}>
                 <div style={{ fontSize: font.md, color: color.surface, lineHeight: 1.45, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{m.body}</div>
                 <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 3, textAlign: 'right' }}>{m.created_at ? timeLabel(m.created_at) : ''}</div>
               </div>

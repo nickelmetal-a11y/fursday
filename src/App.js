@@ -323,6 +323,14 @@ export default function App() {
     return () => { live = false; try { if (channel) supabase.removeChannel(channel); } catch { /* ignore */ } };
   }, [user, isSitterMode, showChat, sitterConversation]);
 
+  // Each view has its own look: parents navy on cream, hosts forest green on sage (index.css).
+  useEffect(() => {
+    const host = !!user && isSitterMode;
+    document.documentElement.dataset.role = host ? 'host' : 'parent';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', host ? '#1F5A43' : '#14254A');
+  }, [user, isSitterMode]);
+
   useEffect(() => {
     if (user && roleRestored.current) writeRole(user.id, isSitterMode ? 'host' : 'parent');
   }, [user, isSitterMode]);

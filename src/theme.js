@@ -4,23 +4,25 @@
 // Every screen should take its colours, type and spacing from here.
 
 export const color = {
-  navy: '#14254A',        // brand: primary buttons, active nav, links
-  navyHover: '#1E3566',
-  navySoft: '#EEF1F7',    // selected chips, icon tiles
+  navy: 'var(--fw-navy, #14254A)',        // brand: primary buttons, active nav, links (host view swaps the variables, see index.css)
+  navyHover: 'var(--fw-navy-hover, #1E3566)',
+  navySoft: 'var(--fw-navy-soft, #EEF1F7)',    // selected chips, icon tiles
   ink: '#15192A',         // main text
   text: '#2A3146',        // secondary headings
   muted: '#6A7085',       // captions, labels
   faint: '#9AA0B1',       // placeholders, disabled
-  line: '#ECE5DA',        // borders, dividers (warm, to sit on cream)
-  bg: '#FBF8F3',          // page background: soft cream (owner pick, 2026-11-26)
+  line: 'var(--fw-line, #ECE5DA)',        // borders, dividers (warm, to sit on cream)
+  bg: 'var(--fw-bg, #FBF8F3)',          // page background: soft cream (owner pick, 2026-11-26)
   surface: '#FFFFFF',     // cards, sheets, nav bar
-  tile: '#F3EEE5',        // icon tiles, input fills
+  tile: 'var(--fw-tile, #F3EEE5)',        // icon tiles, input fills
   saffron: '#E8892B',     // highlight only: offers, badges, progress
   saffronSoft: '#FDF1E4',
   success: '#1F7A4D', successSoft: '#EAF3EA',
   warning: '#9A5B00', warningSoft: '#FFF4E0',
   danger: '#B3261E', dangerSoft: '#FCEDEC',
   info: '#1D4ED8', infoSoft: '#EAF0FE',
+  parent: '#14254A',      // chat bubbles: fixed per role, whichever view you are in
+  host: '#1F5A43',
 };
 
 export const font = {

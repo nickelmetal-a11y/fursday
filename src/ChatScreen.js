@@ -295,7 +295,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
           const ink = color.surface;
           return (
             <div key={m.id || i} style={{ display:'flex', justifyContent:isMine?'flex-end':'flex-start', marginBottom:8 }}>
-              <div style={{ maxWidth:'78%', background:fromHost ? color.success : color.navy, borderRadius:isMine?'18px 18px 4px 18px':'18px 18px 18px 4px', padding:isImage ? 4 : schedule ? 0 : '9px 13px', overflow:'hidden' }}>
+              <div style={{ maxWidth:'78%', background:fromHost ? color.host : color.parent, borderRadius:isMine?'18px 18px 4px 18px':'18px 18px 18px 4px', padding:isImage ? 4 : schedule ? 0 : '9px 13px', overflow:'hidden' }}>
                 {schedule ? (
                   <div style={{ minWidth:220 }}>
                     <div style={{ padding:'10px 14px', display:'flex', alignItems:'center', gap:6, borderBottom:'1px solid rgba(255,255,255,0.14)', background:'transparent', color:color.surface }}>
