@@ -20,6 +20,15 @@ const BONUS_FIELDS = [
   { key: 'bonus_unlock_business_rs', label: 'Bookings a host must do to unlock bonuses (Rs.)', help: 'Bonuses stay locked until the host has done this much in completed bookings through Fursday.', fallback: '500' },
   { key: 'bonus_expiry_days', label: 'Days to unlock before a bonus expires', help: 'Counted from the day the bonus is earned. 1 to 365.', fallback: '120' },
 ];
+// Read when an admin makes a host a Founding Host (migration 052). The rate and end date are copied onto the host then.
+const FOUNDING_FIELDS = [
+  { key: 'founding_tier1_slots', label: 'Batch 1: number of hosts', help: 'The first hosts you make Founding Hosts.', fallback: '10', min: 0, max: 100 },
+  { key: 'founding_tier1_pct', label: 'Batch 1: commission (%)', help: 'Whole number from 0 to 15.', fallback: '0', min: 0, max: 15 },
+  { key: 'founding_tier1_months', label: 'Batch 1: months', help: 'Counted from the day you grant it. 1 to 24.', fallback: '3', min: 1, max: 24 },
+  { key: 'founding_tier2_slots', label: 'Batch 2: number of hosts', help: 'The next hosts, once batch 1 is full.', fallback: '10', min: 0, max: 100 },
+  { key: 'founding_tier2_pct', label: 'Batch 2: commission (%)', help: 'Whole number from 0 to 15.', fallback: '5', min: 0, max: 15 },
+  { key: 'founding_tier2_months', label: 'Batch 2: months', help: 'Counted from the day you grant it. 1 to 24.', fallback: '3', min: 1, max: 24 },
+];
 export const MAX_REFERRAL_RS = 2000;
 
 // The app dials 'tel:+' + value and opens wa.me/value, so values are stored as
@@ -80,12 +89,14 @@ export default function AdminSettings() {
   const [refMessage, setRefMessage] = useState(null);
   const [savingBonus, setSavingBonus] = useState(false);
   const [bonusMessage, setBonusMessage] = useState(null);
+  const [savingFounding, setSavingFounding] = useState(false);
+  const [foundingMessage, setFoundingMessage] = useState(null);
 
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('app_settings').select('key, value');
       const v = Object.fromEntries((data || []).map(r => [r.key, r.value || '']));
-      [...REFERRAL_FIELDS, ...BONUS_FIELDS].forEach(f => { if (v[f.key] == null || v[f.key] === '') v[f.key] = f.fallback; });
+      [...REFERRAL_FIELDS, ...BONUS_FIELDS, ...FOUNDING_FIELDS].forEach(f => { if (v[f.key] == null || v[f.key] === '') v[f.key] = f.fallback; });
       setValues(v);
       setLoading(false);
     })();
@@ -135,6 +146,22 @@ export default function AdminSettings() {
     setBonusMessage({ error: false, text: 'Saved. New bonuses use these values; ones already earned keep their expiry.' });
   };
 
+  const saveFounding = async () => {
+    const rows = [];
+    for (const f of FOUNDING_FIELDS) {
+      const raw = String(values[f.key] ?? '').trim();
+      const n = /^\d+$/.test(raw) ? parseInt(raw, 10) : -1;
+      if (n < f.min || n > f.max) { setFoundingMessage({ error: true, text: f.label + ' must be a whole number from ' + f.min + ' to ' + f.max + '.' }); return; }
+      rows.push({ key: f.key, value: String(n), updated_at: new Date().toISOString() });
+    }
+    setSavingFounding(true); setFoundingMessage(null);
+    const { error } = await supabase.from('app_settings').upsert(rows, { onConflict: 'key' });
+    setSavingFounding(false);
+    if (error) { setFoundingMessage({ error: true, text: 'Could not save: ' + error.message }); return; }
+    setValues(v => ({ ...v, ...Object.fromEntries(rows.map(r => [r.key, r.value])) }));
+    setFoundingMessage({ error: false, text: 'Saved. Hosts you make Founding from now on get these terms; hosts already granted keep their own rate and end date.' });
+  };
+
   if (loading) return <Skeleton rows={4} label="Loading settings..." />;
 
   const input = (f, mode) => (
@@ -172,6 +199,15 @@ export default function AdminSettings() {
         {bonusMessage && <Notice tone={bonusMessage.error ? 'danger' : 'success'} icon={bonusMessage.error ? 'alert' : 'check'}>{bonusMessage.text}</Notice>}
         <button onClick={saveBonus} disabled={savingBonus} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingBonus ? { opacity: 0.6 } : null) }}>
           {savingBonus ? 'Saving...' : 'Save host bonus rules'}
+        </button>
+      </section>
+
+      <section style={{ ...ui.card, ...A.stack(16) }}>
+        <SectionHeader title="Founding Hosts" subtitle="Early hosts pay less commission for a few months, then the standard 15%. Make Founding is a button on each host in Hosts; it picks the first batch with a free slot." />
+        {FOUNDING_FIELDS.map(f => input(f, 'numeric'))}
+        {foundingMessage && <Notice tone={foundingMessage.error ? 'danger' : 'success'} icon={foundingMessage.error ? 'alert' : 'check'}>{foundingMessage.text}</Notice>}
+        <button onClick={saveFounding} disabled={savingFounding} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingFounding ? { opacity: 0.6 } : null) }}>
+          {savingFounding ? 'Saving...' : 'Save Founding Host terms'}
         </button>
       </section>
     </div>

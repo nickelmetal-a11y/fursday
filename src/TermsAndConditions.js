@@ -30,7 +30,7 @@ const SECTIONS = [
   },
   {
     title: "7. Commission and pricing",
-    content: "Fursday charges a flat 15% commission on the booking value, so Hosts receive 85% of every completed booking. The first 20 approved Hosts (Founding Hosts) pay 0% commission. The rate is shown the same way everywhere in the app, with no hidden deductions. Fursday will give Hosts 30 days' notice before changing commission rates.",
+    content: "Fursday charges a flat 15% commission on the booking value, so Hosts receive 85% of every completed booking. Founding Hosts pay less for their first 3 months, counted from the day Fursday grants the perk: the first 10 approved Hosts pay 0% and the next 10 pay 5%; after that the standard 15% applies. The rate on each booking is fixed when the booking is made. The rate is shown the same way everywhere in the app, with no hidden deductions. Fursday will give Hosts 30 days' notice before changing commission rates.",
   },
   {
     title: "8. Disputes and complaints",

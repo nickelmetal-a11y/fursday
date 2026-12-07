@@ -7,6 +7,7 @@ import { color, font, radius, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
 import HostJourney from './HostJourney';
 import { payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
+import { foundingEnded, foundingPctOf } from './foundingTiers';
 
 const DAY = 24 * 60 * 60 * 1000;
 const money = { fontVariantNumeric: 'tabular-nums' };
@@ -46,7 +47,7 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const { t: tr, lang } = useLanguage();
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
   const [rows, setRows] = useState([]);
-  const [isFoundingSitter, setIsFoundingSitter] = useState(false);
+  const [founding, setFounding] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [timeFilter, setTimeFilter] = useState('all');
@@ -59,9 +60,9 @@ export default function SitterEarningsDashboard({ city, onBack }) {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
-        const { data: sitterProfile } = await supabase.from('sitter_profiles').select('id, is_founding_sitter, users(name)').eq('user_id', user.id).single();
+        const { data: sitterProfile } = await supabase.from('sitter_profiles').select('*, users(name)').eq('user_id', user.id).single();
         if (!sitterProfile) return;
-        setIsFoundingSitter(!!sitterProfile.is_founding_sitter);
+        setFounding(sitterProfile.is_founding_sitter ? sitterProfile : null);
         setSitterName(sitterProfile.users?.name || '');
         const { data: bookings, error } = await supabase
           .from('bookings')
@@ -78,7 +79,7 @@ export default function SitterEarningsDashboard({ city, onBack }) {
           tipEvents = ev || [];
         }
         // Earnings come from the sitter's own price, never reduced by a parent's promo code:
-        // flat 15% commission (0% for a Founding Sitter, migration 025), tips in full.
+        // flat 15% commission (less for a Founding Host until their period ends, migration 052), tips in full.
         // A late cancellation's fee counts as earned once its payout is due.
         setRows((bookings || []).map(b => {
           const bucket = payoutBucket(b);
@@ -125,6 +126,12 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   );
 
   const now = Date.now();
+  const foundingDate = founding?.founding_until ? new Date(founding.founding_until).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
+  const foundingEndedNow = foundingEnded(founding, now);
+  const foundingText = !founding ? null
+    : foundingEndedNow ? tr('earn_foundingEnded', { date: foundingDate })
+    : foundingDate ? tr('earn_foundingUntil', { pct: foundingPctOf(founding, now), date: foundingDate })
+    : tr('earn_foundingBanner');
   const done = rows.filter(r => r.completed);
   const waiting = rows.filter(r => ['on_hold', 'disputed'].includes(r.bucket)).sort((a, b) => (a.releaseAt || 0) - (b.releaseAt || 0));
   const filtered = done.filter(r => timeFilter === 'all' || (now - r.when) <= (timeFilter === 'month' ? 30 : 7) * DAY);
@@ -175,10 +182,10 @@ export default function SitterEarningsDashboard({ city, onBack }) {
 
         <HostJourney />
 
-        {isFoundingSitter && (
-          <div style={{ background: color.saffronSoft, borderRadius: radius.md, padding: '10px 14px', fontSize: font.sm, fontWeight: 600, color: color.warning, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+        {foundingText && (
+          <div style={{ background: foundingEndedNow ? color.tile : color.saffronSoft, borderRadius: radius.md, padding: '10px 14px', fontSize: font.sm, fontWeight: 600, color: foundingEndedNow ? color.muted : color.warning, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon name="gift" size={18} />
-            <span>{tr('earn_foundingBanner')}</span>
+            <span>{foundingText}</span>
           </div>
         )}
 

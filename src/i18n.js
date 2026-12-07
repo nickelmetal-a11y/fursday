@@ -305,7 +305,7 @@ const translations = {
     sitterEdit_repeatClientsLabel: 'Repeat clients',
     sitterEdit_responseRateLabel: 'Response rate',
     sitterEdit_payoutInfoTitle: '💡 How payouts work',
-    sitterEdit_payoutInfoBody: 'After each completed booking, Fursday transfers your earnings to your UPI ID within 24 hours. Commission is 15% per booking (0% for our first 20 Founding Hosts).',
+    sitterEdit_payoutInfoBody: 'After each completed booking, Fursday transfers your earnings to your UPI ID within 24 hours. Commission is 15% per booking. Founding Hosts pay less for their first 3 months: 0% for the first 10 hosts, 5% for the next 10.',
 
     // ── Bookings dashboard ───────────────────────────────────────────────
     bookings_title: 'My Bookings',
@@ -1086,6 +1086,8 @@ const translations = {
     earn_title: "My Earnings",
     earn_subtitle: "What you have earned on Fursday",
     earn_loadError: "Could not load your earnings. Pull down to try again.",
+    earn_foundingUntil: "🎉 Founding Host: {pct}% commission until {date}",
+    earn_foundingEnded: "Your Founding Host period ended on {date}. New bookings pay the standard 15% commission.",
     earn_foundingBanner: "🎉 You're a Founding Host — 0% commission on every booking",
     earn_totalAllTime: "Total Earnings (All Time)",
     earn_walksCount: "{n} completed",
@@ -2588,7 +2590,7 @@ const translations = {
     sitterEdit_repeatClientsLabel: 'दोबारा आने वाले ग्राहक',
     sitterEdit_responseRateLabel: 'रिस्पॉन्स रेट',
     sitterEdit_payoutInfoTitle: '💡 भुगतान कैसे होता है',
-    sitterEdit_payoutInfoBody: 'हर पूरी हुई बुकिंग के बाद, फर्सडे 24 घंटे के अंदर आपकी कमाई आपके UPI ID पर भेज देता है। हर बुकिंग पर कमीशन 15% है (हमारे पहले 20 फाउंडिंग होस्ट के लिए 0%)।',
+    sitterEdit_payoutInfoBody: 'हर पूरी हुई बुकिंग के बाद, फर्सडे 24 घंटे के अंदर आपकी कमाई आपके UPI ID पर भेज देता है। हर बुकिंग पर कमीशन 15% है। फाउंडिंग होस्ट शुरू के 3 महीने कम देते हैं: पहले 10 होस्ट 0%, अगले 10 होस्ट 5%।',
 
     // ── Bookings dashboard ───────────────────────────────────────────────
     bookings_title: 'मेरी बुकिंग',
@@ -3367,6 +3369,8 @@ const translations = {
     earn_title: "मेरी कमाई",
     earn_subtitle: "Fursday पर आपकी कमाई",
     earn_loadError: "आपकी कमाई लोड नहीं हो सकी। दोबारा कोशिश करें।",
+    earn_foundingUntil: '🎉 फ़ाउंडिंग होस्ट: {date} तक {pct}% कमीशन',
+    earn_foundingEnded: 'आपका फ़ाउंडिंग होस्ट समय {date} को ख़त्म हुआ। नई बुकिंग पर सामान्य 15% कमीशन लगेगा।',
     earn_foundingBanner: '🎉 आप फ़ाउंडिंग होस्ट हैं — हर बुकिंग पर 0% कमीशन',
     earn_totalAllTime: "कुल कमाई (अब तक)",
     earn_walksCount: "{n} पूरी हुईं",

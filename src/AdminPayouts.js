@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
-import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
+import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise, commissionPctOf } from './adminInsights';
+
+const foundingNote = (b, sitter) => {
+  const pct = commissionPctOf(b, sitter);
+  return sitter?.is_founding_sitter && pct < 15 ? ' (Founding — ' + pct + '% commission)' : '';
+};
 import { logPayoutMarkedPaid } from './auditService';
 import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime, updateById } from './AdminUI';
 import { runReleaseCheck, releasePayout, adjustMoney } from './paymentsClient';
@@ -243,7 +248,7 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
                   <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || new Date(b.created_at).toLocaleDateString('en-IN')} · parent paid {rsPaise(b.gross_amount_paise)}</div>
                 </div>
                 <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
-                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Host gets: Rs.' + net + (founding ? ' (Founding — 0% commission)' : '')}</span>
+                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Host gets: Rs.' + net + foundingNote(b, g.sitter)}</span>
                   <button onClick={() => pay([payItem(b, net)])} disabled={busy} style={A.small}>Mark paid</button>
                 </div>
               </div>

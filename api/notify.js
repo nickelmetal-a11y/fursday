@@ -86,7 +86,7 @@ const WELCOME = {
     title: 'You are live on Fursday',
     intro: 'Pet parents near you can now find and book you. The essentials:',
     points: [
-      ['Earnings', 'You keep 85% of each booking (15% commission). Founding hosts keep 100%. Tips are always 100% yours.'],
+      ['Earnings', 'You keep 85% of each booking (15% commission). Founding hosts pay less for their first 3 months (0% for the first 10 hosts, 5% for the next 10). Tips are always 100% yours.'],
       ['Payouts', 'Paid to your UPI after the job. The money is held for 24 hours after the service ends, then paid out.'],
       ['Every job', 'Accept or decline within 24 hours. Start only with the parent\'s 4-digit code. Send the walk report, or daily updates for stays.'],
       ['Cancelling on a parent', 'It lowers your rating. Keep your calendar up to date instead, and pause your profile when you are away.'],
@@ -162,7 +162,7 @@ const NUDGE = {
     intro: 'We will not email again about this. Your application is saved whenever you are ready.',
     points: [
       ['What you are leaving behind', 'Income from walks and stays you could be doing, and the company of the pets who would have been yours to look after.'],
-      ['Founding Host spots', 'Founding Hosts (0% commission) are limited to our first 20 hosts and granted by us. Finish your application to be considered.'],
+      ['Founding Host spots', 'Founding Hosts pay 0% commission for their first 3 months (the first 10 hosts) or 5% (the next 10). Spots are limited and granted by us. Finish your application to be considered.'],
     ],
     cta: 'Finish my application', footer: NUDGE_FOOTER,
     hi: ['यह आखिरी रिमाइंडर है। आप जब चाहें, आपका आवेदन सेव है।', 'पहले 20 फाउंडिंग होस्ट के लिए 0% कमीशन।'],

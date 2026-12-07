@@ -1,4 +1,5 @@
 import { serviceStartTime } from './CancellationPolicyModal';
+import { foundingPctOf, STANDARD_COMMISSION_PCT } from './foundingTiers';
 
 const HOUR = 60 * 60 * 1000;
 const IN_HAND = ['authorized', 'held', 'paid'];
@@ -48,12 +49,12 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
   return items.sort((a, b) => rank[a.level] - rank[b.level]);
 }
 
-// Flat 15% commission for everyone (TermsAndConditions.js #7), 0% for a
-// Founding host (migration 025). The rate is fixed on each booking when it is
+// Flat 15% commission for everyone (TermsAndConditions.js #7), less for a
+// Founding host while their period lasts (migrations 025 and 052). The rate is fixed on each booking when it is
 // made (migration 040 bookings.commission_pct, set by the database), so turning
 // Founding on or off later doesn't change past payouts. Rows from before 040
 // fall back to the host's current status.
-export const commissionPctOf = (b, sitter) => (b?.commission_pct != null ? Number(b.commission_pct) : sitter?.is_founding_sitter ? 0 : 15);
+export const commissionPctOf = (b, sitter) => (b?.commission_pct != null ? Number(b.commission_pct) : foundingPctOf(sitter) ?? STANDARD_COMMISSION_PCT);
 export const sitterKeepRate = (sitter, b) => 1 - commissionPctOf(b, sitter) / 100;
 // What the sitter receives for one booking: their own price (sitter_payout_paise;
 // a parent's promo only lowers gross) less commission, plus any tip in full

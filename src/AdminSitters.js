@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { sitterScorecard } from './adminInsights';
+import { foundingConfig, foundingEnded, foundingPlan, foundingSummary, nextFoundingTier } from './foundingTiers';
 import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled } from './auditService';
 import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
 import { cancelForFursday } from './AdminBookings';
@@ -12,7 +13,6 @@ import {
   SectionHeader, KpiTile, rsPaise, fmtDate, fmtDateTime, serviceLabel, humanize, updateById
 } from './AdminUI';
 
-export const FOUNDING_LIMIT = 20;
 export const formatAadhaar = (n) => String(n || '').replace(/(\d{4})(?=\d)/g, '$1 ');
 // Outside the review queue, only the last 4 digits are shown.
 export const maskAadhaar = (n) => {
@@ -37,6 +37,28 @@ export function usePhoneVerified(sitters) {
   }, [ids]);
   return (s) => s.users?.phone_verified_at || map[s.user_id] || null;
 }
+
+const loadFoundingConfig = async () => {
+  try {
+    const { data } = await supabase.from('app_settings').select('key, value');
+    return foundingConfig((data || []).filter(r => String(r.key).startsWith('founding_')));
+  } catch { return foundingConfig([]); }
+};
+
+function useFoundingConfig() {
+  const [config, setConfig] = useState(() => foundingConfig([]));
+  useEffect(() => {
+    let live = true;
+    loadFoundingConfig().then(c => { if (live) setConfig(c); });
+    return () => { live = false; };
+  }, []);
+  return config;
+}
+
+const foundingBadgeText = (s) => {
+  if (!s.founding_until) return 'Founding (0% commission)';
+  return foundingEnded(s) ? 'Founding ended ' + fmtDate(s.founding_until) : 'Founding (' + Number(s.founding_pct ?? 0) + '% until ' + fmtDate(s.founding_until) + ')';
+};
 
 const PhoneBadge = ({ verifiedAt }) => (verifiedAt
   ? <Badge tone="success" icon="check">Phone verified</Badge>
@@ -150,10 +172,24 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
+  // Granting picks the first batch with a free slot and copies its rate and end date onto the host.
   const toggleFounding = async (id, current) => {
-    const { error } = await saveHost(id, { is_founding_sitter: !current });
-    if (error) { showMsg('Could not update: ' + error.message, 'error'); return; }
-    showMsg(current ? 'Founding Host perk removed' : 'Founding Host perk granted — 0% commission');
+    let patch = { is_founding_sitter: false, founding_tier: null, founding_pct: null, founding_until: null };
+    let plan = null;
+    if (!current) {
+      const cfg = await loadFoundingConfig();
+      const tier = nextFoundingTier(sitters, cfg);
+      if (!tier) { showMsg('Both Founding batches are full. Raise the slots in Settings, or remove the perk from a host first.', 'error'); return; }
+      plan = foundingPlan(tier, cfg);
+      patch = { is_founding_sitter: true, ...plan };
+    }
+    const { error } = await saveHost(id, patch);
+    if (error) { showMsg(/founding_(tier|pct|until)/.test(error.message || '') ? 'Run migration 052 (Founding tiers) first, then try again.' : 'Could not update: ' + error.message, 'error'); return; }
+    if (plan) {
+      const data = await sitterUser(id);
+      if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'founding_granted', 'You are a Founding Host', plan.founding_pct + '% commission on your bookings until ' + fmtDate(plan.founding_until) + '. After that the standard 15% applies.'));
+    }
+    showMsg(current ? 'Founding Host perk removed' : 'Founding Host granted (batch ' + plan.founding_tier + '): ' + plan.founding_pct + '% commission until ' + fmtDate(plan.founding_until));
     reload();
   };
 
@@ -265,7 +301,8 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
     setSuspendBusy(false); setSuspending(null);
   };
 
-  const foundingCount = sitters.filter(s => s.is_founding_sitter).length;
+  const foundingCfg = useFoundingConfig();
+  const foundingOpen = nextFoundingTier(sitters, foundingCfg) != null;
   const cities = useMemo(() => [...new Set(sitters.map(s => s.cities?.name).filter(Boolean))].sort(), [sitters]);
   const cards = useMemo(() => Object.fromEntries(sitters.map(s => [s.id, sitterScorecard(s, bookings)])), [sitters, bookings]);
 
@@ -326,8 +363,8 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
   return (
     <div>
       <div style={{ marginBottom: 12 }}>
-        <Notice tone={foundingCount >= FOUNDING_LIMIT ? 'danger' : 'saffron'} icon="award">
-          Founding Hosts (0% commission): {foundingCount}/{FOUNDING_LIMIT}{foundingCount >= FOUNDING_LIMIT ? ' — batch full' : ''}
+        <Notice tone={foundingOpen ? 'saffron' : 'danger'} icon="award">
+          Founding Hosts. {foundingSummary(foundingCfg, sitters)}{foundingOpen ? '' : ' — all batches full'}
         </Notice>
       </div>
       <Toolbar>
@@ -350,7 +387,7 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
           <DataTable label="Hosts" columns={columns} rows={paged.visible} onRowClick={s => setOpenId(s.id)} />
           <LoadMore paged={paged} total={filtered.length} />
         </>}
-      {open && <SitterDrawer sitter={open} phoneVerifiedAt={phoneVerifiedAt(open)} scorecard={cards[open.id]} bookings={bookings} actions={actions} foundingFull={foundingCount >= FOUNDING_LIMIT}
+      {open && <SitterDrawer sitter={open} phoneVerifiedAt={phoneVerifiedAt(open)} scorecard={cards[open.id]} bookings={bookings} actions={actions} foundingFull={!foundingOpen}
         onSuspendOrReinstate={() => suspendOrReinstate(open)} onDelete={() => askDelete(open)} onClose={() => setOpenId(null)} />}
       {suspending && <SuspendDialog host={suspending} bookings={bookings} busy={suspendBusy} onCancel={() => setSuspending(null)} onConfirm={confirmSuspend} />}
       {deleter.dialog}
@@ -383,7 +420,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
             <StatusBadge status={s.status} />
             {s.is_paused && <Badge tone="warning" icon="pause">Paused by host</Badge>}
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top Host</Badge>}
-            {s.is_founding_sitter && <Badge tone="navy" icon="award">Founding (0% commission)</Badge>}
+            {s.is_founding_sitter && <Badge tone="navy" icon="award">{foundingBadgeText(s)}</Badge>}
             {s.aadhaar_verified && <Badge tone="success" icon="shield">Aadhaar verified</Badge>}
             <PhoneBadge verifiedAt={phoneVerifiedAt} />
           </div>
@@ -403,7 +440,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         )}
         <button onClick={() => actions.toggleFounding(s.id, s.is_founding_sitter)} disabled={!s.is_founding_sitter && foundingFull}
           style={{ ...A.small, ...(!s.is_founding_sitter && foundingFull ? A.disabled : null) }}>
-          <Icon name="award" size={14} />{s.is_founding_sitter ? 'Remove Founding (0% comm.)' : 'Make Founding Host'}
+          <Icon name="award" size={14} />{s.is_founding_sitter ? 'Remove Founding' : 'Make Founding Host'}
         </button>
         <button onClick={() => actions.toggleTop(s.id, s.is_top_sitter)} style={A.small}>
           <Icon name="star" size={14} />{s.is_top_sitter ? 'Remove Top Badge' : 'Give Top Badge'}

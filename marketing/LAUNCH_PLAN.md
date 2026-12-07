@@ -15,7 +15,7 @@ A parent who opens the app and sees no host never comes back. So: get a small, c
 | G3 Parents are booking | Phase 3 (public) | 20 first bookings completed, cancellation rate under 15%, no unresolved complaint |
 
 ## Phase 0: Go live (8 to 12 Dec). Mostly your steps.
-Run in Supabase SQL Editor, in this order: migration 049, 050 (clear the duplicate phone first if it stops), 051, then `supabase/setup/2026-12-07_launch_promo.sql`.
+Run in Supabase SQL Editor, in this order: migration 049, 050 (clear the duplicate phone first if it stops), 051, 052, then `supabase/setup/2026-12-07_launch_promo.sql`.
 
 - [ ] Razorpay: generate live keys, create the webhook (`https://app.fursday.in/api/razorpay-webhook`), replace the three Vercel env vars (key id, key secret, webhook secret), redeploy, tell Claude to verify live checkout.
 - [ ] Supabase: "Confirm sign up" email template contains `{{ .Token }}`; email rate limit raised; OTP expiry back to 3600.
@@ -30,7 +30,7 @@ Run in Supabase SQL Editor, in this order: migration 049, 050 (clear the duplica
 Pick ONE city and 3 to 5 adjacent localities where you personally know people (for example a cluster of Gurgaon sectors, or Pune Baner, Aundh and Wakad). Close the other zones in Admin -> Zones until G3. Density beats coverage: a parent should see hosts a few km away.
 
 ## Phase 1: Recruit hosts (13 to 31 Dec). Target: 15 approved, 10 with a first booking ready.
-**Offer (say it in every message):** first 20 hosts pay 0% commission (Founding Host); Rs.50 bonus for finishing your profile; badges and more bonuses as you earn; you set your prices and your days; every job has the parent's 4-digit start code and a report.
+**Offer (say it in every message):** the first 10 hosts pay 0% commission for 3 months and the next 10 pay 5% for 3 months (Founding Host), then the normal 15%; Rs.50 bonus for finishing your profile; badges and more bonuses as you earn; you set your prices and your days; every job has the parent's 4-digit start code and a report.
 
 | Channel | Action | Target |
 |---|---|---|
@@ -62,7 +62,7 @@ Pick ONE city and 3 to 5 adjacent localities where you personally know people (f
 |---|---|---|
 | Parent promo `WELCOME100` | 100 uses | Rs.40 each, and each booking still earns about Rs.11 for Fursday on a Rs.400 walk |
 | Referral | Rs.25 each way, one per new member | about break even on the first booking |
-| Founding hosts (0% commission) | first 20 hosts | a promo booking with one costs about Rs.49 |
+| Founding hosts | first 10 at 0% and next 10 at 5%, 3 months each | a promo booking costs about Rs.49 with a batch 1 host and Rs.29 with a batch 2 host |
 | Host bonuses | Rs.50 locked, then Rs.50, Rs.100, Rs.150 at Rs.2,000, 7,000 and 15,000 | about 15% of the commission those hosts earn |
 | Flyers and printing | you decide | the only cash cost outside the app |
 

@@ -84,7 +84,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/payments/sweep` | GET or POST with `Bearer CRON_SECRET` | Cron | Reminders, expiries, payout release, host alerts, job log |
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
-Database changes are in `supabase/migrations/` (latest is **051**, next is **052**). Run new ones in Supabase → SQL Editor.
+Database changes are in `supabase/migrations/` (latest is **052**, next is **053**). Run new ones in Supabase → SQL Editor.
 
 ---
 
@@ -116,11 +116,14 @@ Hosts climb a ladder, shown on their Earnings screen ("Your journey") and as bad
 | Star host | Rs.15,000 | Badge, Rs.150, you are told to feature them on Instagram |
 "Bookings" means the host's own price before commission, tips excluded, for completed jobs whose payout is ready or paid. Bonuses expire after 120 days if they are not unlocked. Change the Rs.500 and 120 days in Admin -> Settings -> Host bonuses. Pay unlocked bonuses in Admin -> Payouts -> Bonuses to pay (send to the host UPI, then Mark bonus paid). Needs migration 051 run once in Supabase.
 
+## 3b5. Founding Hosts (timed commission)
+Early hosts pay less commission for 3 months, then the normal 15%. Batch 1 is the first 10 hosts at 0%, batch 2 is the next 10 at 5%. In Admin -> Hosts open a host and press **Make Founding Host**: it picks the first batch with a free slot, copies the rate and end date onto the host (3 months from that day) and tells them. The host's Earnings screen shows "Founding Host: 5% commission until 10 Mar 2027", and after that date a note that the standard 15% applies. Each booking keeps the rate it was made with. A host whose period has ended still uses up their slot; **Remove Founding** frees it. Change the slots, rates and months in Admin -> Settings -> Founding Hosts (applies to hosts you grant afterwards). Needs migration 052 run once in Supabase.
+
 ## 3c. Public pages (for Razorpay and visitors)
 `app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
 
 ## 4. Money flow in one line
-Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15% (0% for the first 20 Founding hosts), fixed per booking by migration 040.
+Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15%, less for Founding hosts for their first 3 months (see 3b5), fixed per booking by migration 040.
 
 ## 5. Day-to-day tasks
 | Task | How |
@@ -135,7 +138,7 @@ Parent pays at booking (card held) → host accepts (captured) → payout `on_ho
 
 ## 6. Open owner items (as of 2026-12-07)
 - Razorpay: website review, then live keys, live webhook, redeploy. Test with one real Rs.10 booking.
-- Supabase SQL Editor, in this order: migration 049 (referrals), 050 (one phone per account; clear a duplicate number first if it stops), 051 (host milestones), then `supabase/setup/2026-12-07_launch_promo.sql` (launch promo).
+- Supabase SQL Editor, in this order: migration 049 (referrals), 050 (one phone per account; clear a duplicate number first if it stops), 051 (host milestones), 052 (Founding Host tiers), then `supabase/setup/2026-12-07_launch_promo.sql` (launch promo).
 - Supabase: set the "Confirm sign up" email template to include the code. Raise the email rate limit. OTP expiry back to 3600.
 - Firebase push, Twilio phone verify, Grievance Officer full name, parent Aadhaar decision, Android keystore backup, GoDaddy auto-renew, migration 045 and test-account cleanup.
 
