@@ -44,7 +44,7 @@ Last updated: 2026-12-07. Update this file after every major change, together wi
 | Vercel env vars | Vercel → project `fursday` → Settings → Environment Variables (Production) |
 | Resend login | https://resend.com (team name `nickelmetal`). API keys at https://resend.com/api-keys |
 | Razorpay login | https://dashboard.razorpay.com. Keys at Account & Settings → API Keys |
-| Zoho mailbox passwords | Each mailbox has its own password. Reset in the Zoho admin console (https://mail.zoho.in). `admin@fursday.in` is the super administrator |
+| Zoho mailbox logins | Listed in `marketing/PRIVATE_LOGINS.md` (kept out of git because the repo is public). Reset in the Zoho admin console (https://mail.zoho.in). `admin@fursday.in` is the super administrator |
 | GoDaddy login | https://godaddy.com (owner account) |
 | GitHub | The account that owns the Fursday repo |
 | Admin site sign-in | Email code to an `is_admin` account, then an authenticator-app code (2FA) |

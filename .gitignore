@@ -31,3 +31,6 @@ ios/App/App/public/static/
 ios/App.xcworkspace/xcuserdata/
 ios/App/App.xcworkspace/xcuserdata/
 /build-admin
+
+# Private logins (never commit)
+marketing/PRIVATE_LOGINS.md
