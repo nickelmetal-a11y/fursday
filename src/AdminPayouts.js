@@ -3,14 +3,14 @@ import { supabase } from './supabase';
 import { color, font, ui } from './theme';
 import Icon from './ui/Icon';
 import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise, commissionPctOf } from './adminInsights';
+import { logPayoutMarkedPaid } from './auditService';
+import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime, updateById } from './AdminUI';
+import { runReleaseCheck, releasePayout, adjustMoney } from './paymentsClient';
 
 const foundingNote = (b, sitter) => {
   const pct = commissionPctOf(b, sitter);
   return sitter?.is_founding_sitter && pct < 15 ? ' (Founding — ' + pct + '% commission)' : '';
 };
-import { logPayoutMarkedPaid } from './auditService';
-import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime, updateById } from './AdminUI';
-import { runReleaseCheck, releasePayout, adjustMoney } from './paymentsClient';
 
 // Marks completed jobs as paid out, logs each one, then tells the sitter once
 // with the total. `items` is [{ id, amount, tipPaise }] with amount in rupees
