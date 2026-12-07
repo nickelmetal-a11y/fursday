@@ -20,9 +20,9 @@ export function receiptText(name, delivery = {}) {
 }
 
 // A message to one person, from Fursday. It reaches their notification bell and, by their settings, email and phone.
-export function DirectMessage({ users = [], sitters = [], cities = [], onSeeReceipts }) {
+export function DirectMessage({ users = [], sitters = [], cities = [], initialTo = null, onSeeReceipts }) {
   const [search, setSearch] = useState('');
-  const [to, setTo] = useState(null);
+  const [to, setTo] = useState(initialTo);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);

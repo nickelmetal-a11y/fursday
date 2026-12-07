@@ -18,7 +18,7 @@ const AUDIENCES = [
 ];
 
 // In-app announcements (they appear in each person's notification bell).
-export default function AdminBroadcast() {
+export default function AdminBroadcast({ to = null }) {
   const [users, setUsers] = useState([]);
   const [sitters, setSitters] = useState([]);
   const [cities, setCities] = useState([]);
@@ -29,7 +29,7 @@ export default function AdminBroadcast() {
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirming, setConfirming] = useState(false);
-  const [view, setView] = useState('group');
+  const [view, setView] = useState(to ? 'person' : 'group');
 
   useEffect(() => {
     (async () => {
@@ -72,7 +72,7 @@ export default function AdminBroadcast() {
       {VIEWS.map(v => <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)} style={ui.chip(view === v.id)}>{v.label}</button>)}
     </div>
   );
-  if (view === 'person') return <div style={A.stack(16)}>{switcher}<DirectMessage users={users} sitters={sitters} cities={cities} onSeeReceipts={() => setView('sent')} /></div>;
+  if (view === 'person') return <div style={A.stack(16)}>{switcher}<DirectMessage users={users} sitters={sitters} cities={cities} initialTo={to} onSeeReceipts={() => setView('sent')} /></div>;
   if (view === 'sent') return <div style={A.stack(16)}>{switcher}<SentMessages /></div>;
 
   return (

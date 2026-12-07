@@ -7,6 +7,7 @@ import { foundingConfig, foundingEnded, foundingPlan, foundingSummary, nextFound
 import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled } from './auditService';
 import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
 import { cancelForFursday } from './AdminBookings';
+import { commissionText, hostStats, hostType } from './adminDirectory';
 import { hostChecklist, missingRequired, missingAll, requestText } from './hostChecklist';
 import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
@@ -284,7 +285,7 @@ export function PendingQueue({ sitters, actions }) {
 const STATUS_OPTIONS = ['all', 'active', 'pending', 'needs_changes', 'suspended', 'rejected', 'draft'];
 
 // ── Sitter directory ─────────────────────────────────────────────────────────
-export default function SitterDirectory({ sitters, bookings, actions }) {
+export default function SitterDirectory({ sitters, bookings, actions, onMessage }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [city, setCity] = useState('all');
@@ -315,8 +316,12 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
   });
   const paged = usePaged(filtered, 25, [q, status, city, details].join('|'));
   const open = sitters.find(s => s.id === openId) || null;
-  const phoneVerifiedAt = usePhoneVerified(open ? [open] : []);
+  const phoneVerifiedAt = usePhoneVerified(sitters);
+  const stats = useMemo(() => Object.fromEntries(sitters.map(s => [s.id, hostStats(s, bookings)])), [sitters, bookings]);
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
+  const tick = (ok) => (ok ? '✓' : '✗');
+  const check = (ok, label) => <span style={{ color: ok ? color.success : color.warning, fontWeight: 600, whiteSpace: 'nowrap' }}>{label} {tick(ok)}</span>;
+  const servicesText = (s) => (s.sitter_services || []).filter(sv => sv.is_active !== false).map(sv => serviceLabel(sv.service_type) + ' ' + rsPaise(sv.price_paise)).join(' · ');
 
   const columns = [
     { key: 'name', label: 'Host', render: s => (
@@ -333,8 +338,26 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
         </div>
       </div>
     ) },
-    { key: 'city', label: 'City', render: s => s.cities?.name || '—', nowrap: true },
+    { key: 'type', label: 'Type and area', render: s => (
+      <div style={{ minWidth: 130 }}>
+        <div style={{ fontWeight: 600 }}>{hostType(s)}</div>
+        <div style={{ ...A.muted, fontSize: font.xs }}>{[s.cities?.name, s.base_area].filter(Boolean).join(' · ') || '—'}</div>
+      </div>
+    ), nowrap: true },
     { key: 'status', label: 'Status', render: s => <span style={A.row(4)}><StatusBadge status={s.status} />{s.is_paused && <Badge tone="warning" icon="pause">Paused by host</Badge>}</span> },
+    { key: 'checks', label: 'Checks', render: s => (
+      <div style={A.stack(2)}>
+        {check(!!phoneVerifiedAt(s), 'Phone')}
+        {check(!!(s.aadhaar_verified || s.aadhaar_number), 'ID')}
+        {check(!!s.upi_id, 'UPI')}
+      </div>
+    ) },
+    { key: 'services', label: 'Services and prices', render: s => <div style={{ minWidth: 150, fontSize: font.sm }}>{servicesText(s) || <span style={A.muted}>None priced</span>}</div> },
+    { key: 'earned', label: 'Earned', align: 'right', nowrap: true, render: s => (stats[s.id].earnedPaise ? rsPaise(stats[s.id].earnedPaise) : '—') },
+    { key: 'commission', label: 'Commission', nowrap: true, render: s => commissionText(s, fmtDate) },
+    { key: 'open', label: 'Open requests', align: 'right', render: s => stats[s.id].open || '—' },
+    { key: 'lastJob', label: 'Last job', nowrap: true, render: s => (stats[s.id].lastJob ? fmtDate(stats[s.id].lastJob) : '—') },
+    { key: 'joined', label: 'Joined', nowrap: true, render: s => fmtDate(s.created_at) },
     { key: 'done', label: 'Done', align: 'right', render: s => cards[s.id].completed },
     { key: 'rating', label: 'Rating', align: 'right', nowrap: true, render: s => (cards[s.id].rating ? cards[s.id].rating.toFixed(1) + ' (' + cards[s.id].reviews + ')' : '—') },
     { key: 'accepts', label: 'Accepts', align: 'right', render: s => (cards[s.id].acceptanceRate == null ? '—' : cards[s.id].acceptanceRate + '%') },
@@ -355,6 +378,7 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
           </button>
         )}
         <button onClick={stop(() => setOpenId(s.id))} style={A.small} aria-label={'Open ' + (s.users?.name || 'host')}>View</button>
+        {onMessage && <button onClick={stop(() => onMessage({ id: s.user_id, name: s.users?.name }))} style={A.small} aria-label={'Message ' + (s.users?.name || 'host')}><Icon name="send" size={14} />Message</button>}
         <button onClick={stop(() => askDelete(s))} style={A.smallDanger} aria-label={'Delete ' + (s.users?.name || 'host')}>Delete</button>
       </div>
     ) },
@@ -388,7 +412,8 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
           <LoadMore paged={paged} total={filtered.length} />
         </>}
       {open && <SitterDrawer sitter={open} phoneVerifiedAt={phoneVerifiedAt(open)} scorecard={cards[open.id]} bookings={bookings} actions={actions} foundingFull={!foundingOpen}
-        onSuspendOrReinstate={() => suspendOrReinstate(open)} onDelete={() => askDelete(open)} onClose={() => setOpenId(null)} />}
+        onSuspendOrReinstate={() => suspendOrReinstate(open)} onDelete={() => askDelete(open)} onClose={() => setOpenId(null)}
+        stats={stats[open.id]} onMessage={onMessage && (() => onMessage({ id: open.user_id, name: open.users?.name }))} />}
       {suspending && <SuspendDialog host={suspending} bookings={bookings} busy={suspendBusy} onCancel={() => setSuspending(null)} onConfirm={confirmSuspend} />}
       {deleter.dialog}
     </div>
@@ -397,7 +422,7 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
 
 const AUDIT_LABELS = { approve_sitter: 'Approved', reject_sitter: 'Rejected', suspend_sitter: 'Suspended', reinstate_sitter: 'Reinstated', toggle_top_sitter: 'Top Host badge changed', request_sitter_changes: 'Sent back for changes' };
 
-function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, actions, foundingFull, onSuspendOrReinstate, onDelete, onClose }) {
+function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookings, actions, foundingFull, onSuspendOrReinstate, onDelete, onMessage, onClose }) {
   const [history, setHistory] = useState(null);
   useEffect(() => {
     let live = true;
@@ -445,6 +470,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         <button onClick={() => actions.toggleTop(s.id, s.is_top_sitter)} style={A.small}>
           <Icon name="star" size={14} />{s.is_top_sitter ? 'Remove Top Badge' : 'Give Top Badge'}
         </button>
+        {onMessage && <button onClick={onMessage} style={A.small}><Icon name="send" size={14} />Message</button>}
         <button onClick={onDelete} style={A.smallDanger}>Delete account</button>
       </div>
       {s.status === 'suspended' && s.review_notes && <Notice tone="danger" icon="pause">Suspended: {s.review_notes}</Notice>}
@@ -456,6 +482,8 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
           <KpiTile label="Rating" value={sc.rating ? sc.rating.toFixed(1) : '—'} sub={<span style={A.muted}>{sc.reviews} reviews</span>} />
           <KpiTile label="Accepts" value={sc.acceptanceRate == null ? '—' : sc.acceptanceRate + '%'} />
           <KpiTile label="Cancels" value={sc.cancelRate + '%'} tone={sc.cancelRate >= 20 ? 'danger' : undefined} />
+          <KpiTile label="Earned (net)" value={stats.earnedPaise ? rsPaise(stats.earnedPaise) : '—'} />
+          <KpiTile label="Open requests" value={stats.open} />
         </div>
         {sc.flags.length > 0 && <div style={{ ...A.row(6), marginTop: 10 }}>{sc.flags.map(f => <Badge key={f} tone="danger" icon="alert">{f}</Badge>)}</div>}
       </section>
@@ -465,7 +493,8 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         <Facts items={[
           ['Phone', s.users?.phone || '—'], ['Phone verified', phoneVerifiedAt ? 'Yes, ' + fmtDate(phoneVerifiedAt) : 'No'],
           ['Email', s.users?.email || '—'], ['City', s.cities?.name || '—'],
-          ['Approved', fmtDate(s.approved_at)], ['Languages', (s.languages || []).join(', ') || '—'], ['Max dogs', s.max_dogs || '—'],
+          ['Host type', hostType(s)], ['Commission now', commissionText(s, fmtDate)],
+          ['Approved', fmtDate(s.approved_at)], ['Last job', stats.lastJob ? fmtDate(stats.lastJob) : '—'], ['Languages', (s.languages || []).join(', ') || '—'], ['Max dogs', s.max_dogs || '—'],
         ]} />
         {s.bio && <p style={{ fontSize: font.md, color: color.text, lineHeight: 1.6, margin: '12px 0 0' }}>{s.bio}</p>}
         {!phoneVerifiedAt && <div style={{ marginTop: 12 }}><Notice tone="warning" icon="alert">This phone number has not been verified by SMS code. Ask the host to verify it in Settings.</Notice></div>}

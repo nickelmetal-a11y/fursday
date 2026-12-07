@@ -7,6 +7,7 @@ import AdminDisputes from './AdminDisputes';
 import AdminPromotions from './AdminPromotions';
 import AdminSettings from './AdminSettings';
 import AdminUsers from './AdminUsers';
+import AdminParents from './AdminParents';
 import AdminReports from './AdminReports';
 import AdminBookings from './AdminBookings';
 import AdminBroadcast from './AdminBroadcast';
@@ -24,6 +25,7 @@ const SUBTITLES = {
   overview: 'What needs you today, and how the last 7 days compare.',
   pending: 'Host applications waiting for review, oldest first.',
   sitters: 'Every host with a quality scorecard. Open one for documents, services and history.',
+  parents: 'Every pet parent with their pets and booking history. Open one for contact, history and actions.',
   bookings: 'Find any booking, then cancel, reassign or add notes.',
   payouts: 'Completed jobs not yet paid out, grouped by host.',
   disputes: 'Complaints raised by parents and hosts.',
@@ -58,6 +60,9 @@ export default function AdminPanel({ onSignOut }) {
   const [focusBookingId, setFocusBookingId] = useState(null);
   const [sitters, setSitters] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [messageTo, setMessageTo] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState(null);
@@ -98,6 +103,14 @@ export default function AdminPanel({ onSignOut }) {
       .limit(500);
     setSitters(withContact.map(x => ({ ...x, aadhaar_number: piiBySitter[x.id]?.aadhaar_number || null, upi_id: piiBySitter[x.id]?.upi_id || null })));
     setBookings(b || []);
+    // phone_verified_at needs migration 038; without it the second query still gives names and cities.
+    try {
+      let { data: u, error } = await supabase.from('users').select('id, name, city_id, created_at, phone_verified_at').order('created_at', { ascending: false });
+      if (error) ({ data: u } = await supabase.from('users').select('id, name, city_id, created_at').order('created_at', { ascending: false }));
+      setUsers(u || []);
+      const { data: c } = await supabase.from('cities').select('id, name');
+      setCities(c || []);
+    } catch { /* the Parents tab shows empty until the next refresh */ }
     setLoaded(true);
     setRefreshing(false);
   }, []);
@@ -134,12 +147,15 @@ export default function AdminPanel({ onSignOut }) {
   const actions = makeSitterActions({ sitters, showMsg, reload: loadData });
   const pendingCount = sitters.filter(s => s.status === 'pending').length;
   const unpaidCount = unpaidPayouts(bookings).length;
+  const hostUserIds = new Set(sitters.map(s => s.user_id));
+  const parentCount = users.filter(u => !hostUserIds.has(u.id)).length;
 
   const groups = [
     { title: 'Operations', items: [
       { id: 'overview', icon: 'chart', label: 'Overview' },
       { id: 'pending', icon: 'clock', label: 'Pending (' + pendingCount + ')' },
       { id: 'sitters', icon: 'users', label: 'Hosts (' + sitters.length + ')' },
+      { id: 'parents', icon: 'paw', label: 'Parents (' + parentCount + ')' },
       { id: 'bookings', icon: 'calendar', label: 'Bookings (' + bookings.length + ')' },
       { id: 'payouts', icon: 'wallet', label: 'Payouts (' + unpaidCount + ')' },
       { id: 'ledger', icon: 'receipt', label: 'Ledger' },
@@ -160,7 +176,8 @@ export default function AdminPanel({ onSignOut }) {
     { title: 'System', items: [{ id: 'settings', icon: 'settings', label: 'Settings' }] },
   ];
   const active = groups.flatMap(g => g.items).find(n => n.id === tab);
-  const goTab = (id) => { setTab(id); setFocusBookingId(null); };
+  const goTab = (id) => { setTab(id); setFocusBookingId(null); setMessageTo(null); };
+  const messageUser = (person) => { setMessageTo(person); setTab('messages'); };
   const openBooking = (id) => { setFocusBookingId(id); setTab('bookings'); };
 
   const navButton = (n) => {
@@ -226,7 +243,8 @@ export default function AdminPanel({ onSignOut }) {
             <>
               {tab === 'overview' && <AdminOverview bookings={bookings} sitters={sitters} onOpenBooking={openBooking} onGoTab={goTab} />}
               {tab === 'pending' && <PendingQueue sitters={sitters} actions={actions} />}
-              {tab === 'sitters' && <SitterDirectory sitters={sitters} bookings={bookings} actions={actions} />}
+              {tab === 'sitters' && <SitterDirectory sitters={sitters} bookings={bookings} actions={actions} onMessage={messageUser} />}
+              {tab === 'parents' && <AdminParents users={users} sitters={sitters} bookings={bookings} cities={cities} onMessage={messageUser} onChanged={loadData} />}
               {tab === 'bookings' && <AdminBookings bookings={bookings} sitters={sitters} focusId={focusBookingId} onChanged={loadData} />}
               {tab === 'payouts' && <AdminPayouts bookings={bookings} sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
               {tab === 'ledger' && <AdminLedger sitters={sitters} showMsg={showMsg} onChanged={loadData} />}
@@ -234,7 +252,7 @@ export default function AdminPanel({ onSignOut }) {
               {tab === 'zones' && <AdminZones />}
               {tab === 'promotions' && <AdminPromotions />}
               {tab === 'referrals' && <AdminReferrals onGoTab={goTab} />}
-              {tab === 'messages' && <AdminBroadcast />}
+              {tab === 'messages' && <AdminBroadcast to={messageTo} />}
               {tab === 'users' && <AdminUsers />}
               {tab === 'feedback' && <AdminFeedback showMsg={showMsg} />}
               {tab === 'reports' && <AdminReports />}

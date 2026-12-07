@@ -122,6 +122,9 @@ Early hosts pay less commission for 3 months, then the normal 15%. Batch 1 is th
 ## 3b6. Messages (Admin -> Messages)
 Three views. **Group message** sends an announcement to all hosts, all parents or everyone (optionally one city). **One person** finds someone by name and sends them a message: it lands in their notification bell and banner and, by their own settings, as an email and a phone alert. After sending you see what was delivered (for example "email: they turned emails off"). **Sent messages** lists every message with In app / Email / Phone alert receipts and "Not read yet" or "Read <time>" (read means they tapped it in the bell), plus each group announcement with how many people it reached and how many read it. No SQL needed.
 
+## 3b7. Hosts and Parents tables (Admin -> Hosts, Admin -> Parents)
+**Hosts** shows, per host: type and area, status, checks (phone, ID, UPI), services and prices, what they earned (their share after commission), commission now (with the end date for Founding hosts), open requests, last job, joined, plus Done, Rating, Accepts, Cancels and Flags. **Parents** is the same view for pet parents: phone verified, pets, bookings, completed, cancelled, booked value, open bookings, last booking, joined. Search by name (or pet name), filter by city, "No bookings yet", "Has open bookings" or "Blocked". Open a row for contact details, pets, recent bookings and admin history. Buttons: **Message** (opens Messages with that person chosen), **Block / Unblock** (asks for a reason, needs migration 044) and **Delete account** (needs 042). Booking numbers use the latest 500 bookings. No SQL needed.
+
 ## 3c. Public pages (for Razorpay and visitors)
 `app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
 
