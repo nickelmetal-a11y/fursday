@@ -9,7 +9,7 @@
 Multiple Claude instances work on this project (e.g. Claude Code on Mac + another instance on Windows), and they do **not** share memory or chat history. This file is the only shared source of truth.
 
 1. **Before starting any task**, read this `CLAUDE.md` top to bottom. Do not act on assumptions from a previous session.
-2. **After finishing any task**, write it back here: update the feature table, phase roadmap, task queue, "Last Updated" line, and add any new rule or decision. Commit that change.
+2. **After finishing any task**, write it back here: update the feature table, phase roadmap, task queue, "Last Updated" line, and add any new rule or decision. Commit that change. **After every major change, also update `marketing/FURSDAY_MANUAL.md`** (which tool does what, env var names, API endpoints, open owner items) and its mind map `marketing/mindmap/fursday-system-mindmap.html` (owner rule, 2026-12-07). The manual lists where logins and keys live but **never their values**: no passwords, API keys or secrets in any file in this repo.
 3. Treat anything not written in `CLAUDE.md` (or `/memory/MEMORY.md`) as unknown to the other instance — if it matters, record it here.
 4. Keep this file the authority: config values, workflow, and status live here, not only in chat.
 
@@ -566,6 +566,13 @@ Owner guide for non-code steps is `OWNER_GUIDE.md`. **Next migration number is 0
 - **Nearby requests, long lead:** requests starting more than 24h away stay open until the service starts (max 7 days) and widen one wave per day (`LONG_LEAD_MS`, `LONG_WINDOW_MS`, `LONG_WAVE_GAP_MS`, `isLongRequest`, `waveGapMs` in `broadcastMatching.js`); urgent (2h) and compare (12h) windows unchanged. Status screen shows "widening daily" (`nearby_wideningDaily`) and days left.
 - **Open / owner:** welcome email still not confirmed delivered (check Resend log, the address used, Admin → Settings → Send me a test email; Supabase's own sign-in mail is separate); phone test of alerts/badges/colours/history; Razorpay live KYC + keys (fee ≈2% + 18% GST, absorbed by Fursday; test keys serve only @example.com and admins); Supabase SMTP via Resend; OTP expiry back to 3600; migration 045 + deleting test accounts; Grievance Officer full name; parent Aadhaar decision; Android release keystore backup; GoDaddy auto-renew.
 - **Tests:** full suite 734/735 on the last run; `admin-trust` S7 times out only under full parallel load and passes alone. Never run two Jest runs at once on this drive.
+
+## 🔑 SIGN-IN CODES, EMAIL TYPOS, MANUAL (2026-12-07)
+- **Sign-in screen catches email typos** (`src/emailCheck.js`, commit `c8fa8bb`, live): trims the address, rejects bad shapes, and suggests the fix for common-domain typos (`gmail.comm` → `gmail.com`) with "Yes, use it / No, keep mine". A sitter's signup bounced in Resend because of `.comm`.
+- **Supabase already sends sign-in emails through Resend SMTP** (the Resend log shows "Your Fur'sDay sign-in code" delivered). Owner still to raise Supabase → Authentication → Rate Limits emails per hour, and OTP expiry back to 3600.
+- **First-time users get a different template.** A new address receives Supabase's "Confirm sign up" email (subject "Confirm your email address"), a returning one gets "Magic Link" ("Your Fur'sDay sign-in code"). The Confirm sign up template must contain `{{ .Token }}` or new users get a link and no code. Owner edits it in Supabase → Authentication → Emails → Templates.
+- **Manual and mind map:** `marketing/FURSDAY_MANUAL.md` and `marketing/mindmap/fursday-system-mindmap.html` (see rule in the shared-instance section).
+- Razorpay: KYC approved 2026-12-05, but Razorpay must also approve the website (24–48h) before live keys can be generated. Vercel still holds test keys.
 
 ---
 

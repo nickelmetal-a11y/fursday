@@ -1,0 +1,163 @@
+# Fursday System Manual
+
+Last updated: 2026-12-07. Update this file after every major change, together with `CLAUDE.md`.
+
+**No passwords, API keys or secrets are written in this manual, on purpose.** This file sits in a synced folder and in git. Each section says *where* a login or key lives, so you can open that tool and read or reset it. Keep the actual values in a password manager.
+
+---
+
+## 1. Which app does what
+
+| Job | Tool | Address | What it holds |
+|---|---|---|---|
+| Customer app (parents and hosts) | Vercel project `fursday` | https://app.fursday.in | The React web app plus the `/api/*` server functions |
+| Admin site | Vercel project `fursday-admin` | https://fursday-admin.vercel.app | Admin-only build of the same code |
+| Marketing website | Vercel project `fursday-website` | https://fursday.in and www | Separate site, not in this repo |
+| Database, logins, file storage | Supabase | https://supabase.com/dashboard | All data, user accounts, photo buckets, sign-in codes |
+| Sign-in code emails (OTP) | Supabase Auth, sent through Resend SMTP | Supabase → Authentication → Emails | The email carrying the 6-digit code |
+| App emails (bookings, reminders, welcome) | Resend, called from `api/notify.js` | https://resend.com | Booking, reminder, welcome and payout emails from `hello@fursday.in` |
+| Mailboxes (receive mail) | Zoho Mail | https://mail.zoho.in | `admin@`, `support@`, `hello@`, `grievance@` fursday.in |
+| Domain and DNS | GoDaddy | https://dcc.godaddy.com | `fursday.in` records. Auto-renew is OFF, turn it on |
+| Payments | Razorpay | https://dashboard.razorpay.com | Account is in the name of Leela Mathur, Individual |
+| Source code | GitHub | `origin/master` | Code, and the hourly GitHub Action backup |
+| Hourly money job | Supabase pg_cron (main), GitHub Action (backup) | | Calls `/api/payments/sweep` |
+| Push notifications | Firebase (not set up yet) | | Needs `FIREBASE_SERVICE_ACCOUNT` |
+| Phone number OTP | Twilio Verify via Supabase (not set up yet) | | Needs Twilio in Supabase → Auth → Phone |
+| Instagram growth | Instagram `fursday4u` (support@fursday.in) | | Records in `instagram-growth/` |
+
+### Sign-in code (OTP) in detail
+1. The app calls `supabase.auth.signInWithOtp` (`src/LoginScreen.js`).
+2. Supabase creates the code and sends the email through **Resend SMTP** (`smtp.resend.com`, port 465, username `resend`, password = a Resend API key, sender `noreply@fursday.in`).
+3. **First-time users get a different email template from returning users.** A brand-new address gets the "Confirm sign up" template. An existing address gets the "Magic Link" template. Both templates must contain the code token `{{ .Token }}`, or a new user receives a link and no code.
+4. The Resend log (https://resend.com/emails) shows each message as Delivered or Bounced. A bounce usually means the address has a typo.
+
+---
+
+## 2. Where each login and key lives (no values here)
+
+| Item | Where to find or reset it |
+|---|---|
+| Supabase login | https://supabase.com/dashboard (owner account) |
+| Supabase URL and public (publishable) key | `src/supabase.js`. The public key is meant to be in the browser |
+| Supabase service-role key | Supabase → Project Settings → API. Server only. Used as `SUPABASE_SERVICE_ROLE_KEY` in Vercel. **Never put in chat or code** |
+| Vercel login | https://vercel.com, account `nikhilmathur-4671`, email nikhilmathur@mac.com |
+| Vercel env vars | Vercel → project `fursday` → Settings → Environment Variables (Production) |
+| Resend login | https://resend.com (team name `nickelmetal`). API keys at https://resend.com/api-keys |
+| Razorpay login | https://dashboard.razorpay.com. Keys at Account & Settings → API Keys |
+| Zoho mailbox passwords | Each mailbox has its own password. Reset in the Zoho admin console (https://mail.zoho.in). `admin@fursday.in` is the super administrator |
+| GoDaddy login | https://godaddy.com (owner account) |
+| GitHub | The account that owns the Fursday repo |
+| Admin site sign-in | Email code to an `is_admin` account, then an authenticator-app code (2FA) |
+| Android release keystore | `android/keystore/` and `android/key.properties`. **Back it up outside this folder** |
+| Authenticator lost | `supabase/setup/admin_2fa_recovery.sql` |
+
+### Environment variables (names only)
+| Name | Used for | Set in |
+|---|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | Server functions reading and writing the database | Vercel |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Checkout, capture, refunds | Vercel |
+| `RAZORPAY_WEBHOOK_SECRET` | Verifying Razorpay webhooks | Vercel |
+| `RESEND_API_KEY` | App emails from `api/notify.js` | Vercel |
+| `CRON_SECRET` | Protects `/api/payments/sweep`. Must match in Vercel, GitHub Actions and Supabase Vault (`fursday_cron_secret`) | Three places |
+| `FIREBASE_SERVICE_ACCOUNT` | Closed-app push notifications | Vercel (not set yet) |
+| `ADMIN_REQUIRE_2FA` | Server side of admin two-step sign-in | Vercel (set to `true`) |
+| `REACT_APP_TARGET` | `app` or `admin`, picks which build | `.env` and build scripts |
+| `REACT_APP_ADMIN_REQUIRE_2FA` | Admin build asks for the authenticator code | `package.json` build:admin |
+
+---
+
+## 3. API reference (server functions in `api/`)
+
+All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fursday.vercel.app.
+
+| Endpoint | Method | Who can call it | What it does |
+|---|---|---|---|
+| `/api/notify` | POST | Signed-in user | Sends the email and push for a notification row. Email types are listed in `EMAIL_TYPES` |
+| `/api/payments/create-order` | POST | Parent | Checks the price, opens Razorpay checkout, alerts the host when no checkout opens |
+| `/api/payments/verify` | POST | Parent | Confirms a Razorpay payment |
+| `/api/payments/simulate` | POST | Test accounts and admins | Simulated payment while keys are test keys |
+| `/api/payments/capture` | POST | Host accepting | Captures the held card payment. Refuses paused plans and suspended hosts |
+| `/api/payments/release-hold` | POST | System | Voids an uncaptured payment |
+| `/api/payments/cancel` | POST | Parent, host, admin | Cancels and recomputes the refund on the server |
+| `/api/payments/adjust` | POST | Admin only | Corrects money fields. Needs a reason. Writes a ledger entry and an audit row |
+| `/api/payments/release-payout` | POST | Admin only | Releases a held payout early |
+| `/api/payments/sweep` | GET or POST with `Bearer CRON_SECRET` | Cron | Reminders, expiries, payout release, host alerts, job log |
+| `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
+
+Database changes are in `supabase/migrations/` (latest is **048**, next is **049**). Run new ones in Supabase → SQL Editor.
+
+---
+
+## 4. Money flow in one line
+Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15% (0% for the first 20 Founding hosts), fixed per booking by migration 040.
+
+## 5. Day-to-day tasks
+| Task | How |
+|---|---|
+| Deploy the customer app | `git push origin master`, then `vercel --prod` |
+| Deploy the admin site | `npm run deploy:admin` |
+| Run a migration | Supabase → SQL Editor, paste the file, Run |
+| Check a sign-in email | Resend → Emails (Delivered or Bounced) |
+| Check the money job | Admin → Overview → job status |
+| Make someone an admin | People tab → Make admin (needs an existing admin) |
+| Delete test accounts | Admin → People → Delete all test accounts |
+
+## 6. Open owner items (as of 2026-12-07)
+- Razorpay: website review, then live keys, live webhook, redeploy. Test with one real Rs.10 booking.
+- Supabase: set the "Confirm sign up" email template to include the code. Raise the email rate limit. OTP expiry back to 3600.
+- Firebase push, Twilio phone verify, Grievance Officer full name, parent Aadhaar decision, Android keystore backup, GoDaddy auto-renew, migration 045 and test-account cleanup.
+
+---
+
+## 7. Mind map
+The picture version is `marketing/mindmap/fursday-system-mindmap.html` (open it in a browser). The same map as text:
+
+```mermaid
+mindmap
+  root((Fursday))
+    Apps
+      Customer app app.fursday.in
+        Parent mode
+        Host mode
+      Admin site fursday-admin.vercel.app
+        2FA authenticator
+      Marketing site fursday.in
+      Native iOS and Android via Capacitor
+    Backend
+      Supabase
+        Postgres and RLS
+        Auth and sign-in codes
+        Storage photos
+        Realtime chat and alerts
+        pg_cron hourly job
+      Vercel functions api
+        notify
+        payments actions
+        razorpay-webhook
+    Email
+      Sign-in code
+        Supabase Auth
+        Resend SMTP noreply
+      App emails
+        Resend API hello
+      Mailboxes
+        Zoho Mail
+    Money
+      Razorpay
+        Test keys now
+        Live keys after review
+        Webhook
+      Ledger and payouts
+      Commission 15 percent
+    Domain
+      GoDaddy DNS
+        app CNAME to Vercel
+        MX SPF DKIM for Zoho and Resend
+    Growth
+      Instagram fursday4u
+      Flyers and booklets
+    Safety
+      RLS on every table
+      Admin 2FA
+      Secrets only in Vercel Supabase GitHub
+```

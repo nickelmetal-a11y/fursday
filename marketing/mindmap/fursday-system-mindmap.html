@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fursday system mind map</title>
+<style>
+  body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: #FBF8F3; color: #14254A; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: #5b6477; font-size: 14px; }
+  .box { background: #fff; border: 1px solid #e5dfd3; border-radius: 12px; padding: 12px; overflow-x: auto; }
+</style>
+<h1>Fursday system mind map</h1>
+<p>Which tool does what. No passwords or keys are shown here. See FURSDAY_MANUAL.md. Updated 2026-12-07.</p>
+<div class="box"><pre class="mermaid">
+mindmap
+  root((Fursday))
+    Apps
+      Customer app app.fursday.in
+        Parent mode
+        Host mode
+      Admin site fursday-admin.vercel.app
+        2FA authenticator
+      Marketing site fursday.in
+      Native iOS and Android via Capacitor
+    Backend
+      Supabase
+        Postgres and RLS
+        Auth and sign-in codes
+        Storage photos
+        Realtime chat and alerts
+        pg_cron hourly job
+      Vercel functions api
+        notify
+        payments actions
+        razorpay-webhook
+    Email
+      Sign-in code
+        Supabase Auth
+        Resend SMTP noreply
+      App emails
+        Resend API hello
+      Mailboxes
+        Zoho Mail
+    Money
+      Razorpay
+        Test keys now
+        Live keys after review
+        Webhook
+      Ledger and payouts
+      Commission 15 percent
+    Domain
+      GoDaddy DNS
+        app CNAME to Vercel
+        MX SPF DKIM for Zoho and Resend
+    Growth
+      Instagram fursday4u
+      Flyers and booklets
+    Safety
+      RLS on every table
+      Admin 2FA
+      Secrets only in Vercel Supabase GitHub
+</pre></div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: 'neutral' });</script>
