@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fursday — Pet Parent Guide</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: #FFFDF9;
+    font-family: 'Segoe UI', -apple-system, system-ui, Roboto, sans-serif;
+    color: #15192A;
+    -webkit-font-smoothing: antialiased;
+  }
+  .pagebox {
+    width: 8.27in; height: 11.69in;
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column;
+    page-break-after: always; break-after: page;
+  }
+  .pagebox:last-child { page-break-after: auto; break-after: auto; }
+
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { flex-shrink: 0; }
+  .brand-name { font-size: 18px; font-weight: 800; letter-spacing: -0.2px; color: #fff; }
+  .foot {
+    margin-top: auto; padding: 0.22in 0.62in 0.34in; display: flex;
+    align-items: center; justify-content: space-between; font-size: 11.5px; color: #9AA0B1;
+  }
+  .foot b { color: #14254A; font-weight: 700; }
+
+  .tile { width: 42px; height: 42px; border-radius: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .tile svg { width: 21px; height: 21px; }
+  .c-teal { background: #0E7C86; } .c-gold { background: #E8892B; }
+  .c-green { background: #3FA34D; } .c-pink { background: #C23B6B; }
+  .c-violet { background: #6C5CE7; } .c-blue { background: #2F6FE4; }
+
+  /* ---- page 1: cover ---- */
+  .cover-hero {
+    flex: 1; position: relative;
+    background: linear-gradient(127deg, #14254A 0%, #2F3F7A 50%, #6C5CE7 120%);
+    padding: 0.62in 0.66in 0.5in; color: #fff; display: flex; flex-direction: column;
+  }
+  .cover-hero .deco { position: absolute; border-radius: 50%; opacity: 0.14; background: #fff; }
+  .cover-hero .deco.d1 { width: 4in; height: 4in; top: -1.9in; right: -1.4in; }
+  .cover-hero .deco.d2 { width: 2.4in; height: 2.4in; bottom: -1.3in; left: -0.8in; opacity: 0.09; }
+  .eyebrow {
+    display: inline-flex; align-self: flex-start; margin-top: 0.55in;
+    font-size: 12px; font-weight: 800; letter-spacing: 0.6px; color: #2F3F7A; background: #fff;
+    padding: 7px 15px; border-radius: 999px; position: relative; z-index: 2;
+  }
+  .cover-hero h1 {
+    margin-top: 0.3in; font-size: 44px; font-weight: 800; line-height: 1.14; letter-spacing: -0.9px;
+    max-width: 6.7in; position: relative; z-index: 2;
+  }
+  .cover-hero h1 .accent { color: #FFC971; }
+  .cover-hero p.lede {
+    margin-top: 0.22in; font-size: 17px; line-height: 1.55; max-width: 5.6in; font-weight: 500;
+    color: rgba(255,255,255,0.94); position: relative; z-index: 2;
+  }
+  .toc { margin-top: auto; position: relative; z-index: 2; }
+  .toc .label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.6px; color: rgba(255,255,255,0.78); text-transform: uppercase; }
+  .toc ol { list-style: none; margin-top: 0.18in; display: flex; flex-direction: column; gap: 10px; }
+  .toc li { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; }
+  .toc .num {
+    width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.18);
+    display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0;
+  }
+
+  /* ---- inner page header ---- */
+  .hdr {
+    background: linear-gradient(100deg, #2F3F7A 0%, #6C5CE7 100%);
+    padding: 0.4in 0.62in 0.36in; color: #fff; position: relative;
+  }
+  .hdr .brandrow { display: flex; align-items: center; justify-content: space-between; }
+  .hdr .pagetag { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; background: rgba(255,255,255,0.18); padding: 5px 12px; border-radius: 999px; }
+  .hdr h2 { margin-top: 0.22in; font-size: 28px; font-weight: 800; letter-spacing: -0.4px; }
+  .hdr p { margin-top: 6px; font-size: 13.5px; color: rgba(255,255,255,0.88); max-width: 5.8in; font-weight: 500; }
+
+  .content { flex: 1; padding: 0.4in 0.62in; position: relative; display: flex; flex-direction: column; justify-content: center; }
+
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 20px; position: relative; z-index: 2; }
+  .fcard {
+    background: #fff; border: 1px solid #EDE7F5; border-radius: 18px; padding: 24px;
+    display: flex; flex-direction: column; gap: 12px; box-shadow: 0 4px 16px rgba(47,63,122,0.07);
+  }
+  .fcard h3 { font-size: 16.5px; font-weight: 800; color: #2A3146; }
+  .fcard p { font-size: 13.5px; color: #6A7085; line-height: 1.55; font-weight: 500; }
+
+  .sgrid { display: flex; flex-direction: column; gap: 18px; position: relative; z-index: 2; }
+  .scard {
+    display: flex; align-items: center; gap: 18px;
+    background: #fff; border: 1px solid #EDE7F5; border-radius: 20px; padding: 26px 26px;
+    box-shadow: 0 4px 16px rgba(47,63,122,0.07);
+  }
+  .scard .tile { width: 60px; height: 60px; border-radius: 18px; }
+  .scard .tile svg { width: 30px; height: 30px; }
+  .scard h3 { font-size: 18.5px; font-weight: 800; color: #14254A; }
+  .scard p { margin-top: 4px; font-size: 14px; color: #6A7085; line-height: 1.55; font-weight: 500; }
+
+  .quotecard {
+    background: linear-gradient(100deg, #F3F0FC 0%, #EAF2FB 100%); border: 1px solid #E1D9F2; border-radius: 20px;
+    padding: 26px 28px;
+  }
+  .quotecard .label { font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #6C5CE7; text-transform: uppercase; }
+  .quotecard blockquote { margin-top: 12px; font-size: 23px; font-style: italic; font-weight: 600; color: #2A3146; line-height: 1.42; max-width: 6in; }
+  .quotecard .attr { margin-top: 12px; font-size: 13px; color: #6A7085; font-style: normal; font-weight: 600; }
+  .quotecard .sample { font-size: 10.5px; color: #9AA0B1; font-style: normal; margin-top: 2px; }
+
+  .steps { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .step { display: flex; align-items: flex-start; gap: 14px; background: #fff; border: 1px solid #EDE7F5; border-radius: 16px; padding: 16px 18px; }
+  .step .num { width: 30px; height: 30px; border-radius: 50%; background: #14254A; color: #fff; font-weight: 800; font-size: 13.5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .step h4 { font-size: 14.5px; font-weight: 800; color: #2A3146; }
+  .step p { font-size: 12.5px; color: #6A7085; margin-top: 2px; font-weight: 500; }
+
+  .cta { margin-top: 22px; background: #14254A; border-radius: 20px; padding: 22px 24px 20px; color: #fff; }
+  .cta h3 { font-size: 18px; font-weight: 800; }
+  .cta .row { margin-top: 12px; display: flex; align-items: center; gap: 12px; }
+  .cta .icontile { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cta .icontile svg { width: 16px; height: 16px; }
+  .cta .text { font-size: 14.5px; font-weight: 700; }
+  .cta .sub { font-size: 11px; color: rgba(255,255,255,0.65); margin-top: 1px; }
+
+  .bgpaw { position: absolute; opacity: 0.05; }
+  .bgpaw svg { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1 — COVER -->
+<div class="pagebox">
+  <div class="cover-hero">
+    <div class="deco d1"></div>
+    <div class="deco d2"></div>
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 100 100"><g fill="#fff">
+        <ellipse cx="50" cy="64" rx="21" ry="25"/>
+        <ellipse cx="27" cy="34" rx="9.5" ry="12.5" transform="rotate(-18 27 34)"/>
+        <ellipse cx="45" cy="24" rx="9.5" ry="13" transform="rotate(-6 45 24)"/>
+        <ellipse cx="64" cy="25" rx="9" ry="12.5" transform="rotate(8 64 25)"/>
+        <ellipse cx="78" cy="37" rx="8.5" ry="11.5" transform="rotate(24 78 37)"/>
+      </g></svg>
+      <span class="brand-name">Fursday</span>
+    </div>
+    <span class="eyebrow">THE PET PARENT GUIDE</span>
+    <h1>A trusted home for your pet, <span class="accent">right in your society.</span></h1>
+    <p class="lede">Everything you need to know before you book — the services on offer, how hosts are verified, and what to expect from your first visit.</p>
+    <div class="toc">
+      <div class="label">In this guide</div>
+      <ol>
+        <li><span class="num">1</span> Services for your pet</li>
+        <li><span class="num">2</span> Why parents trust Fursday</li>
+        <li><span class="num">3</span> Meet your hosts &amp; get started</li>
+      </ol>
+    </div>
+  </div>
+  <div class="foot"><b>Fursday</b><span>Pet care across Delhi NCR &amp; Pune</span></div>
+</div>
+
+<!-- PAGE 2 — SERVICES -->
+<div class="pagebox">
+  <div class="hdr">
+    <div class="brandrow">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 100 100"><g fill="#fff"><ellipse cx="50" cy="64" rx="21" ry="25"/><ellipse cx="27" cy="34" rx="9.5" ry="12.5" transform="rotate(-18 27 34)"/><ellipse cx="45" cy="24" rx="9.5" ry="13" transform="rotate(-6 45 24)"/><ellipse cx="64" cy="25" rx="9" ry="12.5" transform="rotate(8 64 25)"/><ellipse cx="78" cy="37" rx="8.5" ry="11.5" transform="rotate(24 78 37)"/></g></svg><span class="brand-name">Fursday</span></div>
+      <span class="pagetag">1 · SERVICES FOR YOUR PET</span>
+    </div>
+    <h2>Whatever your pet needs, whenever you need it</h2>
+    <p>Four service types, all from the same trusted network of hosts near you.</p>
+  </div>
+  <div class="content">
+    <div class="bgpaw" style="width:1.8in;height:1.8in;top:-0.3in;right:-0.3in;transform:rotate(22deg)"><svg viewBox="0 0 200 200"><g fill="#6C5CE7"><ellipse cx="100" cy="128" rx="42" ry="50"/><ellipse cx="54" cy="68" rx="19" ry="25" transform="rotate(-18 54 68)"/><ellipse cx="90" cy="48" rx="19" ry="26" transform="rotate(-6 90 48)"/><ellipse cx="128" cy="50" rx="18" ry="25" transform="rotate(8 128 50)"/><ellipse cx="156" cy="74" rx="17" ry="23" transform="rotate(24 156 74)"/></g></svg></div>
+    <div class="sgrid">
+      <div class="scard">
+        <div class="tile c-teal"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+        <div><h3>Walks</h3><p>A reliable daily walk when you're stuck at work or just can't make it.</p></div>
+      </div>
+      <div class="scard">
+        <div class="tile c-gold"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0112 5.5 5.5 5.5 0 0121.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></div>
+        <div><h3>Daycare</h3><p>Somewhere safe and fun for your dog to spend the day while you're out.</p></div>
+      </div>
+      <div class="scard">
+        <div class="tile c-green"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg></div>
+        <div><h3>Boarding</h3><p>An overnight stay at a verified host's home when you're travelling.</p></div>
+      </div>
+      <div class="scard">
+        <div class="tile c-pink"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21V13h6v8"/><path d="M4 11l8-7 8 7v9a2 2 0 01-2 2H6a2 2 0 01-2-2z"/></svg></div>
+        <div><h3>House-sitting</h3><p>A host stays at your place instead — your dog keeps its own bed and routine.</p></div>
+      </div>
+      <div class="scard">
+        <div class="tile c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 115.8 1c0 2-2.9 2-2.9 4"/><path d="M12 17h.01"/></svg></div>
+        <div><h3>Not sure which one?</h3><p>Message us your pet's routine and we'll suggest the right fit.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><b>Fursday</b><span>2 / 4</span></div>
+</div>
+
+<!-- PAGE 3 — WHY TRUST -->
+<div class="pagebox">
+  <div class="hdr">
+    <div class="brandrow">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 100 100"><g fill="#fff"><ellipse cx="50" cy="64" rx="21" ry="25"/><ellipse cx="27" cy="34" rx="9.5" ry="12.5" transform="rotate(-18 27 34)"/><ellipse cx="45" cy="24" rx="9.5" ry="13" transform="rotate(-6 45 24)"/><ellipse cx="64" cy="25" rx="9" ry="12.5" transform="rotate(8 64 25)"/><ellipse cx="78" cy="37" rx="8.5" ry="11.5" transform="rotate(24 78 37)"/></g></svg><span class="brand-name">Fursday</span></div>
+      <span class="pagetag">2 · WHY PARENTS TRUST US</span>
+    </div>
+    <h2>Someone you'd actually leave your keys with</h2>
+    <p>Every detail here exists because a pet parent asked for it.</p>
+  </div>
+  <div class="content">
+    <div class="bgpaw" style="width:1.8in;height:1.8in;bottom:-0.3in;left:-0.3in;transform:rotate(-20deg)"><svg viewBox="0 0 200 200"><g fill="#0E7C86"><ellipse cx="100" cy="128" rx="42" ry="50"/><ellipse cx="54" cy="68" rx="19" ry="25" transform="rotate(-18 54 68)"/><ellipse cx="90" cy="48" rx="19" ry="26" transform="rotate(-6 90 48)"/><ellipse cx="128" cy="50" rx="18" ry="25" transform="rotate(8 128 50)"/><ellipse cx="156" cy="74" rx="17" ry="23" transform="rotate(24 156 74)"/></g></svg></div>
+    <div class="fgrid">
+      <div class="fcard"><div class="tile c-teal"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V5l8-3z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>ID-verified hosts</h3><p>Aadhaar-checked before a host ever meets your pet.</p></div>
+      <div class="fcard"><div class="tile c-violet"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17.3l-5.4 2.8 1-6-4.4-4.3 6-.9L12 3l2.8 5.9 6 .9-4.4 4.3 1 6z"/></svg></div><h3>Real reviews &amp; ratings</h3><p>From other pet parents nearby, not just a star count.</p></div>
+      <div class="fcard"><div class="tile c-green"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 01-8.9 8.4A8.8 8.8 0 013 17.5l-1 3.5 3.6-1a8.8 8.8 0 004.5 1.2 8.4 8.4 0 008.9-8.4z"/></svg></div><h3>Chat before you book</h3><p>Ask about your dog's quirks first, then decide.</p></div>
+      <div class="fcard"><div class="tile c-gold"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.5-9A5.5 5.5 0 0112 5.5 5.5 5.5 0 0121.5 12c-2.5 4.4-9.5 9-9.5 9z"/></svg></div><h3>Favourites &amp; repeat booking</h3><p>Book a host your dog already knows, in two taps.</p></div>
+      <div class="fcard"><div class="tile c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg></div><h3>Digital receipts</h3><p>A clear, shareable record of every visit.</p></div>
+      <div class="fcard"><div class="tile c-pink"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 115.8 1c0 2-2.9 2-2.9 4"/><path d="M12 17h.01"/></svg></div><h3>Help &amp; SOS support</h3><p>Reachable in one tap during any active visit.</p></div>
+    </div>
+  </div>
+  <div class="foot"><b>Fursday</b><span>3 / 4</span></div>
+</div>
+
+<!-- PAGE 4 — MEET HOSTS + GET STARTED -->
+<div class="pagebox">
+  <div class="hdr">
+    <div class="brandrow">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 100 100"><g fill="#fff"><ellipse cx="50" cy="64" rx="21" ry="25"/><ellipse cx="27" cy="34" rx="9.5" ry="12.5" transform="rotate(-18 27 34)"/><ellipse cx="45" cy="24" rx="9.5" ry="13" transform="rotate(-6 45 24)"/><ellipse cx="64" cy="25" rx="9" ry="12.5" transform="rotate(8 64 25)"/><ellipse cx="78" cy="37" rx="8.5" ry="11.5" transform="rotate(24 78 37)"/></g></svg><span class="brand-name">Fursday</span></div>
+      <span class="pagetag">3 · GET STARTED</span>
+    </div>
+    <h2>Meet your neighbourhood hosts</h2>
+    <p>Three simple steps from a message to your first booked visit.</p>
+  </div>
+  <div class="content">
+    <div class="bgpaw" style="width:1.6in;height:1.6in;bottom:1in;right:0.3in;transform:rotate(14deg)"><svg viewBox="0 0 200 200"><g fill="#6C5CE7"><ellipse cx="100" cy="128" rx="42" ry="50"/><ellipse cx="54" cy="68" rx="19" ry="25" transform="rotate(-18 54 68)"/><ellipse cx="90" cy="48" rx="19" ry="26" transform="rotate(-6 90 48)"/><ellipse cx="128" cy="50" rx="18" ry="25" transform="rotate(8 128 50)"/><ellipse cx="156" cy="74" rx="17" ry="23" transform="rotate(24 156 74)"/></g></svg></div>
+
+    <div class="quotecard">
+      <div class="label">What parents say</div>
+      <blockquote>&ldquo;Finally, someone I trust to leave the house keys with.&rdquo;</blockquote>
+      <div class="attr">— A Fursday parent</div>
+      <div class="sample">(illustrative example)</div>
+    </div>
+
+    <div class="steps">
+      <div class="step"><div class="num">1</div><div><h4>Tell us about your pet</h4><p>Message us your area, dates and what your pet needs.</p></div></div>
+      <div class="step"><div class="num">2</div><div><h4>We match you with a verified host</h4><p>ID-checked and reviewed by other pet parents nearby.</p></div></div>
+      <div class="step"><div class="num">3</div><div><h4>Chat first, then book</h4><p>Ask anything you like before you confirm the visit.</p></div></div>
+    </div>
+
+    <div class="cta">
+      <h3>Meet your neighbourhood hosts</h3>
+      <div class="row">
+        <div class="icontile" style="background:#3FA34D"><svg viewBox="0 0 24 24" fill="#fff"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.6.1-.2.3-.7.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.6-2.1-.2-.3 0-.5.1-.6.1-.1.3-.3.4-.5.1-.1.2-.3.3-.5.1-.2 0-.4 0-.5C10 9 9.4 7.6 9.1 7c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.3-1 1-1 2.4s1 2.8 1.1 3c.1.2 2 3 4.8 4.3.7.3 1.2.5 1.6.6.7.2 1.3.2 1.8.1.5-.1 1.7-.7 1.9-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3z"/><path d="M12 2a10 10 0 00-8.6 15L2 22l5.2-1.4A10 10 0 1012 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1112 20.2z"/></svg></div>
+        <div><div class="text">+91 93155 78325</div><div class="sub">WhatsApp us any question before you book</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><b>Fursday</b><span>4 / 4</span></div>
+</div>
+
+</body>
+</html>

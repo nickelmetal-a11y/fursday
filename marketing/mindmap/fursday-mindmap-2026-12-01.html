@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Fursday Product Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+  @page { size: A3 landscape; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy: #14254A; --ink: #15192A; --muted: #6A7085; --line: #ECE5DA;
+    --bg: #FBF8F3; --surface: #FFFFFF; --saffron: #E8892B;
+    --live: #1F7A4D; --setup: #C77700; --todo: #B3261E;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --head: "Space Grotesk", "Inter", "Segoe UI", sans-serif;
+  }
+  html, body { background: var(--bg); color: var(--ink); font-family: var(--body); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 420mm; height: 297mm; padding: 14mm 16mm 10mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; gap: 6mm; }
+  .page:last-child { page-break-after: auto; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--saffron); }
+  h1 { font-family: var(--head); font-size: 40px; line-height: 1.05; letter-spacing: -0.8px; margin-top: 6px; }
+  h2 { font-family: var(--head); font-size: 26px; letter-spacing: -0.4px; margin-top: 4px; }
+  .lede { font-size: 15px; color: var(--muted); max-width: 760px; margin-top: 8px; line-height: 1.5; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  .key { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
+  .key b { font-family: var(--head); font-size: 17px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .key.setup { background: #FFF4E0; border-color: #E9C88A; }
+  .key.todo { border: 1.5px dashed var(--todo); }
+  .map { flex: 1; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+  .map svg, .journey svg { width: 100%; height: 100%; display: block; }
+  .foot { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .journey { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; height: 112mm; padding: 4mm 5mm; }
+  .cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8mm; flex: 1; min-height: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 6mm 7mm; display: flex; flex-direction: column; gap: 10px; }
+  .panel h3 { font-family: var(--head); font-size: 20px; }
+  .panel .sub { font-size: 12.5px; color: var(--muted); margin-top: -6px; }
+  .todo-list { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; counter-reset: n; }
+  .todo-list li { counter-increment: n; font-size: 13px; line-height: 1.4; display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
+  .todo-list li::before { content: counter(n); width: 22px; height: 22px; border-radius: 50%; background: #FFF4E0; color: #8A5200; font-weight: 700; font-size: 11.5px; display: flex; align-items: center; justify-content: center; }
+  .todo-list li.claude::before { background: #EEF1F7; color: var(--navy); }
+  .who { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); display: block; }
+  .changes { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; }
+  .changes li { font-size: 12.5px; line-height: 1.4; padding-left: 14px; position: relative; }
+  .changes li::before { content: ""; position: absolute; left: 0; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--saffron); }
+  .changes b { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <div class="top">
+    <div>
+      <div class="eyebrow">As of 1 Dec 2026</div>
+      <h1>Fursday product map</h1>
+      <p class="lede">Everything built so far. The pet parent app and the host side are one app (web at app.fursday.in, plus iOS and Android). The admin website is separate. All three share one database and one payment server.</p>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="map"><svg id="map" viewBox="0 0 1560 1000" role="img" aria-label="Mind map of Fursday: pet parent app, host side, admin website and behind the scenes, with each feature marked live, needs setup, or not built"></svg></div>
+  <div class="foot"><span>Green dot: live and working. Amber: built, needs setup or testing. Red dashed: not built yet.</span><span>Replaces the 25 Nov map</span></div>
+</section>
+
+<section class="page">
+  <div>
+    <div class="eyebrow">Journey</div>
+    <h2>How one booking moves between the parent, the host and Fursday</h2>
+  </div>
+  <div class="journey"><svg id="journey" viewBox="0 0 1500 400" role="img" aria-label="Booking journey across three lanes: parent browses, books and pays with a card hold; the server checks the price and alerts the host; the host accepts, which charges the card, starts with the parent's code and sends updates; the payout is held 24 hours after the job and then paid by admin"></svg></div>
+  <div class="cols">
+    <div class="panel">
+      <h3>Left before launch</h3>
+      <div class="sub">Amber numbers are yours; blue numbers are Claude's.</div>
+      <ol class="todo-list">
+        <li><span><span class="who">You</span>Run the test-data cleanup (dry run first, then delete)</span></li>
+        <li class="claude"><span><span class="who">Claude</span>Deploy the removal of the test login and test data tools</span></li>
+        <li><span><span class="who">You</span>Admin sign-in: add an authenticator, set ADMIN_REQUIRE_2FA in Vercel, run migration 034</span></li>
+        <li class="claude"><span><span class="who">Claude</span>Make the hourly money job reliable (GitHub's schedule skipped 14 hours)</span></li>
+        <li><span><span class="who">You</span>Sign up and approve the first real hosts (Founding hosts, 0% commission)</span></li>
+        <li class="claude"><span><span class="who">Claude</span>Full test with real accounts: book, accept, charge, cancel, refund</span></li>
+        <li><span><span class="who">You</span>Razorpay live KYC and live keys; turn on UPI</span></li>
+        <li class="claude"><span><span class="who">Claude</span>Phone apps: device tests, Android icon, App Store and Play Store listing</span></li>
+        <li><span><span class="who">You</span>Email code expiry back to 1 hour in Supabase</span></li>
+        <li class="claude"><span><span class="who">Claude</span>Terms and Privacy: Grievance Officer full name and the "operated by" line</span></li>
+        <li><span><span class="who">You</span>Firebase for phone push alerts; Twilio for phone number checks</span></li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>New since the 25 Nov map</h3>
+      <div class="sub">What moved from "planned" to built in the last week.</div>
+      <ul class="changes">
+        <li><b>New look</b> across every screen, one bottom bar</li>
+        <li><b>"Host" and "Walker"</b> replace "sitter" for users</li>
+        <li><b>Boarding homes</b>: hosts who take dogs in</li>
+        <li><b>Nearby requests</b> sent in waves to matching hosts</li>
+        <li><b>Browse without signing in</b>, share links to hosts</li>
+        <li><b>Map, sorting and area filters</b> in Explore</li>
+        <li><b>Weekly plans, meet &amp; greet</b>, several pets per booking</li>
+        <li><b>Stay check-in, daily updates</b> and check-out</li>
+        <li><b>Hosts rate parents</b>; tips go 100% to the host</li>
+        <li><b>Pay at booking</b>: card held, charged when the host accepts</li>
+        <li><b>Payout held 24h</b> after the job, then marked paid</li>
+        <li><b>Money ledger</b> with corrections and CSV export</li>
+        <li><b>Zones, waitlist, referrals, reports</b> in admin</li>
+        <li><b>Email alerts</b> (Resend) and real @fursday.in inboxes</li>
+        <li><b>app.fursday.in</b> is the app's address</li>
+        <li><b>Authenticator code</b> for admin sign-in</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Fursday · internal product map</span><span>Source: CLAUDE.md and the live app, 1 Dec 2026</span></div>
+</section>
+
+<script>
+const L = 'live', S = 'setup', T = 'todo';
+const BRANCHES = [
+  { side: 'L', name: 'Pet parent app', sub: 'app.fursday.in · web, iOS, Android', color: '#2F3F7A', leaves: [
+    ['Browse hosts without signing in', L],
+    ['Email code sign-in, one-screen signup', L],
+    ['Home: services, offer banner, alerts', L],
+    ['Explore: filters, sort, map, favourites', L],
+    ['Host profile, reviews, share link', L],
+    ['Chat with a host before booking', L],
+    ['Book: dates, pets, address, calendar', L],
+    ['Weekly plans and free meet & greet', L],
+    ['Dog aggression, heat and vaccine checks', L],
+    ['Promo codes, checked on the server', L],
+    ['Pay by card · test mode only', S],
+    ['Pay by UPI · not on in Razorpay', S],
+    ['Post one request to nearby hosts', L],
+    ['Cancel with the refund rule shown', L],
+    ['Walk photos, stay timeline, receipt', L],
+    ['Reviews, tips, book again', L],
+    ['Pets, saved addresses, refer & earn', L],
+    ['Help, SOS, feedback, delete account', L],
+    ['Phone number check · needs Twilio', S],
+    ['Hindi and English everywhere', L],
+  ]},
+  { side: 'L', name: 'Behind the scenes', sub: 'shared by all three', color: '#6C5CE7', leaves: [
+    ['Payment server: hold, charge, refund', L],
+    ['Razorpay webhook', L],
+    ['Hourly money job · schedule unreliable', S],
+    ['Emails through Resend', L],
+    ['Inboxes: support, hello, admin, grievance', L],
+    ['Contact details locked to booking partners', L],
+    ['iPhone app · runs on device, not in store', S],
+    ['Android app · test build, icon pending', S],
+    ['Live payments · KYC and live keys', S],
+    ['App Store and Play Store listings', T],
+    ['Live GPS tracking on walks', T],
+  ]},
+  { side: 'R', name: 'Host side', sub: 'same app, host mode', color: '#C7691A', leaves: [
+    ['Signup in 8 steps, saves as you go', L],
+    ['Walker, boarding home, or both', L],
+    ['Admin approval with Aadhaar', L],
+    ['Jobs: accept, decline, offer a new time', L],
+    ['Nearby request invites', L],
+    ["Start with the parent's code, SOS", L],
+    ['Walk photos and walk report', L],
+    ['Stays: check-in, daily updates, check-out', L],
+    ['Rate the parent and the dog', L],
+    ['Profile: headline, highlights, photos', L],
+    ['Service area, radius, 60-day calendar', L],
+    ['Own prices, cancel policy, instant book', L],
+    ['Earnings, payout status, yearly statement', L],
+    ['15% commission, 0% for first 20 Founding', L],
+    ['Messages inbox and email alerts', L],
+    ['Push alerts on phone · needs Firebase', S],
+    ['Automatic bank payouts (Razorpay Route)', T],
+  ]},
+  { side: 'R', name: 'Admin website', sub: 'fursday-admin.vercel.app', color: '#2C7A7B', leaves: [
+    ['Authenticator sign-in · finish setup', S],
+    ['Overview and "needs attention"', L],
+    ['Host applications to approve', L],
+    ['Hosts with scorecards, Founding perk', L],
+    ['Bookings: cancel, reassign, notes', L],
+    ['Payouts, uncollected money, tips owed', L],
+    ['Money ledger with corrections', L],
+    ['Reports and CSV downloads', L],
+    ['Disputes', L],
+    ['Promotions and the home banner', L],
+    ['Zones, waitlist, referrals', L],
+    ['People and account deletion queue', L],
+    ['Announcements and feedback inbox', L],
+    ['Settings, email check, audit log', L],
+  ]},
+];
+
+const STATUS = {
+  live:  { fill: '#FFFFFF', stroke: '#E3DCD0', dot: '#1F7A4D', text: '#15192A', dash: '' },
+  setup: { fill: '#FFF4E0', stroke: '#E9C88A', dot: '#C77700', text: '#5E3B00', dash: '' },
+  todo:  { fill: '#FFFFFF', stroke: '#B3261E', dot: '#B3261E', text: '#8A2A22', dash: '4 3' },
+};
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+const txt = (s, attrs, parent) => { const n = el('text', attrs, parent); n.textContent = s; return n; };
+const ctx = document.createElement('canvas').getContext('2d');
+const measure = (s, f) => { ctx.font = f; return ctx.measureText(s).width; };
+
+function legend() {
+  const all = BRANCHES.flatMap(b => b.leaves);
+  const c = k => all.filter(l => l[1] === k).length;
+  document.getElementById('legend').innerHTML =
+    `<span class="key"><span class="dot" style="background:var(--live)"></span><b>${c(L)}</b> live</span>` +
+    `<span class="key setup"><span class="dot" style="background:var(--setup)"></span><b>${c(S)}</b> need setup or testing</span>` +
+    `<span class="key todo"><span class="dot" style="background:var(--todo)"></span><b>${c(T)}</b> not built</span>`;
+}
+
+function drawMap() {
+  const svg = document.getElementById('map');
+  const W = 1560, H = 1000, CX = W / 2, CY = H / 2, R = 66;
+  const ROW = 27, LEAF_H = 22, GAP = 40;
+  const HUB_X = { L: 520, R: W - 520 }, LEAF_EDGE = { L: 372, R: W - 372 };
+  const links = el('g', {}, svg), nodes = el('g', {}, svg);
+
+  for (const side of ['L', 'R']) {
+    const group = BRANCHES.filter(b => b.side === side);
+    const rows = group.reduce((n, b) => n + b.leaves.length, 0);
+    let y = (H - (rows * ROW + GAP * (group.length - 1))) / 2 + ROW / 2;
+    for (const b of group) {
+      const ys = b.leaves.map((_, i) => y + i * ROW);
+      y += b.leaves.length * ROW + GAP;
+      const hy = (ys[0] + ys[ys.length - 1]) / 2;
+      const hw = Math.max(measure(b.name, '700 17px Inter'), measure(b.sub, '500 11.5px Inter')) + 36;
+      const hx = HUB_X[side], dir = side === 'L' ? -1 : 1;
+      const outer = hx + dir * hw / 2, inner = hx - dir * hw / 2;
+
+      const cxEdge = CX + dir * R;
+      el('path', { d: `M${cxEdge},${CY} C${cxEdge + dir * 60},${CY} ${inner - dir * 60},${hy} ${inner},${hy}`, fill: 'none', stroke: b.color, 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.85 }, links);
+
+      b.leaves.forEach(([label, st], i) => {
+        const s = STATUS[st], ly = ys[i];
+        const w = measure(label, '500 12.5px Inter') + 34;
+        const edge = LEAF_EDGE[side], x = side === 'L' ? edge - w : edge;
+        el('path', { d: `M${outer},${hy} C${outer + dir * 70},${hy} ${edge - dir * 70},${ly} ${edge},${ly}`, fill: 'none', stroke: b.color, 'stroke-width': 1.4, opacity: 0.45 }, links);
+        el('rect', { x, y: ly - LEAF_H / 2, width: w, height: LEAF_H, rx: 11, fill: s.fill, stroke: s.stroke, 'stroke-width': st === 'todo' ? 1.3 : 1, 'stroke-dasharray': s.dash }, nodes);
+        el('circle', { cx: x + 13, cy: ly, r: 4, fill: s.dot }, nodes);
+        txt(label, { x: x + 24, y: ly + 4.3, 'font-size': 12.5, 'font-weight': 500, fill: s.text, 'font-family': 'Inter, Segoe UI, sans-serif' }, nodes);
+      });
+
+      el('rect', { x: hx - hw / 2, y: hy - 25, width: hw, height: 50, rx: 14, fill: b.color }, nodes);
+      txt(b.name, { x: hx, y: hy - 2, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#fff', 'font-family': 'Inter, Segoe UI, sans-serif' }, nodes);
+      txt(b.sub, { x: hx, y: hy + 15, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 500, fill: 'rgba(255,255,255,.82)', 'font-family': 'Inter, Segoe UI, sans-serif' }, nodes);
+    }
+  }
+
+  el('circle', { cx: CX, cy: CY, r: R + 8, fill: '#FDF1E4' }, nodes);
+  el('circle', { cx: CX, cy: CY, r: R, fill: '#14254A' }, nodes);
+  const paw = el('g', { fill: '#FFC971', transform: `translate(${CX},${CY - 24})` }, nodes);
+  el('ellipse', { cx: 0, cy: 4, rx: 8, ry: 6.5 }, paw);
+  [[-10, -5], [-4, -10], [4, -10], [10, -5]].forEach(([x, y]) => el('ellipse', { cx: x, cy: y, rx: 3, ry: 3.8 }, paw));
+  txt('Fursday', { x: CX, y: CY + 12, 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#fff', 'font-family': 'Space Grotesk, Inter, sans-serif' }, nodes);
+  txt('1 Dec 2026', { x: CX, y: CY + 30, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 500, fill: 'rgba(255,255,255,.75)', 'font-family': 'Inter, sans-serif' }, nodes);
+}
+
+function drawJourney() {
+  const svg = document.getElementById('journey');
+  const lanes = [
+    { key: 'P', name: 'Pet parent', y: 68, color: '#2F3F7A', soft: '#EEF1F7' },
+    { key: 'H', name: 'Host', y: 200, color: '#C7691A', soft: '#FDF1E4' },
+    { key: 'F', name: 'Fursday', sub: 'server + admin', y: 332, color: '#2C7A7B', soft: '#E7F3F2' },
+  ];
+  const laneY = Object.fromEntries(lanes.map(l => [l.key, l]));
+  const X0 = 140, STEP = 136, NW = 122, NH = 58;
+  const colX = c => X0 + c * STEP;
+  const defs = el('defs', {}, svg);
+  const mk = el('marker', { id: 'ah', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#6A7085' }, mk);
+
+  lanes.forEach(l => {
+    el('rect', { x: 0, y: l.y - 58, width: 1500, height: 116, rx: 12, fill: l.soft }, svg);
+    txt(l.name, { x: 16, y: l.y + (l.sub ? -2 : 5), 'font-size': 15, 'font-weight': 700, fill: l.color, 'font-family': 'Inter, sans-serif' }, svg);
+    if (l.sub) txt(l.sub, { x: 16, y: l.y + 15, 'font-size': 11.5, fill: '#6A7085', 'font-family': 'Inter, sans-serif' }, svg);
+  });
+
+  const N = {
+    P0: ['P', 0, 'Browses hosts', 'no sign-in needed'],
+    P1: ['P', 1, 'Host profile', 'reviews, chat first'],
+    P2: ['P', 2, 'Books', 'dates, pets, address'],
+    P3: ['P', 3, 'Pays', 'card is only held'],
+    F3: ['F', 3, 'Price check', 'on the server'],
+    H4: ['H', 4, 'Email alert', 'new booking'],
+    F4: ['F', 4, 'Declines or', 'no reply in 24h', 'side'],
+    H5: ['H', 5, 'Accepts', 'card is charged'],
+    F5: ['F', 5, 'Parent cancels', 'refund by policy', 'side'],
+    H6: ['H', 6, 'Starts the job', "with parent's code"],
+    H7: ['H', 7, 'Photos, report', 'or stay updates'],
+    P7: ['P', 7, 'Sees updates', 'photos, timeline'],
+    H8: ['H', 8, 'Job done', 'marked complete'],
+    P8: ['P', 8, 'Review and tip', 'receipt to share'],
+    F8: ['F', 8, 'Payout held', '24h after the job'],
+    F9: ['F', 9, 'Host is paid', 'admin marks paid'],
+  };
+  const box = id => { const [lane, c] = N[id]; return { x: colX(c), y: laneY[lane].y, l: laneY[lane] }; };
+
+  const arrows = el('g', { fill: 'none', stroke: '#6A7085', 'stroke-width': 1.6 }, svg);
+  const arrow = (a, b, opts = {}) => {
+    const A = box(a), B = box(b);
+    let d;
+    if (A.y === B.y) d = `M${A.x + NW},${A.y} L${B.x - 2},${B.y}`;
+    else if (A.x === B.x) { const s = B.y > A.y ? 1 : -1; d = `M${A.x + NW / 2},${A.y + s * NH / 2} L${B.x + NW / 2},${B.y - s * (NH / 2 + 2)}`; }
+    else { const s = B.y > A.y ? 1 : -1; d = `M${A.x + NW},${A.y} C${A.x + NW + 30},${A.y} ${B.x + NW / 2},${A.y + s * 20} ${B.x + NW / 2},${B.y - s * (NH / 2 + 2)}`; if (opts.toSide) d = `M${A.x + NW},${A.y} C${A.x + NW + 40},${A.y} ${B.x - 40},${B.y} ${B.x - 2},${B.y}`; }
+    el('path', { d, 'marker-end': 'url(#ah)', 'stroke-dasharray': opts.dash ? '5 4' : '' }, arrows);
+  };
+  [['P0','P1'],['P1','P2'],['P2','P3'],['P3','F3'],['H4','H5'],['H5','H6'],['H6','H7'],['H7','P7'],['H7','H8'],['H8','P8'],['H8','F8'],['F8','F9']].forEach(([a,b]) => arrow(a, b));
+  arrow('F3', 'H4', { toSide: true });
+  arrow('H4', 'F4', { dash: true });
+
+  for (const id in N) {
+    const [lane, , t1, t2, kind] = N[id];
+    const { x, y, l } = box(id);
+    el('rect', { x, y: y - NH / 2, width: NW, height: NH, rx: 10, fill: '#fff', stroke: kind ? '#9AA0B1' : l.color, 'stroke-width': kind ? 1.2 : 1.6, 'stroke-dasharray': kind ? '5 4' : '' }, svg);
+    txt(t1, { x: x + NW / 2, y: y - 3, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: kind ? '#2A3146' : '#15192A', 'font-family': 'Inter, sans-serif' }, svg);
+    txt(t2, { x: x + NW / 2, y: y + 14, 'text-anchor': 'middle', 'font-size': 11, fill: '#6A7085', 'font-family': 'Inter, sans-serif' }, svg);
+  }
+  txt('Dashed boxes are the exits: the card hold is released, or the refund follows the 72h / 24h rule.', { x: 1500 - 12, y: 392, 'text-anchor': 'end', 'font-size': 11.5, fill: '#6A7085', 'font-family': 'Inter, sans-serif' }, svg);
+}
+
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { legend(); drawMap(); drawJourney(); document.body.setAttribute('data-ready', '1'); });
+</script>
+</body>
+</html>

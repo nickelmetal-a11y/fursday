@@ -126,7 +126,7 @@ Three views. **Group message** sends an announcement to all hosts, all parents o
 **Hosts** shows, per host: type and area, status, checks (phone, ID, UPI), services and prices, what they earned (their share after commission), commission now (with the end date for Founding hosts), open requests, last job, joined, plus Done, Rating, Accepts, Cancels and Flags. **Parents** is the same view for pet parents: phone verified, pets, bookings, completed, cancelled, booked value, open bookings, last booking, joined. Search by name (or pet name), filter by city, "No bookings yet", "Has open bookings" or "Blocked". Open a row for contact details, pets, recent bookings and admin history. Buttons: **Message** (opens Messages with that person chosen), **Block / Unblock** (asks for a reason, needs migration 044) and **Delete account** (needs 042). Booking numbers use the latest 500 bookings. No SQL needed.
 
 ## 3c. Public pages (for Razorpay and visitors)
-`app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
+`app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`, `/about`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
 
 ## 4. Money flow in one line
 Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15%, less for Founding hosts for their first 3 months (see 3b5), fixed per booking by migration 040.

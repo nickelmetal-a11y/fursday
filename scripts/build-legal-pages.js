@@ -1,4 +1,4 @@
-// Writes public/terms.html, privacy.html, refund.html and contact.html from the
+// Writes public/terms.html, privacy.html, refund.html, contact.html and about.html from the
 // same text the app shows (src/TermsAndConditions.js and src/PrivacyPolicy.js),
 // so the public pages Razorpay reviews can never drift from the in-app ones.
 // Run: node scripts/build-legal-pages.js
@@ -48,6 +48,7 @@ ${body}
   <a href="/privacy">Privacy Policy</a>
   <a href="/refund">Refund and Cancellation</a>
   <a href="/contact">Contact</a>
+  <a href="/about">About</a>
 </nav>
 </main>
 </body>
@@ -60,6 +61,17 @@ const cancellation = terms.find(s => /cancellation/i.test(s.title));
 const payments = terms.find(s => /payments/i.test(s.title));
 
 const pages = {
+  'about.html': page('About Fursday', `<p>Fursday is a pet care marketplace for Delhi NCR and Pune. Pet parents book independent local hosts for dog walks, daycare, drop-in visits and overnight stays. Fursday does not sell goods and does not transport animals. It is operated by ${OPERATOR}, India.</p>
+<h2>How it works</h2>
+<p>A pet parent finds a host, sends a booking request and agrees the details. The host accepts or declines. For a walk, the pet parent gives the host a 4-digit code to start the job, and the host sends a photo report when it is done.</p>
+<h2>Who the hosts are</h2>
+<p>Every host applies through the app. Our team reviews each application and approves a host only when the profile is complete, with a phone number, an Aadhaar number and payout details on file. Hosts can be paused or removed. Pet parents can rate and review every completed job.</p>
+<h2>Safety and support</h2>
+<p>The app has an SOS button, a support line and a dispute process. Our cancellation and refund rules are published on the <a href="/refund">Refund and Cancellation</a> page.</p>
+<h2>How Fursday earns</h2>
+<p>Fursday charges hosts a service commission on each booking (15%, lower for early hosts for a limited time).</p>
+<h2>Contact</h2>
+<p>Email <a href="mailto:support@fursday.in">support@fursday.in</a>. See the <a href="/contact">Contact</a> page for the Grievance Officer.</p>`),
   'terms.html': page('Terms and Conditions', terms.map(sectionHtml).join('\n')),
   'privacy.html': page('Privacy Policy', privacy.map(sectionHtml).join('\n')),
   'refund.html': page('Refund and Cancellation Policy', [cancellation, payments].map(sectionHtml).join('\n')),
