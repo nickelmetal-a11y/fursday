@@ -73,6 +73,14 @@ function withEmbeds(parentTable, row, selectStr) {
   return out;
 }
 
+// Mirrors normalize_phone (migration 050): the same 10 digits whatever the prefix or spacing.
+function normalizePhone(p) {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return /^[6-9]\d{9}$/.test(d) ? d : null;
+}
+
 // --- query builder ----------------------------------------------------------
 function builder(tableName) {
   const filters = [];
@@ -121,6 +129,12 @@ function builder(tableName) {
     const match = r => filters.every(f => f(r));
     if (mode === 'select') return finish(t.filter(match));
     const list = Array.isArray(payload) ? payload : [payload];
+    if (tableName === 'users' && (mode === 'insert' || mode === 'update') && payload?.phone) {
+      const mine = mode === 'update' ? t.filter(match).map(r => r.id) : [];
+      if (t.some(r => !mine.includes(r.id) && normalizePhone(r.phone) && normalizePhone(r.phone) === normalizePhone(payload.phone))) {
+        return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "users_phone_unique"' } };
+      }
+    }
     if (mode === 'insert') {
       const added = list.map(p => db.insert(tableName, p));
       added.forEach(r => fire(tableName, 'INSERT', r));
@@ -199,6 +213,7 @@ const defaultRpcs = {
     const u = db.one('users', { id: target_id });
     return u ? [{ phone: u.phone || null, email: u.email || null }] : [];
   },
+  phone_available: ({ p }) => !db.table('users').some(u => u.id !== currentUser?.id && normalizePhone(u.phone) && normalizePhone(u.phone) === normalizePhone(p)),
   is_admin_user: () => !!(currentUser && db.one('users', { id: currentUser.id })?.is_admin),
   preview_promo: ({ p_code, p_amount_rupees }) => {
     const p = db.table('promo_codes').find(x => x.code.toUpperCase() === String(p_code).toUpperCase() && x.status === 'active');

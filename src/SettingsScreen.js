@@ -7,6 +7,7 @@ import ReferralScreen from './ReferralScreen';
 import PhoneVerify from './PhoneVerify';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
+import { phoneAvailable, isPhoneTaken } from './phoneCheck';
 import { enablePushNotifications, disablePushNotifications } from './pushNotifications';
 
 const SITTER_STATUS = {
@@ -137,8 +138,9 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
     if (userPhone && !validatePhone(userPhone)) newErrors.phone = tr('settings_errPhone');
     setErrors(newErrors);
     if (Object.keys(newErrors).length || !user) return;
+    if (userPhone.trim() && !(await phoneAvailable(userPhone.trim()))) { setErrors({ phone: tr('phone_taken') }); return; }
     const { error } = await supabase.from('users').update({ name: userNameEdit.trim(), phone: userPhone.trim() || null }).eq('id', user.id);
-    if (error) { setErrors({ save: tr('settings_errSave') + error.message }); return; }
+    if (error) { setErrors(isPhoneTaken(error) ? { phone: tr('phone_taken') } : { save: tr('settings_errSave') + error.message }); return; }
     setSaveSuccess(true);
     setEditingProfile(false);
     setTimeout(() => setSaveSuccess(false), 3000);

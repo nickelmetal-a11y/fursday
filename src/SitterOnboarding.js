@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { supabase } from './supabase';
 import { saveMyProfile } from './saveMyProfile';
+import { phoneAvailable, isPhoneTaken } from './phoneCheck';
 import { writeWithFallback } from './schemaFallback';
 import { choosePhoto } from './photoPicker';
 import { useLanguage } from './i18n';
@@ -115,6 +116,7 @@ export default function SitterOnboarding({ onDone, city }) {
   const [maxDogs, setMaxDogs] = useState('1');
   const [advanceNotice, setAdvanceNotice] = useState('24hrs');
   const [saving, setSaving] = useState(false);
+  const [phoneTaken, setPhoneTaken] = useState(false);
   const [area, setArea] = useState({ base_area: '', base_pincode: '', lat: null, lng: null, service_radius_km: 5 });
   const [photoUrl, setPhotoUrl] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -312,7 +314,7 @@ export default function SitterOnboarding({ onDone, city }) {
       }
 
       const { error: userError } = await saveMyProfile(currentUser.id, { name, phone: '+91' + phone, city_id: cityRow.id }, currentUser.email);
-      if (userError) { alert(tr('sitterOnboarding_couldNotSaveDetails', { error: userError.message })); setSaving(false); return; }
+      if (userError) { alert(isPhoneTaken(userError) ? tr('phone_taken') : tr('sitterOnboarding_couldNotSaveDetails', { error: userError.message })); setSaving(false); return; }
 
       const { data: sitter, error: sitterError } = await writeWithFallback(row => supabase.from('sitter_profiles').upsert(row, { onConflict: 'user_id' }).select().single(), {
         user_id: currentUser.id, city_id: cityRow.id,
@@ -554,15 +556,24 @@ export default function SitterOnboarding({ onDone, city }) {
             {botBubble(tr('sitterOnboarding_greatAskWhatsapp', { name }))}
             <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
               <div style={{ ...ui.input, width: 'auto', background: color.tile, color: color.muted, flexShrink: 0 }}>+91</div>
-              <input value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g,'').slice(0,10))} placeholder={tr('sitterOnboarding_whatsappNumberPlaceholder')} inputMode="numeric" aria-label={tr('sitterOnboarding_whatsappNumberPlaceholder')}
+              <input value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g,'').slice(0,10)); setPhoneTaken(false); }} placeholder={tr('sitterOnboarding_whatsappNumberPlaceholder')} inputMode="numeric" aria-label={tr('sitterOnboarding_whatsappNumberPlaceholder')}
                 style={{ ...ui.input, flex: 1, minWidth: 0, ...money }} />
             </div>
             {phone.length === 10 && !/^[6-9]\d{9}$/.test(phone) && (
               <div role="alert" style={{ fontSize: font.sm, color: color.danger, marginBottom: 8 }}>{tr('sitterOnboarding_invalidMobileNumber')}</div>
             )}
+            {phoneTaken && <div role="alert" style={{ fontSize: font.sm, color: color.danger, marginBottom: 8 }}>{tr('phone_taken')}</div>}
             {phone.length === 10 && /^[6-9]\d{9}$/.test(phone) && (
               <div style={{ textAlign: 'right', marginBottom: 16 }}>
-                <button onClick={async () => { const { data: { user } } = await supabase.auth.getUser(); if (user) await saveMyProfile(user.id, { name, phone: '+91' + phone }, user.email); await goNext(1); }} style={smallPrimary}>{tr('common_next')}</button>
+                <button onClick={async () => {
+                  if (!(await phoneAvailable('+91' + phone))) { setPhoneTaken(true); return; }
+                  const { data: { user } } = await supabase.auth.getUser();
+                  if (user) {
+                    const { error } = await saveMyProfile(user.id, { name, phone: '+91' + phone }, user.email);
+                    if (isPhoneTaken(error)) { setPhoneTaken(true); return; }
+                  }
+                  await goNext(1);
+                }} style={smallPrimary}>{tr('common_next')}</button>
               </div>
             )}
           </div>

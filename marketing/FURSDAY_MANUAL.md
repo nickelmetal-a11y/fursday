@@ -84,7 +84,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/payments/sweep` | GET or POST with `Bearer CRON_SECRET` | Cron | Reminders, expiries, payout release, host alerts, job log |
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
-Database changes are in `supabase/migrations/` (latest is **048**, next is **049**). Run new ones in Supabase → SQL Editor.
+Database changes are in `supabase/migrations/` (latest is **050**, next is **051**). Run new ones in Supabase → SQL Editor.
 
 ---
 
@@ -100,6 +100,9 @@ No ID-document photo is collected today, only the Aadhaar number.
 ## 3b2. Referrals (Rs.100 each) and reminder emails
 - **Referral:** a member shares their code (Account → Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin → Settings. Needs migration 049 run in Supabase once.
 - **Reminder emails:** three emails, about a day apart, from hello@fursday.in to anyone who started signing up and stopped (parents who never added a name, hosts left on draft). Sent by the hourly money job. Stops when they finish, switch emails off, or after the third.
+
+## 3b3. One phone number per account
+No two accounts can share a phone number, however it is written (+91, spaces, leading 0). Settings, host signup and phone verification say "already used" before anything is saved. Needs migration 050 run once in Supabase; it stops with a list if two accounts already share a number, so clear one of them first.
 
 ## 3c. Public pages (for Razorpay and visitors)
 `app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.

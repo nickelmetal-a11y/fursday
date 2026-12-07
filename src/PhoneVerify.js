@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import { phoneAvailable, isPhoneTaken } from './phoneCheck';
 
 const RESEND_SECONDS = 30;
 export const tenDigits = (p) => String(p || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
@@ -70,8 +71,9 @@ function OtpForm({ initialPhone, onVerified, onCancel, idPrefix }) {
     setBusy(true);
     setProblem(null);
     try {
+      if (!(await phoneAvailable(toE164(phone)))) { setProblem('phone_taken'); return; }
       const { error } = await supabase.auth.updateUser({ phone: toE164(phone) });
-      if (error) { setProblem(sendProblem(error)); return; }
+      if (error) { setProblem(isPhoneTaken(error) || /already|registered|exists/i.test(String(error.message || '')) ? 'phone_taken' : sendProblem(error)); return; }
       setSentTo(toE164(phone));
       setCode('');
       setWait(RESEND_SECONDS);

@@ -58,7 +58,7 @@ describe('phone verification', () => {
     db.signInAs(IDS.ananya);
     supabase.auth.updateUser = jest.fn(() => Promise.resolve({ data: {}, error: null }));
     supabase.auth.verifyOtp = jest.fn(({ token }) => Promise.resolve(token === '123456'
-      ? { data: { user: { id: IDS.ananya, phone: '919810000002', phone_confirmed_at: new Date().toISOString() } }, error: null }
+      ? { data: { user: { id: IDS.ananya, phone: '919810000099', phone_confirmed_at: new Date().toISOString() } }, error: null }
       : { data: null, error: { message: 'Token has expired or is invalid' } }));
     const onVerified = jest.fn();
     render(<PhoneVerify phone="" onVerified={onVerified} />);
@@ -70,9 +70,9 @@ describe('phone verification', () => {
     expect(await screen.findByText('Enter a 10-digit Indian mobile number.')).toBeInTheDocument();
     expect(supabase.auth.updateUser).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98100 00002' } });
+    fireEvent.change(screen.getByLabelText('Mobile number'), { target: { value: '98100 00099' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-    expect(await screen.findByText('We sent a code by SMS to +91 98100 00002.')).toBeInTheDocument();
+    expect(await screen.findByText('We sent a code by SMS to +91 98100 00099.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /New code in \d+s/ })).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '000000' } });
@@ -82,9 +82,9 @@ describe('phone verification', () => {
     fireEvent.change(screen.getByLabelText('6-digit code'), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
     expect(await screen.findByText('Verified')).toBeInTheDocument();
-    expect(supabase.auth.verifyOtp).toHaveBeenLastCalledWith({ phone: '+919810000002', token: '123456', type: 'phone_change' });
-    expect(onVerified).toHaveBeenCalledWith('+919810000002');
-    expect(screen.getByText('+91 98100 00002')).toBeInTheDocument();
+    expect(supabase.auth.verifyOtp).toHaveBeenLastCalledWith({ phone: '+919810000099', token: '123456', type: 'phone_change' });
+    expect(onVerified).toHaveBeenCalledWith('+919810000099');
+    expect(screen.getByText('+91 98100 00099')).toBeInTheDocument();
   });
 
   test('Settings shows a green Verified badge from users.phone_verified_at, in English and Hindi', async () => {
