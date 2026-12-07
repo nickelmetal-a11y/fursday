@@ -107,4 +107,6 @@ export const releaseHold = (bookingId, reason) => call('release-hold', { booking
 export const releasePayout = (bookingId, reason) => call('release-payout', { booking_id: bookingId, reason });
 export const cancelBooking = (bookingId, reason) => call('cancel', { booking_id: bookingId, reason });
 export const runReleaseCheck = () => call('sweep', {});
+export const sendAdminMessage = (userId, title, body) => call('message-send', { user_id: userId, title, body });
+export const listAdminMessages = () => call('message-list', {});
 export const adjustMoney = (bookingId, changes, reason) => call('adjust', { booking_id: bookingId, changes, reason });

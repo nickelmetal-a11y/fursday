@@ -592,6 +592,61 @@ const actions = {
     } catch (e) { console.error('job run log failed (migration 041?):', e.message); }
     return out;
   },
+
+  // Admin -> Messages -> One person. An admin message is an ordinary notification (bell, banner,
+  // email, phone alert), and that row's emailed_at / pushed_at / read_at are the receipts. Browsers
+  // cannot read other people's notifications, so sending and the receipts list both come from here.
+  async 'message-send'(req, body) {
+    const caller = await L.callerFrom(req);
+    if (!(await L.isAdmin(caller))) throw new L.HttpError(403, 'Only Fursday can send messages', 'forbidden');
+    const title = String(body.title || '').trim();
+    const text = String(body.body || '').trim();
+    if (title.length < 3 || title.length > 80) throw new L.HttpError(400, 'The title needs 3 to 80 characters', 'bad_title');
+    if (text.length < 5 || text.length > 600) throw new L.HttpError(400, 'The message needs 5 to 600 characters', 'bad_body');
+    const userId = String(body.user_id || '');
+    if (!/^[\w-]{8,64}$/.test(userId)) throw new L.HttpError(400, 'Choose who to send it to', 'bad_user');
+    const person = (await L.rest('users?select=id,name&id=eq.' + enc(userId)))?.[0];
+    if (!person) throw new L.HttpError(404, 'That person was not found', 'not_found');
+    const note = (await L.rest('notifications', 'POST', { user_id: userId, type: 'admin_message', title, body: text }))?.[0];
+    if (!note) throw new L.HttpError(500, 'Could not save the message', 'not_saved');
+    let delivery;
+    try { delivery = await require('../notify').deliver(note); } catch (e) { console.error('admin message delivery failed:', e.message); delivery = { email: 'failed', push: 'failed' }; }
+    try {
+      await L.rest('admin_audit_logs', 'POST', { admin_id: caller.id, action: 'send_message', resource_type: 'user', resource_id: userId, reason: title + ' (to ' + (person.name || 'a person') + ')' }, 'return=minimal');
+    } catch (e) { console.error('audit log failed:', e.message); }
+    return { ok: true, id: note.id, to: person.name || null, delivery };
+  },
+
+  // Receipts: each message to one person (delivered by email or phone, and when it was read) and
+  // each group announcement (how many were reached, how many read).
+  async 'message-list'(req) {
+    if (!(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Only Fursday can see sent messages', 'forbidden');
+    const [direct, announced] = await Promise.all([
+      L.rest('notifications?select=*&type=eq.admin_message&order=sent_at.desc&limit=200'),
+      L.rest('notifications?select=*&type=eq.announcement&order=sent_at.desc&limit=3000'),
+    ]);
+    // sent_at and read_at are timestamps without a zone (UTC); the browser needs the Z.
+    const iso = (v) => { if (!v) return null; const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : v + 'Z'); return Number.isNaN(d.getTime()) ? null : d.toISOString(); };
+    const when = (n) => iso(n.sent_at || n.created_at);
+    const ids = [...new Set((direct || []).map(n => n.user_id))];
+    const names = {};
+    for (let i = 0; i < ids.length; i += 80) {
+      for (const u of (await L.rest('users?select=id,name&id=in.(' + ids.slice(i, i + 80).map(enc).join(',') + ')')) || []) names[u.id] = u.name;
+    }
+    const messages = (direct || []).map(n => ({
+      id: n.id, user_id: n.user_id, name: names[n.user_id] || null, title: n.title, body: n.body,
+      sent_at: when(n), read: !!n.read, read_at: iso(n.read_at), emailed_at: iso(n.emailed_at), pushed_at: iso(n.pushed_at),
+    })).sort((a, b) => (b.sent_at || '').localeCompare(a.sent_at || ''));
+    // An announcement is one row per person: rows with the same text sent within 10 minutes are one announcement.
+    const groups = [];
+    for (const n of [...(announced || [])].sort((a, b) => (when(b) || '').localeCompare(when(a) || ''))) {
+      const t = new Date(when(n) || 0).getTime();
+      const g = groups.find(x => x.title === n.title && x.body === n.body && x.oldest - t <= 10 * 60 * 1000);
+      if (g) { g.oldest = t; g.recipients += 1; if (n.read) g.read += 1; }
+      else groups.push({ id: n.id, title: n.title, body: n.body, sent_at: when(n), oldest: t, recipients: 1, read: n.read ? 1 : 0 });
+    }
+    return { ok: true, messages, announcements: groups.map(({ oldest, ...g }) => g) };
+  },
 };
 
 async function handler(req, res) {

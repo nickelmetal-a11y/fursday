@@ -10,6 +10,7 @@ const NOTIFICATION_TYPES = {
   booking_cancelled: { icon: 'close', tone: 'danger' },
   review_received: { icon: 'star', tone: 'warning' },
   message_received: { icon: 'message', tone: 'info' },
+  admin_message: { icon: 'megaphone', tone: 'info' },
   walk_proof: { icon: 'camera', tone: null },
   referral_bonus: { icon: 'gift', tone: null },
   schedule_proposed: { icon: 'calendar', tone: null },

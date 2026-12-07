@@ -3,6 +3,13 @@ import { supabase } from './supabase';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { A, Field, Notice, SectionHeader } from './AdminUI';
+import { DirectMessage, SentMessages } from './AdminDirectMessage';
+
+const VIEWS = [
+  { id: 'group', label: 'Group message' },
+  { id: 'person', label: 'One person' },
+  { id: 'sent', label: 'Sent messages' },
+];
 
 const AUDIENCES = [
   { id: 'sitters', label: 'All active hosts' },
@@ -22,6 +29,7 @@ export default function AdminBroadcast() {
   const [sending, setSending] = useState(false);
   const [msg, setMsg] = useState(null);
   const [confirming, setConfirming] = useState(false);
+  const [view, setView] = useState('group');
 
   useEffect(() => {
     (async () => {
@@ -59,7 +67,17 @@ export default function AdminBroadcast() {
 
   const ready = title.trim().length >= 3 && body.trim().length >= 5 && recipients.length > 0;
 
+  const switcher = (
+    <div role="group" aria-label="Message type" style={A.row(6)}>
+      {VIEWS.map(v => <button key={v.id} aria-pressed={view === v.id} onClick={() => setView(v.id)} style={ui.chip(view === v.id)}>{v.label}</button>)}
+    </div>
+  );
+  if (view === 'person') return <div style={A.stack(16)}>{switcher}<DirectMessage users={users} sitters={sitters} cities={cities} onSeeReceipts={() => setView('sent')} /></div>;
+  if (view === 'sent') return <div style={A.stack(16)}>{switcher}<SentMessages /></div>;
+
   return (
+    <div style={A.stack(16)}>
+    {switcher}
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
       <section style={{ ...ui.card, flex: '1 1 360px', maxWidth: 620, ...A.stack(14) }}>
         <SectionHeader title="Send an announcement" subtitle="Appears in the app's notification bell. Use it for new features, holiday hours, weather warnings, or policy changes." />
@@ -109,6 +127,7 @@ export default function AdminBroadcast() {
           </div>
         </div>
       </aside>
+    </div>
     </div>
   );
 }

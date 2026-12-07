@@ -119,6 +119,9 @@ Hosts climb a ladder, shown on their Earnings screen ("Your journey") and as bad
 ## 3b5. Founding Hosts (timed commission)
 Early hosts pay less commission for 3 months, then the normal 15%. Batch 1 is the first 10 hosts at 0%, batch 2 is the next 10 at 5%. In Admin -> Hosts open a host and press **Make Founding Host**: it picks the first batch with a free slot, copies the rate and end date onto the host (3 months from that day) and tells them. The host's Earnings screen shows "Founding Host: 5% commission until 10 Mar 2027", and after that date a note that the standard 15% applies. Each booking keeps the rate it was made with. A host whose period has ended still uses up their slot; **Remove Founding** frees it. Change the slots, rates and months in Admin -> Settings -> Founding Hosts (applies to hosts you grant afterwards). Needs migration 052 run once in Supabase.
 
+## 3b6. Messages (Admin -> Messages)
+Three views. **Group message** sends an announcement to all hosts, all parents or everyone (optionally one city). **One person** finds someone by name and sends them a message: it lands in their notification bell and banner and, by their own settings, as an email and a phone alert. After sending you see what was delivered (for example "email: they turned emails off"). **Sent messages** lists every message with In app / Email / Phone alert receipts and "Not read yet" or "Read <time>" (read means they tapped it in the bell), plus each group announcement with how many people it reached and how many read it. No SQL needed.
+
 ## 3c. Public pages (for Razorpay and visitors)
 `app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
 
