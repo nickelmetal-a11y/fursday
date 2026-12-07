@@ -11,6 +11,10 @@
     }
   ],
   "rewrites": [
-    { "source": "/s/:slug", "destination": "/index.html" }
+    { "source": "/s/:slug", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/terms.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/refund", "destination": "/refund.html" },
+    { "source": "/contact", "destination": "/contact.html" }
   ]
 }

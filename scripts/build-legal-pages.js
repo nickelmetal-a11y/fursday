@@ -1,0 +1,76 @@
+// Writes public/terms.html, privacy.html, refund.html and contact.html from the
+// same text the app shows (src/TermsAndConditions.js and src/PrivacyPolicy.js),
+// so the public pages Razorpay reviews can never drift from the in-app ones.
+// Run: node scripts/build-legal-pages.js
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const OPERATOR = 'Leela Mathur';
+const UPDATED = '7 December 2026';
+
+function sectionsOf(file) {
+  const src = fs.readFileSync(path.join(root, 'src', file), 'utf8');
+  const start = src.indexOf('const SECTIONS = [');
+  const end = src.indexOf('\n];', start);
+  return eval('(' + src.slice(start + 'const SECTIONS = '.length, end + 2) + ')');
+}
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const paragraphs = text => text.split('\n\n').map(p => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('\n');
+const sectionHtml = s => '<h2>' + esc(s.title) + '</h2>\n' + paragraphs(s.content);
+
+const page = (title, body) => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} | Fursday</title>
+<style>
+  body { margin: 0; background: #FBF8F3; color: #14254A; font: 16px/1.7 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  header a { color: #14254A; font-weight: 700; text-decoration: none; }
+  h1 { font-size: 28px; margin: 24px 0 4px; }
+  h2 { font-size: 18px; margin: 28px 0 4px; }
+  .meta { color: #5b6477; font-size: 14px; margin-bottom: 8px; }
+  nav { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e5dfd3; font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  nav a { color: #14254A; }
+</style>
+</head>
+<body>
+<main>
+<header><a href="/">Fursday</a></header>
+<h1>${title}</h1>
+<div class="meta">Last updated: ${UPDATED}. Fursday is operated by ${OPERATOR}, India.</div>
+${body}
+<nav>
+  <a href="/terms">Terms and Conditions</a>
+  <a href="/privacy">Privacy Policy</a>
+  <a href="/refund">Refund and Cancellation</a>
+  <a href="/contact">Contact</a>
+</nav>
+</main>
+</body>
+</html>
+`;
+
+const terms = sectionsOf('TermsAndConditions.js');
+const privacy = sectionsOf('PrivacyPolicy.js');
+const cancellation = terms.find(s => /cancellation/i.test(s.title));
+const payments = terms.find(s => /payments/i.test(s.title));
+
+const pages = {
+  'terms.html': page('Terms and Conditions', terms.map(sectionHtml).join('\n')),
+  'privacy.html': page('Privacy Policy', privacy.map(sectionHtml).join('\n')),
+  'refund.html': page('Refund and Cancellation Policy', [cancellation, payments].map(sectionHtml).join('\n')),
+  'contact.html': page('Contact Us', `<p>Fursday is a pet care marketplace connecting pet parents with independent hosts. It is operated by ${OPERATOR}, India.</p>
+<h2>Support</h2>
+<p>Email: <a href="mailto:support@fursday.in">support@fursday.in</a><br>For bookings, payments, refunds and account help.</p>
+<h2>Grievance Officer</h2>
+<p>Grievance Officer: Neha<br>Email: <a href="mailto:support@fursday.in">support@fursday.in</a><br>We acknowledge complaints within 24 hours and resolve them within 15 days.</p>
+<h2>Website</h2>
+<p><a href="https://app.fursday.in">https://app.fursday.in</a></p>`),
+};
+
+for (const [name, html] of Object.entries(pages)) fs.writeFileSync(path.join(root, 'public', name), html);
+console.log('Wrote ' + Object.keys(pages).join(', '));
