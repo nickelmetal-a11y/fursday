@@ -158,7 +158,8 @@ describe('AdminPanel sitter actions', () => {
       status: 'pending',
       users: { name: 'Priya' },
       cities: { name: 'Gurgaon' },
-      sitter_services: [],
+      sitter_services: [{ service_type: 'walk30', price_paise: 30000, is_active: true }],
+      profile_photo_url: 'priya.jpg', bio: 'Ten years of looking after dogs.', base_area: 'Baner',
       created_at: new Date().toISOString(),
     }];
     global.__pii = [{ sitter_id: 'sitter-profile-9', aadhaar_number: '123412341234', upi_id: 'priya@upi' }];
@@ -181,7 +182,7 @@ describe('AdminPanel sitter actions', () => {
     }];
     global.__pii = [];
     await signIn();
-    expect(await screen.findByText(/No Aadhaar submitted/)).toBeInTheDocument();
+    expect(await screen.findByText('Aadhaar number')).toBeInTheDocument();
     expect(screen.getByText('Approve').closest('button')).toBeDisabled();
   });
 

@@ -125,16 +125,17 @@ describe('phone verification', () => {
 
   test('admin: the pending queue warns about an unverified phone without blocking approval', async () => {
     db.signInAs(IDS.admin);
-    const pending = db.rows('sitter_profiles', { id: IDS.vikram }).map(s => ({ ...s, users: { name: 'Vikram' }, aadhaar_number: '123412341234' }));
+    const pending = db.rows('sitter_profiles', { id: IDS.vikram }).map(s => ({ ...s, users: { name: 'Vikram' }, aadhaar_number: '123412341234', upi_id: 'v@upi', sitter_services: [{ service_type: 'walk30', price_paise: 35000, is_active: true }], profile_photo_url: 'v.jpg', base_area: 'Baner', headline: 'Calm walks', experience_text: '3 years' }));
     const view = render(<PendingQueue sitters={pending} actions={{ approve: jest.fn(), requestChanges: jest.fn(), reject: jest.fn() }} />);
-    expect(await screen.findByText(/Phone not verified yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/9 of 10 done/)).toBeInTheDocument();
+    expect(screen.queryByText('Phone verified', { exact: true })).toBeNull();
     expect(screen.getByRole('button', { name: /Approve/ })).toBeEnabled();
     view.unmount();
 
     db.one('users', { id: IDS.vikramUser }).phone_verified_at = new Date().toISOString();
     render(<PendingQueue sitters={pending} actions={{ approve: jest.fn(), requestChanges: jest.fn(), reject: jest.fn() }} />);
     expect(await screen.findByText('Phone verified')).toBeInTheDocument();
-    expect(screen.queryByText(/Phone not verified yet/)).toBeNull();
+    expect(screen.getByText(/10 of 10 done/)).toBeInTheDocument();
   });
 });
 

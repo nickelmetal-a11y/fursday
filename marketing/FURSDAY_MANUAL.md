@@ -88,6 +88,18 @@ Database changes are in `supabase/migrations/` (latest is **048**, next is **049
 
 ---
 
+## 3b. Host approval checklist (Admin → Pending or Hosts)
+1. A new host signs up and lands in **Pending**.
+2. Open their card. The **Checklist** shows each item as done or missing. Required: profile photo, bio, Aadhaar number, UPI ID, a priced service, base area. Optional: phone verified, headline, experience, languages, home details and photos (boarding hosts).
+3. **Approve** stays disabled until all required items are done.
+4. If something is missing, click **Request missing items**. The message is prefilled; edit it if you like. The host gets an in-app alert and an email, sees the reason on their Edit Profile screen, and the status becomes **Needs changes**.
+5. When the host fixes it and resubmits, review again and approve.
+6. In **Hosts**, use the "Missing required details" filter to list every host with gaps; the "N missing" badge shows the count.
+No ID-document photo is collected today, only the Aadhaar number.
+
+## 3c. Public pages (for Razorpay and visitors)
+`app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
+
 ## 4. Money flow in one line
 Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15% (0% for the first 20 Founding hosts), fixed per booking by migration 040.
 

@@ -6,6 +6,7 @@ import { sitterScorecard } from './adminInsights';
 import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled } from './auditService';
 import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
 import { cancelForFursday } from './AdminBookings';
+import { hostChecklist, missingRequired, missingAll, requestText } from './hostChecklist';
 import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
   SectionHeader, KpiTile, rsPaise, fmtDate, fmtDateTime, serviceLabel, humanize, updateById
@@ -57,7 +58,9 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
 
   const approve = async (id) => {
     const user = await currentAdmin();
-    if (!sitters.find(s => s.id === id)?.aadhaar_number) { showMsg('Aadhaar is required before approval. Use "Needs changes" to ask for it.', 'error'); return; }
+    const host = sitters.find(s => s.id === id);
+    const missing = host ? missingRequired(hostChecklist(host, null)) : [];
+    if (missing.length) { showMsg('Cannot approve yet. Missing: ' + missing.map(i => i.label).join(', ') + '. Use "Request missing items" to ask the host.', 'error'); return; }
     const now = new Date().toISOString();
     let { error } = await saveHost(id, { status: 'active', aadhaar_verified: true, approved_at: now, aadhaar_verified_at: now });
     // Before migration 032 the two date columns don't exist yet; approve without them.
@@ -72,8 +75,8 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
-  const requestChanges = async (id) => {
-    const notes = window.prompt('What does this host need to fix before re-review?');
+  const requestChanges = async (id, suggested = '') => {
+    const notes = window.prompt('What does this host need to fix before re-review?', suggested);
     if (!notes) return;
     const user = await currentAdmin();
     const { error } = await saveHost(id, { status: 'needs_changes', review_notes: notes });
@@ -163,6 +166,33 @@ const Avatar = ({ sitter, size = 48 }) => (sitter.profile_photo_url
 
 const chipStyle = (tone) => ({ ...ui.badge(tone), fontSize: font.sm, padding: '5px 10px', borderRadius: radius.sm });
 
+const isReady = (s) => missingRequired(hostChecklist(s, null)).length === 0;
+
+// Every checklist item as a tick or cross, with a button that sends the host
+// one message listing exactly what is missing.
+function ChecklistPanel({ sitter: s, phoneVerifiedAt, actions }) {
+  const items = hostChecklist(s, phoneVerifiedAt);
+  const gaps = missingAll(items);
+  const required = missingRequired(items);
+  return (
+    <div style={{ background: color.bg, borderRadius: radius.md, padding: '10px 12px' }}>
+      <div style={{ fontSize: font.sm, fontWeight: 700, marginBottom: 6 }}>
+        Checklist: {items.length - gaps.length} of {items.length} done{required.length ? ' · ' + required.length + ' required missing' : ''}
+      </div>
+      <div style={A.row(6)}>
+        {items.map(i => (
+          <span key={i.id} style={chipStyle(i.done ? 'success' : i.required ? 'danger' : 'warning')}>
+            <Icon name={i.done ? 'check' : 'alert'} size={13} /> {i.label}{i.required ? '' : ' (optional)'}
+          </span>
+        ))}
+      </div>
+      {gaps.length > 0 && (
+        <button onClick={() => actions.requestChanges(s.id, requestText(items))} style={{ ...A.small, marginTop: 10 }}>Request missing items</button>
+      )}
+    </div>
+  );
+}
+
 // ── Pending review queue ─────────────────────────────────────────────────────
 export function PendingQueue({ sitters, actions }) {
   const pending = sitters.filter(s => s.status === 'pending').sort((a, b) => (a.created_at > b.created_at ? 1 : -1));
@@ -188,12 +218,10 @@ export function PendingQueue({ sitters, actions }) {
               </div>
             </div>
             <div style={A.row(6)}>
-              {s.aadhaar_number
-                ? <span style={chipStyle('info')}><Icon name="shield" size={14} /> Aadhaar: {formatAadhaar(s.aadhaar_number)}</span>
-                : <span style={chipStyle('danger')}><Icon name="alert" size={14} /> No Aadhaar submitted. Ask for changes before approving.</span>}
+              {s.aadhaar_number && <span style={chipStyle('info')}><Icon name="shield" size={14} /> Aadhaar: {formatAadhaar(s.aadhaar_number)}</span>}
               {s.upi_id && <span style={chipStyle('success')}><Icon name="wallet" size={14} /> UPI: {s.upi_id}</span>}
-              {!phoneVerifiedAt(s) && <span style={chipStyle('warning')}><Icon name="alert" size={14} /> Phone not verified yet. Approval still works; ask them to verify in Settings.</span>}
             </div>
+            <ChecklistPanel sitter={s} phoneVerifiedAt={phoneVerifiedAt(s)} actions={actions} />
             {s.bio && <div style={{ fontSize: font.md, color: color.text, lineHeight: 1.6, padding: '10px 12px', background: color.bg, borderRadius: radius.md }}>{s.bio}</div>}
             {s.sitter_services?.length > 0 && (
               <div style={A.row(6)}>
@@ -203,8 +231,8 @@ export function PendingQueue({ sitters, actions }) {
             {(s.base_area || s.base_pincode) && <div style={A.muted}>Works from {[s.base_area, s.base_pincode].filter(Boolean).join(' ')} · up to {s.service_radius_km || 5} km</div>}
             <div style={{ fontSize: font.sm, color: color.faint }}>Applied: {new Date(s.created_at).toLocaleDateString('en-IN')}</div>
             <div style={A.row(8)}>
-              <button onClick={() => actions.approve(s.id)} disabled={!s.aadhaar_number} title={s.aadhaar_number ? '' : 'Aadhaar is required before approval'}
-                style={{ ...A.primary, flex: 2, minWidth: 140, ...(s.aadhaar_number ? null : A.disabled) }}>
+              <button onClick={() => actions.approve(s.id)} disabled={!isReady(s)} title={isReady(s) ? '' : 'Required checklist items are missing'}
+                style={{ ...A.primary, flex: 2, minWidth: 140, ...(isReady(s) ? null : A.disabled) }}>
                 <Icon name="check" size={18} />Approve
               </button>
               <button onClick={() => actions.requestChanges(s.id)} style={{ ...A.secondary, flex: 1, minWidth: 130 }}>Needs changes</button>
@@ -224,6 +252,7 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const [city, setCity] = useState('all');
+  const [details, setDetails] = useState('all');
   const [openId, setOpenId] = useState(null);
   const [suspending, setSuspending] = useState(null);
   const [suspendBusy, setSuspendBusy] = useState(false);
@@ -244,9 +273,10 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
   const filtered = sitters.filter(s => {
     if (status !== 'all' && s.status !== status) return false;
     if (city !== 'all' && s.cities?.name !== city) return false;
+    if (details === 'incomplete' && isReady(s)) return false;
     return !q || [s.users?.name, s.users?.phone, s.users?.email, s.upi_id].filter(Boolean).some(v => v.toLowerCase().includes(q));
   });
-  const paged = usePaged(filtered, 25, [q, status, city].join('|'));
+  const paged = usePaged(filtered, 25, [q, status, city, details].join('|'));
   const open = sitters.find(s => s.id === openId) || null;
   const phoneVerifiedAt = usePhoneVerified(open ? [open] : []);
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
@@ -260,6 +290,7 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
             <button onClick={stop(() => setOpenId(s.id))} style={{ background: 'none', border: 'none', padding: 0, fontSize: font.md, fontWeight: 600, color: color.navy, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>{s.users?.name || 'Unknown'}</button>
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top</Badge>}
             {s.is_founding_sitter && <Badge tone="navy" icon="award">Founding</Badge>}
+            {!isReady(s) && <Badge tone="danger" icon="alert">{missingRequired(hostChecklist(s, null)).length} missing</Badge>}
           </div>
           <div style={{ ...A.muted, fontSize: font.xs }}>{s.users?.phone || 'No phone'}</div>
         </div>
@@ -277,8 +308,8 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
     { key: 'actions', label: 'Actions', render: s => (
       <div style={{ ...A.row(6), flexWrap: 'nowrap' }}>
         {(s.status === 'pending' || s.status === 'needs_changes') && (
-          <button onClick={stop(() => actions.approve(s.id))} disabled={!s.aadhaar_number} title={s.aadhaar_number ? '' : 'Aadhaar is required before approval'}
-            style={{ ...A.smallPrimary, ...(s.aadhaar_number ? null : A.disabled) }}><Icon name="check" size={14} />Approve</button>
+          <button onClick={stop(() => actions.approve(s.id))} disabled={!isReady(s)} title={isReady(s) ? '' : 'Required checklist items are missing'}
+            style={{ ...A.smallPrimary, ...(isReady(s) ? null : A.disabled) }}><Icon name="check" size={14} />Approve</button>
         )}
         {s.status === 'pending' && <button onClick={stop(() => actions.requestChanges(s.id))} style={A.small}>Needs changes</button>}
         {(s.status === 'active' || s.status === 'suspended') && (
@@ -303,6 +334,10 @@ export default function SitterDirectory({ sitters, bookings, actions }) {
         <SearchBox label="Search hosts" value={query} onChange={setQuery} placeholder="Search name, phone, email or UPI" />
         <select aria-label="Filter hosts by status" value={status} onChange={e => setStatus(e.target.value)} style={A.select}>
           {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : humanize(s)}</option>)}
+        </select>
+        <select aria-label="Filter hosts by details" value={details} onChange={e => setDetails(e.target.value)} style={A.select}>
+          <option value="all">All details</option>
+          <option value="incomplete">Missing required details</option>
         </select>
         <select aria-label="Filter hosts by city" value={city} onChange={e => setCity(e.target.value)} style={A.select}>
           <option value="all">All cities</option>
@@ -358,7 +393,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
 
       <div style={A.row(8)}>
         {(s.status === 'pending' || s.status === 'needs_changes') && (
-          <button onClick={() => actions.approve(s.id)} disabled={!s.aadhaar_number} style={{ ...A.smallPrimary, ...(s.aadhaar_number ? null : A.disabled) }}><Icon name="check" size={14} />Approve</button>
+          <button onClick={() => actions.approve(s.id)} disabled={!isReady(s)} style={{ ...A.smallPrimary, ...(isReady(s) ? null : A.disabled) }}><Icon name="check" size={14} />Approve</button>
         )}
         {s.status === 'pending' && <button onClick={() => actions.requestChanges(s.id)} style={A.small}>Needs changes</button>}
         {(s.status === 'active' || s.status === 'suspended') && (
@@ -398,6 +433,11 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, bookings, act
         {s.bio && <p style={{ fontSize: font.md, color: color.text, lineHeight: 1.6, margin: '12px 0 0' }}>{s.bio}</p>}
         {!phoneVerifiedAt && <div style={{ marginTop: 12 }}><Notice tone="warning" icon="alert">This phone number has not been verified by SMS code. Ask the host to verify it in Settings.</Notice></div>}
         {s.review_notes && <div style={{ marginTop: 12 }}><Notice tone="warning" icon="alert">Last review note: {s.review_notes}</Notice></div>}
+      </section>
+
+      <section style={ui.card}>
+        <SectionHeader title="Checklist" subtitle="Required items must be done before approval." />
+        <ChecklistPanel sitter={s} phoneVerifiedAt={phoneVerifiedAt} actions={actions} />
       </section>
 
       <section style={ui.card}>
