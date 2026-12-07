@@ -149,8 +149,28 @@ function builder(tableName) {
   return api;
 }
 
+// Mirrors issue_credit_code (migration 049): a single-use personal promo code.
+let creditSeq = 0;
+function issueCreditCode(userId, rupees) {
+  const code = 'FRD' + String(++creditSeq).padStart(6, '0');
+  db.insert('promo_codes', { code, discount_percent: 0, discount_amount: rupees, max_uses: 1, times_used: 0, status: 'active', owner_user_id: userId });
+  return code;
+}
+
+// Mirrors trigger trg_reward_referrer (migration 049): the friend is rewarded once.
+function rewardReferrer(booking) {
+  if (booking.status !== 'completed' || booking.service_type === 'meet_greet') return;
+  const r = db.table('referrals').find(x => x.referred_user_id === booking.pet_parent_id && x.status === 'used');
+  if (!r) return;
+  const reward = Number(db.one('app_settings', { key: 'referral_reward_rs' })?.value || 100);
+  issueCreditCode(r.referrer_id, reward);
+  db.insert('referral_bonuses', { user_id: r.referrer_id, amount: reward, type: 'referral_reward', source_booking_id: booking.id, status: 'applied', applied_at: new Date().toISOString() });
+  r.status = 'rewarded';
+}
+
 // Mirrors trigger reviews_refresh_sitter_rating (migration 032).
 function afterWrite(table, row) {
+  if (table === 'bookings' && row) rewardReferrer(row);
   if (table !== 'reviews' || !row?.sitter_id) return;
   const list = db.rows('reviews', { sitter_id: row.sitter_id });
   const sp = db.one('sitter_profiles', { id: row.sitter_id });
@@ -183,25 +203,28 @@ const defaultRpcs = {
   preview_promo: ({ p_code, p_amount_rupees }) => {
     const p = db.table('promo_codes').find(x => x.code.toUpperCase() === String(p_code).toUpperCase() && x.status === 'active');
     if (!p) return { error: 'invalid' };
+    if (p.owner_user_id && p.owner_user_id !== currentUser?.id) return { error: 'invalid' };
+    if (p.max_uses != null && (p.times_used || 0) >= p.max_uses) return { error: 'exhausted' };
     if (currentUser && db.rows('promo_usage', { promo_id: p.id, user_id: currentUser.id }).length) return { error: 'already_used' };
     if (p.min_booking_amount && p_amount_rupees < p.min_booking_amount) return { error: 'min_amount', min_amount: p.min_booking_amount };
     let d = Math.max(p.discount_amount || 0, ((p.discount_percent || 0) * p_amount_rupees) / 100);
     if (p.max_discount_amount) d = Math.min(d, p.max_discount_amount);
     return { promo_id: p.id, code: p.code, discount: Math.round(Math.min(d, p_amount_rupees)) };
   },
-  // Mirrors apply_referral_code (migration 035).
+  // Mirrors apply_referral_code (migration 049).
   apply_referral_code: ({ p_code }) => {
     if (!currentUser) return { error: 'not_signed_in' };
     const r = db.table('referrals').find(x => String(x.referral_code).toUpperCase() === String(p_code || '').trim().toUpperCase());
     if (!r) return { error: 'invalid' };
     if (r.referrer_id === currentUser.id) return { error: 'own_code' };
     if (db.table('referrals').some(x => x.referred_user_id === currentUser.id)) return { error: 'already_referred' };
+    if (db.table('bookings').some(x => x.pet_parent_id === currentUser.id)) return { error: 'not_new' };
     const setting = (k, d) => Number(db.one('app_settings', { key: k })?.value || d);
-    const reward = setting('referral_reward_rs', 100), signup = setting('referral_signup_rs', 50);
+    const reward = setting('referral_reward_rs', 100), signup = setting('referral_signup_rs', 100);
     db.insert('referrals', { referrer_id: r.referrer_id, referred_user_id: currentUser.id, referral_code: r.referral_code + '-' + currentUser.id.slice(0, 6), status: 'used' });
-    db.insert('referral_bonuses', { user_id: r.referrer_id, amount: reward, type: 'referral_reward', status: 'pending' });
-    db.insert('referral_bonuses', { user_id: currentUser.id, amount: signup, type: 'signup_bonus', status: 'pending' });
-    return { ok: true, reward, signup };
+    const code = issueCreditCode(currentUser.id, signup);
+    db.insert('referral_bonuses', { user_id: currentUser.id, amount: signup, type: 'signup_bonus', status: 'applied', applied_at: new Date().toISOString() });
+    return { ok: true, reward, signup, code };
   },
   apply_promo_to_booking: ({ p_booking_id, p_code }) => {
     const b = db.one('bookings', { id: p_booking_id });

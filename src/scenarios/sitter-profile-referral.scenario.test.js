@@ -1,7 +1,7 @@
 // Sitter service area, availability calendar, richer profile and the referral
 // programme, played against the in-memory database (src/testing/fakeSupabase.js).
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
-import { db } from '../testing/fakeSupabase';
+import { db, supabase } from '../testing/fakeSupabase';
 import { buildSeed, buildPuneSeed, IDS } from '../testing/seed';
 import SitterEditProfile from '../SitterEditProfile';
 import SitterOnboarding from '../SitterOnboarding';
@@ -295,17 +295,21 @@ describe('Referral programme', () => {
     expect(db.rows('referrals', { referrer_id: IDS.ananya })).toHaveLength(1);
   });
 
-  test('RF2: a friend applies the code; both pending credits are created and shown to each side', async () => {
+  test('RF2: a friend applies the code; the new person gets a Rs.100 code at once, the friend is rewarded after the first completed booking', async () => {
     db.insert('referrals', { referrer_id: IDS.ananya, referral_code: 'FURANA12', status: 'active', referred_user_id: null });
+    const bookings = db.table('bookings');
+    for (let i = bookings.length - 1; i >= 0; i--) if (bookings[i].pet_parent_id === IDS.rohit) bookings.splice(i, 1);
     db.signInAs(IDS.rohit);
     render(<ReferralScreen onBack={jest.fn()} />);
     await screen.findByTestId('referral-code');
     fireEvent.change(screen.getByLabelText(/Friend's code/), { target: { value: ' furana12 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByText('Code applied. Your Rs.50 credit unlocks after your first completed booking.')).toBeInTheDocument();
+    expect(await screen.findByText('Code applied. Rs.100 off your first booking is added and applies automatically at checkout.')).toBeInTheDocument();
 
-    expect(db.rows('referral_bonuses', { user_id: IDS.ananya })).toEqual([expect.objectContaining({ amount: 100, type: 'referral_reward', status: 'pending' })]);
-    expect(db.rows('referral_bonuses', { user_id: IDS.rohit })).toEqual([expect.objectContaining({ amount: 50, type: 'signup_bonus', status: 'pending' })]);
+    expect(db.rows('referral_bonuses', { user_id: IDS.ananya })).toEqual([]);
+    expect(db.rows('referral_bonuses', { user_id: IDS.rohit })).toEqual([expect.objectContaining({ amount: 100, type: 'signup_bonus', status: 'applied' })]);
+    expect(db.rows('promo_codes', { owner_user_id: IDS.rohit })).toEqual([expect.objectContaining({ discount_amount: 100, max_uses: 1, status: 'active' })]);
+    expect(db.rows('promo_codes', { owner_user_id: IDS.ananya })).toEqual([]);
     expect(await screen.findByText("You joined with a friend's code.")).toBeInTheDocument();
     expect(screen.getByText('Welcome credit')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Friend's code/)).toBeNull();
@@ -316,8 +320,28 @@ describe('Referral programme', () => {
     expect((await screen.findByTestId('referral-code')).textContent).toBe('FURANA12');
     expect(screen.getByText('Friends who used your code (1)')).toBeInTheDocument();
     expect(screen.getByText('Rohit V.')).toBeInTheDocument();
-    expect(screen.getByText('Friend joined')).toBeInTheDocument();
-    expect(screen.getAllByText('Rs.100').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Friend joined')).toBeNull();
+    cleanup();
+
+    db.insert('bookings', { id: 'bk-rohit-1', pet_parent_id: IDS.rohit, sitter_id: IDS.priya, service_type: 'walk30', status: 'confirmed' });
+    await supabase.from('bookings').update({ status: 'completed' }).eq('id', 'bk-rohit-1');
+    expect(db.rows('referral_bonuses', { user_id: IDS.ananya })).toEqual([expect.objectContaining({ amount: 100, type: 'referral_reward', status: 'applied', source_booking_id: 'bk-rohit-1' })]);
+    expect(db.rows('promo_codes', { owner_user_id: IDS.ananya })).toEqual([expect.objectContaining({ discount_amount: 100, max_uses: 1 })]);
+    db.insert('bookings', { id: 'bk-rohit-2', pet_parent_id: IDS.rohit, sitter_id: IDS.priya, service_type: 'walk30', status: 'confirmed' });
+    await supabase.from('bookings').update({ status: 'completed' }).eq('id', 'bk-rohit-2');
+    expect(db.rows('referral_bonuses', { user_id: IDS.ananya })).toHaveLength(1);
+  });
+
+  test('RF2b: a personal referral code only works for its owner, and only people without bookings can join', async () => {
+    db.insert('promo_codes', { code: 'FRD000900', discount_percent: 0, discount_amount: 100, max_uses: 1, times_used: 0, status: 'active', owner_user_id: IDS.rohit });
+    db.signInAs(IDS.meera);
+    expect((await supabase.rpc('preview_promo', { p_code: 'FRD000900', p_amount_rupees: 400 })).data).toEqual({ error: 'invalid' });
+    db.signInAs(IDS.rohit);
+    expect((await supabase.rpc('preview_promo', { p_code: 'FRD000900', p_amount_rupees: 400 })).data).toMatchObject({ discount: 100 });
+
+    db.insert('referrals', { referrer_id: IDS.ananya, referral_code: 'FURANA12', status: 'active', referred_user_id: null });
+    db.signInAs(IDS.meera);
+    expect((await supabase.rpc('apply_referral_code', { p_code: 'FURANA12' })).data).toEqual({ error: 'not_new' });
   });
 
   test('RF3: invalid, own and already-used codes each get a clear message and create no credits', async () => {

@@ -37,6 +37,7 @@ const APPLY_ERRORS = {
   own_code: 'referral_errOwn',
   already_referred: 'referral_errAlready',
   not_signed_in: 'referral_errSignedOut',
+  not_new: 'referral_errNotNew',
 };
 
 export default function ReferralScreen({ onBack }) {

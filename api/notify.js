@@ -28,6 +28,7 @@ const EMAIL_TYPES = new Set([
   'payout_ready', 'payout_marked', 'tip_received',
   'sitter_approved', 'sitter_needs_changes', 'job_failed', 'email_test',
   'welcome_parent', 'host_application_received',
+  'onboarding_parent_1', 'onboarding_parent_2', 'onboarding_parent_3', 'onboarding_host_1', 'onboarding_host_2', 'onboarding_host_3',
 ]);
 // At most one email per conversation per hour; the push still goes out.
 const MESSAGE_TYPES = new Set(['message_received', 'conversation_message']);
@@ -94,6 +95,79 @@ const WELCOME = {
   }),
 };
 
+// Reminders for people who started signing up and stopped. Three emails over three days,
+// sent from hello@fursday.in by the hourly sweep (api/payments onboardingNudges).
+const firstName = (name) => (name && !String(name).includes('@') ? String(name).trim().split(/\s+/)[0] : '');
+const NUDGE_FOOTER = 'You get this because you started signing up for Fursday. Turn these emails off any time in the app: Account, then Email notifications.';
+const NUDGE = {
+  onboarding_parent_1: (name) => ({
+    subject: 'Finish setting up Fursday, it takes a minute',
+    title: 'Hi ' + (firstName(name) || 'there') + ', your Fursday account is almost ready',
+    intro: 'You started signing up but did not finish. Pick up right where you left off.',
+    points: [
+      ['One minute', 'Add your name and your pet. That is all hosts need to start helping you.'],
+      ['Verified hosts near you', 'Every host is checked before they are shown to you, and your card is only held until the host accepts.'],
+    ],
+    cta: 'Finish my setup', footer: NUDGE_FOOTER,
+    hi: ['आपका Fursday अकाउंट लगभग तैयार है।', 'अपना नाम और पालतू जानवर जोड़ें, बस इतना ही।'],
+  }),
+  onboarding_parent_2: (name) => ({
+    subject: 'Your pet\'s next walk or stay is a few taps away',
+    title: (firstName(name) ? firstName(name) + ', ' : '') + 'trusted care for your pet is waiting',
+    intro: 'Walks, daycare and boarding with hosts who are checked before they go live.',
+    points: [
+      ['Rs.100 off your first booking', 'Have a friend on Fursday? Enter their code under Account, then Refer and earn, and Rs.100 comes off your first booking.'],
+      ['You stay in control', 'Message hosts before you book. Cancel up to 72 hours before for a full refund.'],
+    ],
+    cta: 'Finish my setup', footer: NUDGE_FOOTER,
+    hi: ['आपके पालतू के लिए भरोसेमंद देखभाल तैयार है।', 'दोस्त का कोड डालें, पहली बुकिंग पर Rs.100 की छूट।'],
+  }),
+  onboarding_parent_3: (name) => ({
+    subject: 'Last reminder: finish your Fursday profile',
+    title: (firstName(name) ? firstName(name) + ', ' : '') + 'this is our last reminder',
+    intro: 'We will not email again about this. Your account is saved, and finishing takes about a minute.',
+    points: [
+      ['Why now', 'Hosts get booked up, especially on weekends and holidays. A finished profile lets you request one the moment you need care.'],
+    ],
+    cta: 'Finish my setup', footer: NUDGE_FOOTER,
+    hi: ['यह आखिरी रिमाइंडर है। आपका अकाउंट सुरक्षित है, पूरा करने में एक मिनट लगेगा।'],
+  }),
+  onboarding_host_1: (name) => ({
+    subject: 'You were close to becoming a Fursday host',
+    title: 'Hi ' + (firstName(name) || 'there') + ', your host profile is saved',
+    intro: 'You started applying to be a host. Your progress is saved, so you can finish in a few minutes.',
+    points: [
+      ['Earn doing something you enjoy', 'You keep 85% of every booking, and tips are 100% yours. Hosts set their own prices and days.'],
+      ['Pets near you need care', 'Pet parents in your area are looking for walkers and sitters right now.'],
+    ],
+    cta: 'Finish my application', footer: NUDGE_FOOTER,
+    hi: ['आपकी होस्ट प्रोफ़ाइल सेव है। कुछ ही मिनटों में पूरा करें।', 'हर बुकिंग का 85% आपका, टिप 100% आपकी।'],
+  }),
+  onboarding_host_2: (name) => ({
+    subject: 'Pet parents near you are waiting for hosts',
+    title: (firstName(name) ? firstName(name) + ', ' : '') + 'every week you wait, bookings go to someone else',
+    intro: 'Hosts who finish early get the first requests in their area.',
+    points: [
+      ['Money left on the table', 'Each walk or stay you could have taken goes to another host. Finishing takes a few minutes.'],
+      ['Time with pets', 'Walks, daycare and stays on your own schedule, with the parent\'s 4-digit code and a report for every job.'],
+      ['What is left', 'Photo, ID number, UPI for payouts, your services and prices. We review within 1 to 2 working days.'],
+    ],
+    cta: 'Finish my application', footer: NUDGE_FOOTER,
+    hi: ['जो होस्ट जल्दी पूरा करते हैं उन्हें अपने इलाके की पहली रिक्वेस्ट मिलती हैं।', 'फ़ोटो, आईडी नंबर, पेआउट के लिए UPI और सेवाएँ भरना बाकी है।'],
+  }),
+  onboarding_host_3: (name) => ({
+    subject: 'Last reminder: do not leave the money and the pet cuddles behind',
+    title: (firstName(name) ? firstName(name) + ', ' : '') + 'this is our last reminder',
+    intro: 'We will not email again about this. Your application is saved whenever you are ready.',
+    points: [
+      ['What you are leaving behind', 'Income from walks and stays you could be doing, and the company of the pets who would have been yours to look after.'],
+      ['Founding Host spots', 'Founding Hosts (0% commission) are limited to our first 20 hosts and granted by us. Finish your application to be considered.'],
+    ],
+    cta: 'Finish my application', footer: NUDGE_FOOTER,
+    hi: ['यह आखिरी रिमाइंडर है। आप जब चाहें, आपका आवेदन सेव है।', 'पहले 20 फाउंडिंग होस्ट के लिए 0% कमीशन।'],
+  }),
+};
+
 function welcomeHtml(t) {
   const row = ([head, text]) => '<tr><td style="padding:0 0 14px"><div style="font-size:14px;font-weight:700;color:#15192a;margin:0 0 3px">' + esc(head) + '</div>'
     + '<div style="font-size:14px;line-height:1.6;color:#2b3145">' + esc(text) + '</div></td></tr>';
@@ -103,12 +177,12 @@ function welcomeHtml(t) {
     + '<h1 style="font-size:20px;line-height:1.35;margin:0 0 8px">' + esc(t.title) + '</h1>'
     + '<p style="font-size:15px;line-height:1.6;color:#2b3145;margin:0 0 18px">' + esc(t.intro) + '</p>'
     + '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%">' + t.points.map(row).join('') + '</table>'
-    + '<a href="' + APP_URL + '" style="display:inline-block;margin-top:6px;background:#1f2a5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:12px">Open Fursday</a>'
+    + '<a href="' + APP_URL + '" style="display:inline-block;margin-top:6px;background:#1f2a5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:12px">' + esc(t.cta || 'Open Fursday') + '</a>'
     + '<div style="margin-top:24px;padding:14px 16px;background:#fbf8f3;border-radius:12px;font-size:14px;line-height:1.7;color:#2b3145">' + t.hi.map(esc).join('<br>') + '</div>'
     + '<p style="font-size:13px;line-height:1.6;color:#5b6275;margin:20px 0 0">Questions? Just reply to this email or write to support@fursday.in.'
     + (t.grievance ? ' Complaints can also go to our Grievance Officer at grievance@fursday.in.' : '') + '</p>'
     + '</div>'
-    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">You get this email because you joined Fursday.</div>'
+    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">' + esc(t.footer || 'You get this email because you joined Fursday.') + '</div>'
     + '</div>';
 }
 
@@ -140,7 +214,7 @@ async function sendEmail(n) {
   if ((lastHour || []).length >= EMAILS_PER_HOUR) return 'throttled';
   if (!(await claim(n, 'emailed_at'))) return 'already';
   try {
-    const w = WELCOME[n.type] && WELCOME[n.type](user.name);
+    const w = (WELCOME[n.type] || NUDGE[n.type]) && (WELCOME[n.type] || NUDGE[n.type])(user.name);
     const email = w
       ? { from: WELCOME_FROM, subject: w.subject, html: welcomeHtml(w), text: welcomeText(w) }
       : { from: FROM, subject: String(n.title || 'Fursday').slice(0, 150), html: emailHtml(n, user.name), text: [n.title, n.body, APP_URL].filter(Boolean).join('\n\n') };
@@ -289,4 +363,5 @@ module.exports = handler;
 module.exports.deliver = deliver;
 module.exports.EMAIL_TYPES = EMAIL_TYPES;
 module.exports.WELCOME = WELCOME;
+module.exports.NUDGE = NUDGE;
 module.exports.welcomeHtml = welcomeHtml;

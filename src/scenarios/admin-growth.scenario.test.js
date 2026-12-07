@@ -28,15 +28,25 @@ async function openAdmin() {
 // Rohit signs up with Ananya's code through the real redemption RPC.
 async function rohitRedeemsAnanyasCode() {
   db.insert('referrals', { id: 'ref-code', referrer_id: IDS.ananya, referral_code: 'ANANYA50', status: 'active' });
+  const bookings = db.table('bookings');
+  for (let i = bookings.length - 1; i >= 0; i--) if (bookings[i].pet_parent_id === IDS.rohit) bookings.splice(i, 1);
   db.signInAs(IDS.rohit);
   const { data } = await supabase.rpc('apply_referral_code', { p_code: 'ananya50' });
   db.signInAs(IDS.admin);
   return data;
 }
 
+// Referrals made before migration 049 left two pending credits for the admin to apply by hand.
+function legacyPendingReferral() {
+  db.insert('referrals', { id: 'ref-code', referrer_id: IDS.ananya, referral_code: 'ANANYA50', status: 'active' });
+  db.insert('referrals', { referrer_id: IDS.ananya, referred_user_id: IDS.rohit, referral_code: 'ANANYA50-u-rohit', status: 'rewarded', used_at: new Date().toISOString() });
+  db.insert('referral_bonuses', { user_id: IDS.ananya, amount: 100, type: 'referral_reward', status: 'pending' });
+  db.insert('referral_bonuses', { user_id: IDS.rohit, amount: 50, type: 'signup_bonus', status: 'pending' });
+}
+
 describe('Admin: referrals', () => {
   test('G1: Referrals lists used referrals and pending credits; "Mark applied" applies one and tells the person', async () => {
-    await rohitRedeemsAnanyasCode();
+    legacyPendingReferral();
     render(<AdminReferrals />);
 
     const used = await screen.findByRole('table', { name: 'Referrals used' });

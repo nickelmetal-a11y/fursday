@@ -97,6 +97,10 @@ Database changes are in `supabase/migrations/` (latest is **048**, next is **049
 6. In **Hosts**, use the "Missing required details" filter to list every host with gaps; the "N missing" badge shows the count.
 No ID-document photo is collected today, only the Aadhaar number.
 
+## 3b2. Referrals (Rs.100 each) and reminder emails
+- **Referral:** a member shares their code (Account → Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin → Settings. Needs migration 049 run in Supabase once.
+- **Reminder emails:** three emails, about a day apart, from hello@fursday.in to anyone who started signing up and stopped (parents who never added a name, hosts left on draft). Sent by the hourly money job. Stops when they finish, switch emails off, or after the third.
+
 ## 3c. Public pages (for Razorpay and visitors)
 `app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
 

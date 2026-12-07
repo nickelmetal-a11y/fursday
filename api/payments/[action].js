@@ -240,6 +240,45 @@ async function verifyTip(b, body) {
   return tipResult(await addTip(b, amount, paymentId, L.gatewayMode(L.razorpayKeys())), amount);
 }
 
+// People who started signing up and stopped get three emails from hello@fursday.in,
+// about a day apart. Parents are accounts that never added a name; hosts are drafts.
+// Step N goes out once the signup is N days old (and only within 30h of that, so old
+// abandoned signups are not mailed all at once), at least 20h after the previous one.
+const NUDGE_DAY = 24 * L.HOUR, NUDGE_WINDOW = 30 * L.HOUR, NUDGE_GAP = 20 * L.HOUR;
+const NUDGE_COPY = {
+  parent: ['Finish setting up Fursday', 'Your pet is waiting. Add your name and pet to start booking.'],
+  host: ['Finish your host application', 'Your progress is saved. A few minutes and you can start earning.'],
+};
+const sentAt = (v) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : v + 'Z').getTime();
+
+async function onboardingNudges(now) {
+  const q = encodeURIComponent;
+  const recent = q(new Date(now - 5 * NUDGE_DAY).toISOString());
+  const people = [];
+  for (const d of await L.rest('sitter_profiles?select=user_id,created_at&status=eq.draft&created_at=gte.' + recent) || []) {
+    people.push({ kind: 'host', userId: d.user_id, since: new Date(d.created_at).getTime() });
+  }
+  const fresh = (await L.rest('users?select=id,name,email,created_at,is_admin&created_at=gte.' + recent) || [])
+    .filter(u => !u.is_admin && u.email && !L.TEST_EMAIL.test(u.email) && (!(u.name || '').trim() || u.name.trim().toLowerCase() === u.email.toLowerCase()));
+  const hosts = new Set((fresh.length ? await L.rest('sitter_profiles?select=user_id&user_id=in.(' + fresh.map(u => u.id).join(',') + ')') : []).map(h => h.user_id));
+  for (const u of fresh) if (!hosts.has(u.id)) people.push({ kind: 'parent', userId: u.id, since: new Date(u.created_at).getTime() });
+
+  const sent = { parent: 0, host: 0 };
+  for (const p of people) {
+    const types = [1, 2, 3].map(n => 'onboarding_' + p.kind + '_' + n);
+    const prior = await L.rest('notifications?select=type,sent_at,created_at&user_id=eq.' + q(p.userId) + '&type=in.(' + types.join(',') + ')') || [];
+    const step = prior.length + 1;
+    if (step > 3) continue;
+    const age = now - p.since;
+    if (age < step * NUDGE_DAY || age >= step * NUDGE_DAY + NUDGE_WINDOW) continue;
+    const last = Math.max(0, ...prior.map(n => sentAt(n.sent_at || n.created_at)).filter(Number.isFinite));
+    if (last && now - last < NUDGE_GAP) continue;
+    await L.notify(p.userId, types[step - 1], NUDGE_COPY[p.kind][0], NUDGE_COPY[p.kind][1]);
+    sent[p.kind]++;
+  }
+  return sent;
+}
+
 const actions = {
   async 'create-order'(req, body) {
     const caller = await L.callerFrom(req);
@@ -530,6 +569,8 @@ const actions = {
         out.reminded++;
       }
     } catch (e) { out.errors.push('reminders: ' + e.message); }
+
+    try { out.nudged = await onboardingNudges(now); } catch (e) { out.errors.push('onboarding reminders: ' + e.message); }
 
     // Every run is kept (migration 041) so the admin sees when it last ran. While
     // runs have problems, the admins are told at most once a day.

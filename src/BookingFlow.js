@@ -388,6 +388,23 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, promoInput, appliedPromo]);
 
+  // A referral credit is a personal single-use promo code: fill it in so checkout applies it.
+  useEffect(() => {
+    if (initialPromoCode) return undefined;
+    let live = true;
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data } = await supabase.from('promo_codes').select('code, times_used, max_uses').eq('owner_user_id', user.id).eq('status', 'active').gte('valid_until', new Date().toISOString()).order('valid_until').limit(5);
+        const open = (data || []).find(p => p.max_uses == null || (p.times_used || 0) < p.max_uses);
+        if (live && open) { setPromoInput(c => c || open.code); autoApplyPromo.current = true; }
+      } catch { /* the credit is optional; checkout works without it */ }
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => { loadPets(); }, []);
 
   const loadPets = async () => {
