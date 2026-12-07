@@ -328,7 +328,7 @@ describe('C. Payment confirmation', () => {
     parent.unmount();
 
     render(<PaymentScreen onBack={jest.fn()} booking={{ id: 'c5', amount: 40000, ref: 'FUR-C5' }} />);
-    expect(await screen.findByText('Online payment is not switched on yet')).toBeInTheDocument();
+    expect(await screen.findByText('Online payment isn’t available yet')).toBeInTheDocument();
     expect(row('c5')).toMatchObject({ status: 'confirmed', payment_status: 'unpaid' });
     expect(row('c5').razorpay_order_id).toBeFalsy();
   });
