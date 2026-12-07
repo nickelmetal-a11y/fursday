@@ -5,6 +5,7 @@ import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
+import HostJourney from './HostJourney';
 import { payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -171,6 +172,8 @@ export default function SitterEarningsDashboard({ city, onBack }) {
 
       <div style={{ padding: 16 }}>
         {loadError && <div role="alert" style={{ background: color.dangerSoft, color: color.danger, borderRadius: radius.md, padding: '10px 14px', fontSize: font.sm, marginBottom: 12 }}>{tr('earn_loadError')}</div>}
+
+        <HostJourney />
 
         {isFoundingSitter && (
           <div style={{ background: color.saffronSoft, borderRadius: radius.md, padding: '10px 14px', fontSize: font.sm, fontWeight: 600, color: color.warning, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>

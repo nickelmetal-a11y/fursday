@@ -28,6 +28,7 @@ const EMAIL_TYPES = new Set([
   'payout_ready', 'payout_marked', 'tip_received',
   'sitter_approved', 'sitter_needs_changes', 'job_failed', 'email_test',
   'welcome_parent', 'host_application_received',
+  'milestone_reached', 'bonus_unlocked', 'bonus_paid',
   'onboarding_parent_1', 'onboarding_parent_2', 'onboarding_parent_3', 'onboarding_host_1', 'onboarding_host_2', 'onboarding_host_3',
 ]);
 // At most one email per conversation per hour; the push still goes out.

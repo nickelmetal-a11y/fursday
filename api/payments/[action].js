@@ -16,6 +16,7 @@
 // them captures the whole group (see capture in _lib.js); each booking is
 // still cancelled and refunded on its own, for its own share.
 const L = require('./_lib');
+const { hostMilestones } = require('./_milestones');
 
 const SVC = { walk30: 'walk', walk60: 'walk', boarding: 'boarding stay', daycare: 'daycare', dropin: 'visit', housesit: 'house sit', meet_greet: 'meet & greet' };
 
@@ -571,6 +572,11 @@ const actions = {
     } catch (e) { out.errors.push('reminders: ' + e.message); }
 
     try { out.nudged = await onboardingNudges(now); } catch (e) { out.errors.push('onboarding reminders: ' + e.message); }
+
+    try { out.milestones = await hostMilestones(now); } catch (e) {
+      if (/host_milestones|badges|schema cache|does not exist/i.test(e.message)) out.milestones = { note: 'Run migration 051 to switch on host milestones' };
+      else out.errors.push('host milestones: ' + e.message);
+    }
 
     // Every run is kept (migration 041) so the admin sees when it last ran. While
     // runs have problems, the admins are told at most once a day.

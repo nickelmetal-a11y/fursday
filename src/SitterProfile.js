@@ -8,6 +8,7 @@ import SitterRating from './SitterRating';
 import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfileCard';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import HostBadges from './HostBadges';
 
 const REVIEWS_SHOWN = 5;
 
@@ -169,6 +170,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
             <SitterRating rating={rating} count={reviewCount} size={14} />
             {s.isTopSitter && <span style={{ ...ui.badge('warning'), background: color.saffronSoft }}>{tr('sitterProfile_topProBadge')}</span>}
           </div>
+          <HostBadges badges={s.badges} style={{ marginTop: 8 }} />
         </div>
       </div>
 

@@ -150,6 +150,28 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
     if (tracksTipPayouts(b)) onChanged();
   };
 
+  // Host bonuses (migration 051) that are unlocked are paid by hand, like tips.
+  const [bonuses, setBonuses] = useState([]);
+  const loadBonuses = useCallback(async () => {
+    try {
+      const { data } = await supabase.from('host_milestones').select('*').eq('credit_status', 'unlocked');
+      setBonuses(data || []);
+    } catch { setBonuses([]); }
+  }, []);
+  useEffect(() => { loadBonuses(); }, [loadBonuses]);
+  const payBonus = async (m) => {
+    setBusy(true);
+    const { error } = await updateById('host_milestones', m.id, { credit_status: 'paid', paid_at: new Date().toISOString() });
+    setBusy(false);
+    if (error) { showMsg('Could not mark the bonus paid: ' + error.message, 'error'); return; }
+    try {
+      const { createNotification } = await import('./notificationService');
+      await createNotification(m.user_id, 'bonus_paid', 'Bonus paid!', rsPaise(m.credit_paise) + ' bonus sent to your UPI');
+    } catch (e) { console.error('Bonus notification failed:', e); }
+    showMsg('Bonus marked as paid ✓');
+    loadBonuses();
+  };
+
   const groups = payoutGroups(bookings, sitters);
   const jobs = groups.reduce((a, g) => a + g.items.length, 0);
   const totalDue = groups.reduce((a, g) => a + g.total, 0);
@@ -235,6 +257,27 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
           onCancel={() => setConfirm(null)} onConfirm={() => pay(confirm.items.map(it => payItem(it.booking, it.net)))}>
           Only do this after you have sent {rs(confirm.total)} to {confirm.sitter?.users?.name || 'this host'}{confirm.sitter?.upi_id ? ' (UPI ' + confirm.sitter.upi_id + ')' : ''}. They get one notification for the total.
         </ConfirmDialog>
+      )}
+
+      {bonuses.length > 0 && (
+        <section aria-label="Bonuses to pay" style={{ ...ui.card, padding: 0, overflow: 'hidden' }}>
+          <div style={{ padding: 16, borderBottom: `1px solid ${color.line}` }}><SectionHeader title={'Bonuses to pay (' + bonuses.length + ')'} subtitle="Milestone bonuses the host has unlocked. Send the amount to the host UPI, then mark it paid." /></div>
+          {bonuses.map((m, i) => {
+            const sitter = sitterById[m.sitter_id];
+            return (
+              <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: font.md, fontWeight: 600 }}>{(sitter?.users?.name || 'Unknown host') + ' · ' + m.key.replace(/_/g, ' ')}</div>
+                  <div style={A.muted}>{sitter?.upi_id ? 'UPI ' + sitter.upi_id : 'No UPI on file'}</div>
+                </div>
+                <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
+                  <span style={{ fontSize: font.md, fontWeight: 600, color: color.success, ...A.num }}>{'Bonus: ' + rsPaise(m.credit_paise)}</span>
+                  <button onClick={() => payBonus(m)} disabled={busy} style={A.small}>Mark bonus paid</button>
+                </div>
+              </div>
+            );
+          })}
+        </section>
       )}
 
       {tips.length > 0 && (

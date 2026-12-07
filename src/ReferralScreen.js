@@ -73,7 +73,7 @@ export default function ReferralScreen({ onBack }) {
         const { data: bonuses } = await supabase.from('referral_bonuses').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
         const { data: mine } = await supabase.from('referrals').select('id').eq('referred_user_id', user.id);
         if (off) return;
-        setAmounts({ reward: setting('referral_reward_rs', 100), signup: setting('referral_signup_rs', 50) });
+        setAmounts({ reward: setting('referral_reward_rs', 100), signup: setting('referral_signup_rs', 100) });
         setCode(myCode);
         setFriends((used || []).map(r => ({ ...r, name: shortName((people || []).find(p => p.id === r.referred_user_id)?.name) || t('referral_friendFallback') }))
           .sort((a, b) => String(b.used_at || b.created_at).localeCompare(String(a.used_at || a.created_at))));

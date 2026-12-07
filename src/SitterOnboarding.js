@@ -972,6 +972,7 @@ export default function SitterOnboarding({ onDone, city }) {
       <div style={{ fontSize: font.md, color: color.muted, marginBottom: 24, lineHeight: 1.6 }}>
         {tr('sitterOnboarding_profileUnderReview')}<br />{tr('sitterOnboarding_whatsappWithin24h')}
       </div>
+      <div style={{ background: color.warningSoft, borderRadius: radius.lg, padding: '14px 16px', width: '100%', boxSizing: 'border-box', marginBottom: 12, fontSize: font.md, color: color.ink, lineHeight: 1.5, textAlign: 'left' }}>{tr('sitterOnboarding_bonusTeaser')}</div>
       <div style={{ ...card, width: '100%', boxSizing: 'border-box' }}>
         <div style={{ fontSize: font.sm, color: color.muted, marginBottom: 4 }}>{tr('sitterOnboarding_yourEarningPotential')}</div>
         <div style={{ ...money, fontSize: 32, fontWeight: 700, color: color.navy, letterSpacing: -0.5 }}>Rs.{estimated.toLocaleString('en-IN')}</div>

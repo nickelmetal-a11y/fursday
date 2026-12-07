@@ -40,6 +40,7 @@ import NotificationCenter from './NotificationCenter';
 import WalkingPaws from './ui/WalkingPaws';
 import AddressBook, { loadSavedAddresses, makeDefaultAddress, addressIcon, addressLabelText, addressLine } from './AddressBook';
 import { nearestLocality } from './geo';
+import { badgeScore } from './hostMilestones';
 
 const readRole = (id) => { try { return localStorage.getItem('fursday_role_' + id); } catch { return null; } };
 const writeRole = (id, role) => { try { localStorage.setItem('fursday_role_' + id, role); } catch { /* private window */ } };
@@ -396,7 +397,7 @@ export default function App() {
   const notificationLink = (n) => {
     const sitterSide = isSitter && (isSitterMode || SITTER_NOTIFICATIONS.includes(n.type));
     if (n.type === 'broadcast_request' || n.type === 'broadcast_closed') return isSitter ? openSitter('jobs', 'requests') : null;
-    if (n.type === 'payout_marked' || n.type === 'weekly_earnings') return isSitter ? openSitter('earnings') : null;
+    if (n.type === 'payout_marked' || n.type === 'weekly_earnings' || n.type === 'milestone_reached' || n.type === 'bonus_unlocked' || n.type === 'bonus_paid' || n.type === 'bonus_expired') return isSitter ? openSitter('earnings') : null;
     if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved') return isSitter ? openSitter('profile') : null;
     if (n.type === 'conversation_message') return sitterSide ? openSitter('messages') : null;
     if (n.type === 'broadcast_offer') return openParent(() => { closeTabScreens(); setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); });
@@ -635,7 +636,7 @@ export default function App() {
     if (id === 'broadcast') { if (isGuest) requireSignIn({ type: 'broadcast' }); else setShowBroadcast(true); return; }
     bookSitter(null, id);
   };
-  const topSitters = [...realSitters].sort((x, y) => (y.isTopSitter - x.isTopSitter) || ((y.rating ?? 0) - (x.rating ?? 0)) || (y.reviewCount - x.reviewCount)).slice(0, 3);
+  const topSitters = [...realSitters].sort((x, y) => (y.isTopSitter - x.isTopSitter) || ((y.rating ?? 0) - (x.rating ?? 0)) || (badgeScore(y.badges) - badgeScore(x.badges)) || (y.reviewCount - x.reviewCount)).slice(0, 3);
 
   // ── Home ─────────────────────────────────────────────────────────────────
   return (

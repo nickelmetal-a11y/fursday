@@ -88,6 +88,7 @@ jest.mock('./supabase', () => {
           select: () => ({ in: () => Promise.resolve({ data: [] }) }),
           insert: (row) => { global.__updateCalls.push({ table: 'payment_events', fields: row }); return Promise.resolve({ error: null }); },
         };
+        if (table === 'host_milestones') return { select: () => ({ eq: () => Promise.resolve({ data: [] }) }) };
         throw new Error('unexpected table: ' + table);
       },
       rpc: (fn, args) => {

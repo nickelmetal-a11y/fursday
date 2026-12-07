@@ -36,6 +36,7 @@ export function toSitterCard(s, city) {
     verified: s.aadhaar_verified || false,
     emoji: (s.users?.name || 'S')[0].toUpperCase(),
     isTopSitter: s.is_top_sitter || false,
+    badges: s.badges || [],
     profilePhoto: s.profile_photo_url || null,
     share_slug: s.share_slug || null,
     city_id: s.city_id || null,

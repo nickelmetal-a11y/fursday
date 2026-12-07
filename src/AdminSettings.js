@@ -12,7 +12,13 @@ const FIELDS = [
 // Read by apply_referral_code (migration 035) when someone redeems a code.
 const REFERRAL_FIELDS = [
   { key: 'referral_reward_rs', label: 'Referrer reward (Rs.)', help: 'Credit for the person who shared the code, once the new person completes a booking.', fallback: '100' },
-  { key: 'referral_signup_rs', label: 'New person credit (Rs.)', help: 'Credit for the person who used the code.', fallback: '50' },
+  { key: 'referral_signup_rs', label: 'New person credit (Rs.)', help: 'Credit for the person who used the code, given as soon as they enter it.', fallback: '100' },
+];
+
+// Read by the hourly job that awards host milestones (migration 051).
+const BONUS_FIELDS = [
+  { key: 'bonus_unlock_business_rs', label: 'Bookings a host must do to unlock bonuses (Rs.)', help: 'Bonuses stay locked until the host has done this much in completed bookings through Fursday.', fallback: '500' },
+  { key: 'bonus_expiry_days', label: 'Days to unlock before a bonus expires', help: 'Counted from the day the bonus is earned. 1 to 365.', fallback: '120' },
 ];
 export const MAX_REFERRAL_RS = 2000;
 
@@ -72,12 +78,14 @@ export default function AdminSettings() {
   const [message, setMessage] = useState(null);
   const [savingRef, setSavingRef] = useState(false);
   const [refMessage, setRefMessage] = useState(null);
+  const [savingBonus, setSavingBonus] = useState(false);
+  const [bonusMessage, setBonusMessage] = useState(null);
 
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('app_settings').select('key, value');
       const v = Object.fromEntries((data || []).map(r => [r.key, r.value || '']));
-      REFERRAL_FIELDS.forEach(f => { if (v[f.key] == null || v[f.key] === '') v[f.key] = f.fallback; });
+      [...REFERRAL_FIELDS, ...BONUS_FIELDS].forEach(f => { if (v[f.key] == null || v[f.key] === '') v[f.key] = f.fallback; });
       setValues(v);
       setLoading(false);
     })();
@@ -113,6 +121,20 @@ export default function AdminSettings() {
     setRefMessage({ error: false, text: 'Referral amounts saved. They apply to codes redeemed from now on; existing credits keep their amount.' });
   };
 
+  const saveBonus = async () => {
+    const unlock = normalizeRupees(values.bonus_unlock_business_rs);
+    const days = /^\d+$/.test(String(values.bonus_expiry_days ?? '').trim()) ? parseInt(values.bonus_expiry_days, 10) : 0;
+    if (!unlock || unlock === '0') { setBonusMessage({ error: true, text: BONUS_FIELDS[0].label + ' must be a whole number from 1 to ' + MAX_REFERRAL_RS + '.' }); return; }
+    if (days < 1 || days > 365) { setBonusMessage({ error: true, text: BONUS_FIELDS[1].label + ' must be from 1 to 365.' }); return; }
+    const rows = [{ key: 'bonus_unlock_business_rs', value: unlock }, { key: 'bonus_expiry_days', value: String(days) }].map(r => ({ ...r, updated_at: new Date().toISOString() }));
+    setSavingBonus(true); setBonusMessage(null);
+    const { error } = await supabase.from('app_settings').upsert(rows, { onConflict: 'key' });
+    setSavingBonus(false);
+    if (error) { setBonusMessage({ error: true, text: 'Could not save: ' + error.message }); return; }
+    setValues(v => ({ ...v, ...Object.fromEntries(rows.map(r => [r.key, r.value])) }));
+    setBonusMessage({ error: false, text: 'Saved. New bonuses use these values; ones already earned keep their expiry.' });
+  };
+
   if (loading) return <Skeleton rows={4} label="Loading settings..." />;
 
   const input = (f, mode) => (
@@ -136,11 +158,20 @@ export default function AdminSettings() {
       <EmailTest />
 
       <section style={{ ...ui.card, ...A.stack(16) }}>
-        <SectionHeader title="Referral amounts" subtitle="Credits are created as pending when someone uses a code. Apply them from the Referrals tab." />
+        <SectionHeader title="Referral amounts" subtitle="The new person gets their credit as a personal promo code as soon as they enter a friend code. The friend gets theirs after the new person first completed booking." />
         {REFERRAL_FIELDS.map(f => input(f, 'numeric'))}
         {refMessage && <Notice tone={refMessage.error ? 'danger' : 'success'} icon={refMessage.error ? 'alert' : 'check'}>{refMessage.text}</Notice>}
         <button onClick={saveReferral} disabled={savingRef} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingRef ? { opacity: 0.6 } : null) }}>
           {savingRef ? 'Saving...' : 'Save referral amounts'}
+        </button>
+      </section>
+
+      <section style={{ ...ui.card, ...A.stack(16) }}>
+        <SectionHeader title="Host bonuses" subtitle="Hosts earn small bonuses for finishing their profile and for business done through Fursday. They are paid from Payouts once unlocked." />
+        {BONUS_FIELDS.map(f => input(f, 'numeric'))}
+        {bonusMessage && <Notice tone={bonusMessage.error ? 'danger' : 'success'} icon={bonusMessage.error ? 'alert' : 'check'}>{bonusMessage.text}</Notice>}
+        <button onClick={saveBonus} disabled={savingBonus} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingBonus ? { opacity: 0.6 } : null) }}>
+          {savingBonus ? 'Saving...' : 'Save host bonus rules'}
         </button>
       </section>
     </div>

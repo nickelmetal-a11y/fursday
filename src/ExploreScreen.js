@@ -10,6 +10,8 @@ import { HOME_OPTIONS, homeOptionKey, homeSummary, isBoardingHost } from './Boar
 import { isSitterAvailable, toISODate } from './AvailabilityCalendar';
 import { SITTER_CARD_SELECT, toSitterCard } from './sitterCard';
 import SitterRating from './SitterRating';
+import HostBadges from './HostBadges';
+import { badgeScore } from './hostMilestones';
 import SitterMap from './SitterMap';
 
 const BOARDING_REACH_KM = 15;
@@ -189,7 +191,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   if (refPoint && onlyMyArea) filtered = filtered.filter(s => s.covers);
   filtered = filtered.filter(passesFilters);
   if (effectiveSort === 'distance') filtered.sort((a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9));
-  else if (effectiveSort === 'rating') filtered.sort((a, b) => ((b.rating ?? 0) - (a.rating ?? 0)) || (b.reviewCount - a.reviewCount));
+  else if (effectiveSort === 'rating') filtered.sort((a, b) => ((b.rating ?? 0) - (a.rating ?? 0)) || (badgeScore(b.badges) - badgeScore(a.badges)) || (b.reviewCount - a.reviewCount));
   else if (effectiveSort === 'price') filtered.sort((a, b) => a.minPrice - b.minPrice);
 
   const languageLabel = (l) => { const key = 'sitterEdit_lang' + l; const v = tr(key); return v === key ? l : v; };
@@ -379,6 +381,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
                       </span>
                     )}
                   </div>
+                  <HostBadges badges={s.badges} style={{ marginTop: 6 }} />
                   {home && (
                     <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:4, fontSize:font.sm, color:color.text, minWidth:0 }}>
                       <Icon name="home" size={13} color={color.navy} />
