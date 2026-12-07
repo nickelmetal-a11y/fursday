@@ -17,7 +17,7 @@ A parent who opens the app and sees no host never comes back. So: get a small, c
 ## Phase 0: Go live (8 to 12 Dec). Mostly your steps.
 Run in Supabase SQL Editor, in this order: migration 049, 050 (clear the duplicate phone first if it stops), 051, 052, then `supabase/setup/2026-12-07_launch_promo.sql`.
 
-- [ ] Razorpay: generate live keys, create the webhook (`https://app.fursday.in/api/razorpay-webhook`), replace the three Vercel env vars (key id, key secret, webhook secret), redeploy, tell Claude to verify live checkout.
+- [ ] **BLOCKED 2026-12-08: Razorpay rejected the website as an unsupported category (dog owners meeting hosts who take dogs on walks).** Decide: appeal, second gateway, or launch with pay-the-host-directly (then gate G2 below becomes "a real booking paid host-direct and recorded in Payouts"). Original step: Razorpay: generate live keys, create the webhook (`https://app.fursday.in/api/razorpay-webhook`), replace the three Vercel env vars (key id, key secret, webhook secret), redeploy, tell Claude to verify live checkout.
 - [ ] Supabase: "Confirm sign up" email template contains `{{ .Token }}`; email rate limit raised; OTP expiry back to 3600.
 - [ ] Phone verification (Twilio Verify through Supabase, needs India SMS registration, which can take days). The Rs.50 profile-complete bonus needs a verified phone, so start this now. Fallback if it is late: approve hosts without it and switch the bonus rule to "approved" only (tell Claude).
 - [ ] Delete test accounts (Admin -> People -> Delete all test accounts), so hosts and parents never see "TEST".
