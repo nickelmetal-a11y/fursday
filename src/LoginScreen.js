@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from './supabase';
 import { saveMyProfile } from './saveMyProfile';
+import { isValidEmail, suggestEmail } from './emailCheck';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
@@ -13,20 +14,25 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
   const [step, setStep] = useState('email');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [suggestion, setSuggestion] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showTermsError, setShowTermsError] = useState(false);
   const [showTermsLocal, setShowTermsLocal] = useState(false);
   const [showPrivacyLocal, setShowPrivacyLocal] = useState(false);
   const { t: tr } = useLanguage();
 
-  const sendOtp = async () => {
-    if (!email.includes('@')) { setError(tr('login_errInvalidEmail')); return; }
+  const sendOtp = async (skipTypoCheck = false) => {
+    const address = email.trim();
+    if (!isValidEmail(address)) { setError(tr('login_errInvalidEmail')); return; }
     if (!termsAccepted) { setShowTermsError(true); return; }
+    const guess = skipTypoCheck === true ? null : suggestEmail(address);
+    if (guess) { setSuggestion(guess); setError(''); return; }
+    setSuggestion('');
     setLoading(true);
     setError('');
     setShowTermsError(false);
     const { error } = await supabase.auth.signInWithOtp({
-      email,
+      email: address,
       options: { shouldCreateUser: true }
     });
     if (error) setError(error.message);
@@ -53,7 +59,7 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
 
   const defaultCity = 'Gurgaon';
   const linkBtn = { background: 'none', border: 'none', padding: 0, font: 'inherit', color: color.navy, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' };
-  const emailReady = email.includes('@') && termsAccepted;
+  const emailReady = isValidEmail(email.trim()) && termsAccepted;
   const toggleTerms = () => { setTermsAccepted(!termsAccepted); setShowTermsError(false); };
 
   if (showTermsLocal) {
@@ -112,10 +118,19 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
         {step === 'email' && (
           <div>
             <label htmlFor="login-email" style={ui.label}>{tr('yourEmail')}</label>
-            <input id="login-email" value={email} onChange={e => setEmail(e.target.value)}
+            <input id="login-email" value={email} onChange={e => { setEmail(e.target.value); setSuggestion(''); }}
               onKeyDown={e => e.key === 'Enter' && sendOtp()}
               placeholder="your@email.com" type="email" autoComplete="email" aria-label={tr('yourEmail')}
-              style={{ ...ui.input, minHeight: 50, marginBottom: 16 }} />
+              style={{ ...ui.input, minHeight: 50, marginBottom: suggestion ? 8 : 16 }} />
+            {suggestion && (
+              <div role="alert" style={{ background: color.warningSoft, borderRadius: radius.sm, padding: '10px 12px', marginBottom: 16, fontSize: font.sm, color: color.warning, lineHeight: 1.6 }}>
+                {tr('login_didYouMean')} <strong>{suggestion}</strong>?
+                <div style={{ display: 'flex', gap: 16, marginTop: 6 }}>
+                  <button type="button" onClick={() => { setEmail(suggestion); setSuggestion(''); }} style={linkBtn}>{tr('login_useSuggestion')}</button>
+                  <button type="button" onClick={() => sendOtp(true)} style={linkBtn}>{tr('login_keepMine')}</button>
+                </div>
+              </div>
+            )}
 
             <div onClick={toggleTerms}
               style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 16, cursor: 'pointer' }}>
@@ -138,7 +153,7 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
               </div>
             )}
 
-            <button onClick={sendOtp} disabled={loading}
+            <button onClick={() => sendOtp()} disabled={loading}
               style={{ ...ui.primaryButton, width: '100%', minHeight: 50, marginBottom: 14, opacity: emailReady || loading ? 1 : 0.55 }}>
               {loading ? tr('sending') : tr('continueWithEmail')}
             </button>
