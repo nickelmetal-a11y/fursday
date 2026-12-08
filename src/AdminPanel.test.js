@@ -163,10 +163,10 @@ describe('AdminPanel sitter actions', () => {
       profile_photo_url: 'priya.jpg', bio: 'Ten years of looking after dogs.', base_area: 'Baner',
       created_at: new Date().toISOString(),
     }];
-    global.__pii = [{ sitter_id: 'sitter-profile-9', aadhaar_number: '123412341234', upi_id: 'priya@upi' }];
+    global.__pii = [{ sitter_id: 'sitter-profile-9', id_type: 'pan', id_last4: '234F', upi_id: 'priya@upi' }];
     await signIn();
 
-    expect(await screen.findByText(/1234 1234 1234/)).toBeInTheDocument();
+    expect(await screen.findByText(/ID: PAN ending 234F/)).toBeInTheDocument();
     fireEvent.click(screen.getByText('Approve'));
 
     const { createNotification } = require('./notificationService');
@@ -176,14 +176,14 @@ describe('AdminPanel sitter actions', () => {
     expect(updateCalls).toContainEqual({ table: 'sitter_profiles', fields: expect.objectContaining({ status: 'active', aadhaar_verified: true, approved_at: expect.any(String) }) });
   });
 
-  test('a sitter with no Aadhaar cannot be approved', async () => {
+  test('a sitter with no ID document cannot be approved', async () => {
     global.__pendingSitters = [{
       id: 'sitter-profile-8', user_id: 'sitter-user-8', status: 'pending',
       users: { name: 'Ravi' }, cities: { name: 'Pune' }, sitter_services: [], created_at: new Date().toISOString(),
     }];
     global.__pii = [];
     await signIn();
-    expect(await screen.findByText('Aadhaar number')).toBeInTheDocument();
+    expect(await screen.findByText('ID document')).toBeInTheDocument();
     expect(screen.getByText('Approve').closest('button')).toBeDisabled();
   });
 

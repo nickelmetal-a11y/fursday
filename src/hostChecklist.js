@@ -1,3 +1,5 @@
+import { idOnFile } from './hostId';
+
 // What a host must have filled in before approval (required) and what makes the
 // profile stronger (not blocking). `ask` is the plain-language line sent to the host.
 export function hostChecklist(s, phoneVerifiedAt) {
@@ -6,7 +8,7 @@ export function hostChecklist(s, phoneVerifiedAt) {
   const items = [
     { id: 'photo', label: 'Profile photo', required: true, done: !!s.profile_photo_url, ask: 'a clear profile photo of your face' },
     { id: 'bio', label: 'About you (bio)', required: true, done: (s.bio || '').trim().length >= 20, ask: 'an About you section of at least a couple of sentences' },
-    { id: 'aadhaar', label: 'Aadhaar number', required: true, done: !!s.aadhaar_number, ask: 'your Aadhaar number (Edit Profile)' },
+    { id: 'id', label: 'ID document', required: true, done: !!idOnFile(s), ask: 'your PAN, driving licence or voter ID number (Edit Profile)' },
     { id: 'upi', label: 'UPI ID for payouts', required: true, done: !!(s.upi_id || '').trim(), ask: 'your UPI ID for payouts (Edit Profile, Payout tab)' },
     { id: 'services', label: 'Services and prices', required: true, done: services.length > 0, ask: 'at least one service with a price' },
     { id: 'area', label: 'Base area', required: true, done: !!(s.base_area || s.base_pincode), ask: 'your base area and how far you travel' },

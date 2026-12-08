@@ -11,6 +11,8 @@ import ServiceAreaPicker from './ServiceAreaPicker';
 import BoardingHomeEditor, { PROVIDER_TYPES, MAX_GUEST_DOGS } from './BoardingHomeEditor';
 import { compressImage } from './compressImage';
 import { nearestLocality } from './geo';
+import HostIdField from './HostIdField';
+import { idLast4, idOnFile, isValidId } from './hostId';
 
 const CITY_DATA = {
   Gurgaon: { avg: 22000, top: 45000 },
@@ -106,7 +108,10 @@ export default function SitterOnboarding({ onDone, city }) {
   const [bio, setBio] = useState('');
   const [experience, setExperience] = useState('');
   const [languages, setLanguages] = useState(['Hindi', 'English']);
-  const [aadhaar, setAadhaar] = useState('');
+  const [idType, setIdType] = useState('pan');
+  const [idNumber, setIdNumber] = useState('');
+  const [idSaved, setIdSaved] = useState(null);
+  const idFields = () => (idNumber && isValidId(idType, idNumber) ? { id_type: idType, id_last4: idLast4(idNumber), aadhaar_number: null } : {});
   const [upiId, setUpiId] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [availableDays, setAvailableDays] = useState(['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
@@ -174,8 +179,8 @@ export default function SitterOnboarding({ onDone, city }) {
           setHomeDaycare(svcTypes.includes('daycare'));
           if (!svcTypes.length && type !== 'sitter') setServices(type === 'boarding' ? ['boarding'] : ['walk30', 'boarding']);
 
-          const { data: pii } = await supabase.from('sitter_pii').select('aadhaar_number, upi_id').eq('sitter_id', draft.id).maybeSingle();
-          if (pii?.aadhaar_number) setAadhaar(pii.aadhaar_number);
+          const { data: pii } = await supabase.from('sitter_pii').select('*').eq('sitter_id', draft.id).maybeSingle();
+          setIdSaved(idOnFile(pii));
           if (pii?.upi_id) setUpiId(pii.upi_id);
 
           setScreen(FLOWS[type].includes(step) ? step : 1);
@@ -342,10 +347,10 @@ export default function SitterOnboarding({ onDone, city }) {
       const { error: servicesError } = await supabase.from('sitter_services').insert(rows);
       if (servicesError) { alert(tr('sitterOnboarding_couldNotSaveServices', { error: servicesError.message })); setSaving(false); return; }
 
-      if (aadhaar || upiId) {
+      if (idNumber || upiId) {
         const { error: piiError } = await supabase.from('sitter_pii').upsert({
           sitter_id: sitter.id,
-          aadhaar_number: aadhaar || null,
+          ...idFields(),
           upi_id: upiId || null,
         }, { onConflict: 'sitter_id' });
         if (piiError) { alert(tr('sitterOnboarding_couldNotSaveVerificationDetails', { error: piiError.message })); setSaving(false); return; }
@@ -844,11 +849,7 @@ export default function SitterOnboarding({ onDone, city }) {
         </div>
 
         <div style={card}>
-          <label htmlFor="onb-aadhaar" style={{ ...cardTitle, display: 'block', marginBottom: 8 }}>{tr('sitterOnboarding_aadhaarNumber')}</label>
-          <input id="onb-aadhaar" value={aadhaar} onChange={e => setAadhaar(e.target.value.replace(/\D/g,'').slice(0,12))}
-            placeholder="XXXX XXXX XXXX" inputMode="numeric"
-            style={{ ...ui.input, fontSize: font.lg, letterSpacing: 3, ...money }} />
-          <div style={hint}>{tr('sitterOnboarding_aadhaarHint')}</div>
+          <HostIdField idPrefix="onb" type={idType} onType={setIdType} value={idNumber} onValue={setIdNumber} onFile={idSaved} />
         </div>
 
         <div style={card}>
@@ -869,7 +870,7 @@ export default function SitterOnboarding({ onDone, city }) {
           ))}
         </div>
       </div>
-      {bottomBar(tr('sitterOnboarding_continue'), async () => { const id = await saveDraft(nextOf(6)); if (id && (aadhaar || upiId)) { await supabase.from('sitter_pii').upsert({ sitter_id: id, aadhaar_number: aadhaar || null, upi_id: upiId || null }, { onConflict: 'sitter_id' }); } setScreen(nextOf(6)); })}
+      {bottomBar(tr('sitterOnboarding_continue'), async () => { if (idNumber && !isValidId(idType, idNumber)) return; const id = await saveDraft(nextOf(6)); if (id && (idNumber || upiId)) { await supabase.from('sitter_pii').upsert({ sitter_id: id, ...idFields(), upi_id: upiId || null }, { onConflict: 'sitter_id' }); } setScreen(nextOf(6)); })}
     </>
   );
 

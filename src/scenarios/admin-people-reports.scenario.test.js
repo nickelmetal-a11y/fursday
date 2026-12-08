@@ -115,7 +115,7 @@ test('S52: admin makes someone an admin after a warning; no admin or block butto
   db.onRpc('admin_set_admin', (a) => { calls.push(a); return null; });
   render(<AdminUsers />);
   fireEvent.click(await screen.findByRole('button', { name: 'Make Rohit Verma an admin' }));
-  expect(screen.getByText(/see every booking, payment, phone number and Aadhaar/)).toBeInTheDocument();
+  expect(screen.getByText(/see every booking, payment, phone number and host ID details/)).toBeInTheDocument();
   fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Make admin' }));
   expect(await screen.findByText('Rohit Verma is now an admin')).toBeInTheDocument();
   expect(calls).toEqual([{ target: IDS.rohit, make: true }]);

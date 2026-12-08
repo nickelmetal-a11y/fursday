@@ -181,7 +181,7 @@ export default function AdminUsers() {
         const text = {
           block: { title: 'Block ' + who + '?', label: 'Block', body: 'They can still sign in and see their bookings, but can\'t book, post requests, message or review. They see your reason and support@fursday.in.' },
           unblock: { title: 'Unblock ' + who + '?', label: 'Unblock', body: 'They can book and message again.' },
-          admin: { title: 'Make ' + who + ' an admin?', label: 'Make admin', body: 'They will see every booking, payment, phone number and Aadhaar on this site, and can change them. Only do this for people who run Fursday.' },
+          admin: { title: 'Make ' + who + ' an admin?', label: 'Make admin', body: 'They will see every booking, payment, phone number and host ID details on this site, and can change them. Only do this for people who run Fursday.' },
           unadmin: { title: 'Remove admin from ' + who + '?', label: 'Remove admin', body: 'They lose access to this site straight away.' },
         }[roleDialog.kind];
         const needsReason = roleDialog.kind === 'block';

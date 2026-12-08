@@ -10,6 +10,8 @@ import AvailabilityCalendar from './AvailabilityCalendar';
 import BoardingHomeEditor, { PROVIDER_TYPES, HOME_OPTIONS, homeOptionKey, homeStrength, isBoardingHost } from './BoardingHomeEditor';
 import { compressImage } from './compressImage';
 import ShareProfileCard from './ShareProfileCard';
+import HostIdField from './HostIdField';
+import { idLast4, idOnFile, isValidId } from './hostId';
 import HostSettings, { RULE_FIELDS, DEFAULT_POLICY, CANCELLATION_POLICIES, upcomingHolidays, formatHoliday } from './HostSettings';
 
 const SERVICES = [
@@ -76,7 +78,7 @@ function sitterStrength(p) {
     { id: 'experience', labelKey: 'strength_experience', tab: 'profile', ok: !!p.experience },
     { id: 'area', labelKey: 'strength_area', tab: 'availability', ok: !!p.baseArea },
     { id: 'services', labelKey: 'strength_services', tab: 'services', ok: (p.activeServices || []).length > 0 },
-    { id: 'aadhaar', labelKey: 'strength_aadhaar', tab: 'profile', ok: !!p.aadhaarNumber },
+    { id: 'id', labelKey: 'strength_aadhaar', tab: 'profile', ok: !!p.idOnFile },
     { id: 'upi', labelKey: 'strength_upi', tab: 'payout', ok: !!(p.upiId || '').trim() },
   ];
   const missing = checks.filter(c => !c.ok);
@@ -150,7 +152,8 @@ export default function SitterEditProfile({ onBack, city }) {
   const [experience, setExperience] = useState('');
   const [languages, setLanguages] = useState(['Hindi', 'English']);
   const [upiId, setUpiId] = useState('');
-  const [aadhaarInput, setAadhaarInput] = useState('');
+  const [idType, setIdType] = useState('pan');
+  const [idNumber, setIdNumber] = useState('');
   const [isPaused, setIsPaused] = useState(false);
   const [photoUrl, setPhotoUrl] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -193,10 +196,9 @@ export default function SitterEditProfile({ onBack, city }) {
       setBio(profile.bio || '');
       setExperience(profile.experience_text || (profile.experience_years ? profile.experience_years + ' years' : ''));
       setLanguages(profile.languages || ['Hindi', 'English']);
-      const { data: piiData } = await supabase.from('sitter_pii').select('upi_id, aadhaar_number').eq('sitter_id', profile.id).maybeSingle();
+      const { data: piiData } = await supabase.from('sitter_pii').select('*').eq('sitter_id', profile.id).maybeSingle();
       setUpiId(piiData?.upi_id || '');
-      setAadhaarInput(piiData?.aadhaar_number || '');
-      setSitterProfile({ ...profile, aadhaar_number: piiData?.aadhaar_number || null });
+      setSitterProfile({ ...profile, id_type: piiData?.id_type || null, id_last4: piiData?.id_last4 || null, aadhaar_number: piiData?.aadhaar_number || null });
       setIsPaused(profile.is_paused || false);
       setPhotoUrl(profile.profile_photo_url || null);
       setAvailableDays(profile.availability_days || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
@@ -337,16 +339,17 @@ export default function SitterEditProfile({ onBack, city }) {
       if (profileError) throw profileError;
 
       if (sitterProfile) {
-        const aadhaarChanged = !sitterProfile.aadhaar_verified && aadhaarInput !== (sitterProfile.aadhaar_number || '');
-        if (aadhaarChanged && aadhaarInput && aadhaarInput.length !== 12) throw new Error(t('sitterEdit_aadhaarInvalid'));
-        if (upiId || (aadhaarChanged && aadhaarInput)) {
+        const idChanged = !sitterProfile.aadhaar_verified && !!idNumber;
+        if (idChanged && !isValidId(idType, idNumber)) throw new Error(t('hostId_invalid_' + idType));
+        if (upiId || idChanged) {
+          const idFields = { id_type: idType, id_last4: idLast4(idNumber), aadhaar_number: null };
           const { error: piiError } = await supabase.from('sitter_pii').upsert({
             sitter_id: sitterProfile.id,
             ...(upiId ? { upi_id: upiId } : {}),
-            ...(aadhaarChanged && aadhaarInput ? { aadhaar_number: aadhaarInput } : {}),
+            ...(idChanged ? idFields : {}),
           }, { onConflict: 'sitter_id' });
           if (piiError) throw piiError;
-          if (aadhaarChanged && aadhaarInput) setSitterProfile(sp => ({ ...sp, aadhaar_number: aadhaarInput }));
+          if (idChanged) { setSitterProfile(sp => ({ ...sp, ...idFields })); setIdNumber(''); }
         }
 
         const { error: svcDelError } = await supabase.from('sitter_services').delete().eq('sitter_id', sitterProfile.id);
@@ -377,7 +380,7 @@ export default function SitterEditProfile({ onBack, city }) {
 
   const strength = profileStrength({
     photoUrl, headline, bio, highlights, photos, experience, baseArea: area.base_area,
-    activeServices, aadhaarNumber: sitterProfile?.aadhaar_number, upiId,
+    activeServices, idOnFile: idOnFile(sitterProfile), upiId,
     providerType, homeDetails, homePhotos,
   });
   const pct = strength.pct;
@@ -440,7 +443,8 @@ export default function SitterEditProfile({ onBack, city }) {
   const statusLabel = sitterProfile?.status === 'active' ? t('sitterEdit_statusLive')
     : sitterProfile?.status === 'needs_changes' ? t('sitterEdit_statusNeedsChanges')
     : t('sitterEdit_statusPending');
-  const aadhaarTone = sitterProfile?.aadhaar_verified ? 'success' : sitterProfile?.aadhaar_number ? 'info' : 'warning';
+  const hasId = !!idOnFile(sitterProfile);
+  const aadhaarTone = sitterProfile?.aadhaar_verified ? 'success' : hasId ? 'info' : 'warning';
 
   const header = (
     <div style={ui.header}>
@@ -598,19 +602,16 @@ export default function SitterEditProfile({ onBack, city }) {
             <ShareProfileCard />
             <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 12 }}>
               <span style={{ ...ui.iconTile, width: 40, height: 40, background: color[aadhaarTone + 'Soft'], color: color[aadhaarTone] }}>
-                <Icon name={sitterProfile?.aadhaar_verified ? 'shield' : sitterProfile?.aadhaar_number ? 'clock' : 'card'} size={20} />
+                <Icon name={sitterProfile?.aadhaar_verified ? 'shield' : hasId ? 'clock' : 'card'} size={20} />
               </span>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: font.md, fontWeight: 600, color: color.ink }}>{sitterProfile?.aadhaar_verified ? t('sitterEdit_aadhaarVerified') : sitterProfile?.aadhaar_number ? t('sitterEdit_aadhaarPending') : t('sitterEdit_aadhaarNotSubmitted')}</div>
+                <div style={{ fontSize: font.md, fontWeight: 600, color: color.ink }}>{sitterProfile?.aadhaar_verified ? t('sitterEdit_aadhaarVerified') : hasId ? t('sitterEdit_aadhaarPending') : t('sitterEdit_aadhaarNotSubmitted')}</div>
                 <div style={{ fontSize: font.sm, color: color.muted }}>{sitterProfile?.aadhaar_verified ? t('sitterEdit_aadhaarVerifiedDesc') : t('sitterEdit_aadhaarRequiredDesc')}</div>
               </div>
             </div>
             {!sitterProfile?.aadhaar_verified && (
               <div style={card}>
-                <label htmlFor="sitter-edit-aadhaar" style={{ ...cardTitle, display: 'block', marginBottom: 4 }}>{t('sitterEdit_aadhaarLabel')}</label>
-                <div style={{ fontSize: font.sm, color: color.muted, marginBottom: 12 }}>{t('sitterEdit_aadhaarHint')}</div>
-                <input id="sitter-edit-aadhaar" inputMode="numeric" value={aadhaarInput} onChange={e => setAadhaarInput(e.target.value.replace(/\D/g, '').slice(0, 12))} placeholder="XXXX XXXX XXXX" style={ui.input} />
-                {aadhaarInput && aadhaarInput.length < 12 && <div style={{ marginTop: 8, fontSize: font.sm, color: color.warning }}>{t('sitterEdit_aadhaarInvalid')}</div>}
+                <HostIdField idPrefix="sitter-edit" type={idType} onType={setIdType} value={idNumber} onValue={setIdNumber} onFile={sitterProfile} />
               </div>
             )}
             <div style={card}>

@@ -36,9 +36,9 @@ export function buildSeed() {
       { id: IDS.vikram, user_id: IDS.vikramUser, city_id: IDS.pune, status: 'pending', bio: 'New to Fursday, love dogs.', languages: ['English'], aadhaar_verified: false, created_at: new Date().toISOString() },
     ],
     sitter_pii: [
-      { id: 'pii-priya', sitter_id: IDS.priya, aadhaar_number: '111122223333', upi_id: 'priya@okaxis' },
-      { id: 'pii-sunita', sitter_id: IDS.sunita, aadhaar_number: '444455556666', upi_id: 'sunita@ybl' },
-      { id: 'pii-ram', sitter_id: IDS.ram, aadhaar_number: '777788889999', upi_id: 'ram@paytm' },
+      { id: 'pii-priya', sitter_id: IDS.priya, id_type: 'pan', id_last4: '234F', upi_id: 'priya@okaxis' },
+      { id: 'pii-sunita', sitter_id: IDS.sunita, id_type: 'driving_licence', id_last4: '9646', upi_id: 'sunita@ybl' },
+      { id: 'pii-ram', sitter_id: IDS.ram, id_type: 'voter_id', id_last4: '7890', upi_id: 'ram@paytm' },
     ],
     sitter_services: [
       { id: 'svc-1', sitter_id: IDS.priya, service_type: 'walk30', price_paise: 40000, is_active: true },
@@ -106,9 +106,9 @@ export function buildPuneSeed() {
     { id: P.pooja, user_id: P.poojaUser, city_id: pune, status: 'pending', bio: 'New sitter in Hinjewadi.', languages: ['English', 'Marathi'], aadhaar_verified: false, created_at: new Date().toISOString() },
   );
   s.sitter_pii.push(
-    { id: 'pii-omkar', sitter_id: P.omkar, aadhaar_number: '222233334444', upi_id: 'omkar@okhdfc' },
-    { id: 'pii-savita', sitter_id: P.savita, aadhaar_number: '555566667777', upi_id: 'savita@ybl' },
-    { id: 'pii-ganesh', sitter_id: P.ganesh, aadhaar_number: '888899990000', upi_id: 'ganesh@paytm' },
+    { id: 'pii-omkar', sitter_id: P.omkar, id_type: 'pan', id_last4: '567G', upi_id: 'omkar@okhdfc' },
+    { id: 'pii-savita', sitter_id: P.savita, id_type: 'pan', id_last4: '890H', upi_id: 'savita@ybl' },
+    { id: 'pii-ganesh', sitter_id: P.ganesh, id_type: 'voter_id', id_last4: '4567', upi_id: 'ganesh@paytm' },
   );
   s.sitter_services.push(
     { id: 'svc-p1', sitter_id: P.omkar, service_type: 'walk30', price_paise: 45000, is_active: true },

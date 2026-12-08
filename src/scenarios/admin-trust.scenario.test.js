@@ -54,7 +54,7 @@ describe('Admin trust & safety scenarios', () => {
   test('S7: Sitter verification failed — no Aadhaar blocks approval, admin requests changes, sitter sees reason', async () => {
     await openAdmin();
     const card = cardOf(screen.getByText('Vikram Rao'), /Approve/);
-    expect(within(card).getByText('Aadhaar number')).toBeInTheDocument();
+    expect(within(card).getByText('ID document')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: /Approve/ })).toBeDisabled();
 
     fireEvent.click(within(card).getByRole('button', { name: 'Needs changes' }));
@@ -193,12 +193,12 @@ describe('Admin trust & safety scenarios', () => {
     expect(screen.queryByText('Priya Kapoor')).not.toBeInTheDocument();
   });
 
-  test('S30: Vikram submits an Aadhaar later, admin approves — active and aadhaar_verified', async () => {
-    db.insert('sitter_pii', { sitter_id: IDS.vikram, aadhaar_number: '123412341234', upi_id: 'vikram@okhdfc' });
+  test('S30: Vikram submits an ID later, admin approves — active and aadhaar_verified', async () => {
+    db.insert('sitter_pii', { sitter_id: IDS.vikram, id_type: 'pan', id_last4: '234F', upi_id: 'vikram@okhdfc' });
     completeVikram();
     await openAdmin();
     const card = cardOf(screen.getByText('Vikram Rao'), /Approve/);
-    expect(within(card).getByText(/Aadhaar: 1234 1234 1234/)).toBeInTheDocument();
+    expect(within(card).getByText(/ID: PAN ending 234F/)).toBeInTheDocument();
     const approve = within(card).getByRole('button', { name: /Approve/ });
     expect(approve).toBeEnabled();
     fireEvent.click(approve);
@@ -424,7 +424,7 @@ describe('Admin trust & safety scenarios', () => {
   });
 
   test('S40: Approve and suspend write admin_audit_logs rows that show in the Audit tab', async () => {
-    db.insert('sitter_pii', { sitter_id: IDS.vikram, aadhaar_number: '123412341234', upi_id: 'vikram@okhdfc' });
+    db.insert('sitter_pii', { sitter_id: IDS.vikram, id_type: 'pan', id_last4: '234F', upi_id: 'vikram@okhdfc' });
     completeVikram();
     await openAdmin();
     fireEvent.click(within(cardOf(screen.getByText('Vikram Rao'), /Approve/)).getByRole('button', { name: /Approve/ }));

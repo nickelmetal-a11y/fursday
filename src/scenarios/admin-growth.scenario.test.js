@@ -155,13 +155,13 @@ describe('Admin: filters and the sitter detail drawer', () => {
     expect(within(screen.getByRole('table', { name: 'Hosts' })).getAllByRole('row')).toHaveLength(2);
   });
 
-  test('G5: the sitter drawer shows a masked Aadhaar, services, recent bookings and admin history', async () => {
+  test('G5: the sitter drawer shows the ID type and last four characters, services, recent bookings and admin history', async () => {
     await openAdmin();
     fireEvent.click(screen.getByText(/^Hosts \(/));
     fireEvent.click(screen.getByRole('button', { name: 'Open Priya Kapoor' }));
     const drawer = screen.getByRole('dialog', { name: 'Priya Kapoor' });
-    expect(within(drawer).getByText('XXXX XXXX 3333')).toBeInTheDocument();
-    expect(within(drawer).queryByText(/1111 2222 3333|111122223333/)).toBeNull();
+    expect(within(drawer).getByText('PAN ending 234F')).toBeInTheDocument();
+    expect(within(drawer).queryByText(/ABCDE1234F/)).toBeNull();
     expect(within(drawer).getByText('priya@okaxis')).toBeInTheDocument();
     expect(within(drawer).getByText('Boarding')).toBeInTheDocument();
     expect(within(drawer).getByText('FUR-DONE')).toBeInTheDocument();

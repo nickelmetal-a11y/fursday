@@ -75,7 +75,7 @@ const WELCOME = {
     title: 'Thanks for applying, ' + (name || 'there'),
     intro: 'Your application is with us.',
     points: [
-      ['What happens now', 'We review it within 1 to 2 working days. We check your Aadhaar and your profile.'],
+      ['What happens now', 'We review it within 1 to 2 working days. We check your ID details and your profile.'],
       ['If something is missing', 'We tell you exactly what to fix, and you can update it in the app.'],
       ['Until then', 'Your profile is not shown to pet parents. We will email you as soon as you are live.'],
     ],

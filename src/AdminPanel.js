@@ -94,14 +94,14 @@ export default function AdminPanel({ onSignOut }) {
       const { data: contact } = await supabase.rpc('get_user_contact', { target_id: sitter.user_id });
       return { ...sitter, users: { ...sitter.users, phone: contact?.[0]?.phone, email: contact?.[0]?.email } };
     }));
-    const { data: pii } = await supabase.from('sitter_pii').select('sitter_id, aadhaar_number, upi_id');
+    const { data: pii } = await supabase.from('sitter_pii').select('*');
     const piiBySitter = Object.fromEntries((pii || []).map(p => [p.sitter_id, p]));
     const { data: b } = await supabase
       .from('bookings')
       .select('*, cities(name), users(name)')
       .order('created_at', { ascending: false })
       .limit(500);
-    setSitters(withContact.map(x => ({ ...x, aadhaar_number: piiBySitter[x.id]?.aadhaar_number || null, upi_id: piiBySitter[x.id]?.upi_id || null })));
+    setSitters(withContact.map(x => ({ ...x, id_type: piiBySitter[x.id]?.id_type || null, id_last4: piiBySitter[x.id]?.id_last4 || null, aadhaar_number: piiBySitter[x.id]?.aadhaar_number || null, upi_id: piiBySitter[x.id]?.upi_id || null })));
     setBookings(b || []);
     // phone_verified_at needs migration 038; without it the second query still gives names and cities.
     try {

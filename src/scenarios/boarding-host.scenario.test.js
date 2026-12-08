@@ -36,7 +36,7 @@ function addHost(extra = {}) {
   });
   db.table('sitter_services').push({ id: 'svc-kavita', sitter_id: HOST.id, service_type: 'boarding', price_paise: 95000, is_active: true });
   db.table('sitter_profile_photos').push({ id: 'ph-kavita', sitter_id: HOST.id, photo_url: 'https://storage.test/k-dog.jpg', display_order: 0 });
-  db.table('sitter_pii').push({ id: 'pii-kavita', sitter_id: HOST.id, aadhaar_number: '333344445555', upi_id: 'kavita@okicici' });
+  db.table('sitter_pii').push({ id: 'pii-kavita', sitter_id: HOST.id, id_type: 'pan', id_last4: '345H', upi_id: 'kavita@okicici' });
 }
 const hostRow = () => db.one('sitter_profiles', { user_id: HOST.user });
 
@@ -129,7 +129,7 @@ describe('Boarding-only signup', () => {
     expect(screen.queryByText('Max dogs at one time')).toBeNull();
     click('Continue');
     await screen.findByText('ID Verification');
-    fireEvent.change(screen.getByLabelText('Aadhaar number'), { target: { value: '123412341234' } });
+    fireEvent.change(screen.getByLabelText('ID number'), { target: { value: 'ABCDE1234F' } });
     fireEvent.change(screen.getByLabelText('UPI ID for payouts'), { target: { value: 'kavya@ybl' } });
     click('Continue');
     await screen.findByText('Your responsibilities');
@@ -149,7 +149,7 @@ describe('Boarding-only signup', () => {
     expect(row.home_details.rules).toHaveLength(300);
     expect(row.home_photos).toEqual([expect.stringMatching(/^https:\/\/storage\.test\/sitter-photos\/u-new\/home\/.+\.jpg$/)]);
     expect(db.rows('sitter_services', { sitter_id: row.id }).map(s => s.service_type).sort()).toEqual(['boarding', 'daycare']);
-    expect(db.one('sitter_pii', { sitter_id: row.id })).toEqual(expect.objectContaining({ aadhaar_number: '123412341234', upi_id: 'kavya@ybl' }));
+    expect(db.one('sitter_pii', { sitter_id: row.id })).toEqual(expect.objectContaining({ id_type: 'pan', id_last4: '234F', aadhaar_number: null, upi_id: 'kavya@ybl' }));
   });
 
   test('BH2: walkers keep the 8-step flow with no home step', async () => {

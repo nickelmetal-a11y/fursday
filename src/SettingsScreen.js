@@ -8,6 +8,7 @@ import PhoneVerify from './PhoneVerify';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
 import { phoneAvailable, isPhoneTaken } from './phoneCheck';
+import { idOnFile } from './hostId';
 import { enablePushNotifications, disablePushNotifications } from './pushNotifications';
 
 const SITTER_STATUS = {
@@ -20,7 +21,6 @@ const SITTER_STATUS = {
 };
 
 // Only the last 3 digits are ever shown, even to the account owner.
-export const maskAadhaar = (n) => (n ? 'XXXX XXXX X' + String(n).replace(/\D/g, '').slice(-3) : null);
 export const maskUpi = (u) => {
   if (!u || !u.includes('@')) return u || null;
   const [name, bank] = u.split('@');
@@ -106,7 +106,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
           if (sp) {
             const { data: jobs } = await supabase.from('bookings').select('id').eq('sitter_id', sp.id).eq('status', 'completed');
             setSitter({ ...sp, completedJobs: (jobs || []).length });
-            const { data: piiRow } = await supabase.from('sitter_pii').select('aadhaar_number, upi_id').eq('sitter_id', sp.id).maybeSingle();
+            const { data: piiRow } = await supabase.from('sitter_pii').select('*').eq('sitter_id', sp.id).maybeSingle();
             setPii(piiRow || null);
           }
 
@@ -236,7 +236,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
     !userPhone && tr('settings_missingPhone'),
     !sitter && stats.pets.length === 0 && tr('settings_missingPet'),
     sitter && !sitter.profile_photo_url && tr('settings_missingPhoto'),
-    sitter && !pii?.aadhaar_number && tr('settings_missingAadhaar'),
+    sitter && !idOnFile(pii) && tr('settings_missingAadhaar'),
     sitter && !pii?.upi_id && tr('settings_missingUpi'),
   ].filter(Boolean);
   const totalChecks = sitter ? 4 : 2;
@@ -313,8 +313,8 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
                     <Field label={tr('settings_sitterStatus')} value={<span style={toneBadge(status.tone)}>{tr(status.key)}</span>} />
                     {sitter.status === 'active' && approvedAt && <Field label={tr('settings_approvedOn')} value={fmtDate(approvedAt) + ' · ' + tr('settings_forDuration', { d: durationSince(approvedAt, hi) })} />}
                     {sitter.status === 'needs_changes' && sitter.review_notes && <Field label={tr('settings_toFix')} value={sitter.review_notes} />}
-                    <Field label={tr('settings_aadhaar')} value={maskAadhaar(pii?.aadhaar_number) || tr('settings_notAdded')}
-                      pill={pii?.aadhaar_number ? (sitter.aadhaar_verified ? { text: tr('settings_verified') + (sitter.aadhaar_verified_at ? ' · ' + fmtDate(sitter.aadhaar_verified_at) : ''), tone: 'success' } : { text: tr('settings_inReview'), tone: 'warning' }) : null} />
+                    <Field label={tr('settings_aadhaar')} value={idOnFile(pii) ? tr('hostId_summary', { type: tr('hostId_' + (idOnFile(pii).type || 'pan')), last4: idOnFile(pii).last4 }) : tr('settings_notAdded')}
+                      pill={idOnFile(pii) ? (sitter.aadhaar_verified ? { text: tr('settings_verified') + (sitter.aadhaar_verified_at ? ' · ' + fmtDate(sitter.aadhaar_verified_at) : ''), tone: 'success' } : { text: tr('settings_inReview'), tone: 'warning' }) : null} />
                     <Field label={tr('settings_upi')} value={maskUpi(pii?.upi_id) || tr('settings_notAdded')} />
                     <Field label={tr('settings_jobsDone')} value={String(sitter.completedJobs)} />
                     <Field label={tr('settings_rating')} value={rating ? '★ ' + rating.toFixed(1) + ' · ' + tr('settings_reviewsCount', { n: sitter.review_count || 0 }) : tr('settings_noReviews')} />

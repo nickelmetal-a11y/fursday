@@ -9,17 +9,12 @@ import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
 import { cancelForFursday } from './AdminBookings';
 import { commissionText, hostStats, hostType } from './adminDirectory';
 import { hostChecklist, missingRequired, missingAll, requestText } from './hostChecklist';
+import { idOnFile, idText } from './hostId';
 import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
   SectionHeader, KpiTile, rsPaise, fmtDate, fmtDateTime, serviceLabel, humanize, updateById
 } from './AdminUI';
 
-export const formatAadhaar = (n) => String(n || '').replace(/(\d{4})(?=\d)/g, '$1 ');
-// Outside the review queue, only the last 4 digits are shown.
-export const maskAadhaar = (n) => {
-  const d = String(n || '').replace(/\D/g, '');
-  return d ? 'XXXX XXXX ' + d.slice(-4) : null;
-};
 // users.phone_verified_at for each sitter's account (migration 038). Before
 // 038 the column is missing, so every phone reads as not verified, which is true.
 export function usePhoneVerified(sitters) {
@@ -255,7 +250,7 @@ export function PendingQueue({ sitters, actions }) {
               </div>
             </div>
             <div style={A.row(6)}>
-              {s.aadhaar_number && <span style={chipStyle('info')}><Icon name="shield" size={14} /> Aadhaar: {formatAadhaar(s.aadhaar_number)}</span>}
+              {idOnFile(s) && <span style={chipStyle('info')}><Icon name="shield" size={14} /> ID: {idText(s)}</span>}
               {s.upi_id && <span style={chipStyle('success')}><Icon name="wallet" size={14} /> UPI: {s.upi_id}</span>}
             </div>
             <ChecklistPanel sitter={s} phoneVerifiedAt={phoneVerifiedAt(s)} actions={actions} />
@@ -348,7 +343,7 @@ export default function SitterDirectory({ sitters, bookings, actions, onMessage 
     { key: 'checks', label: 'Checks', render: s => (
       <div style={A.stack(2)}>
         {check(!!phoneVerifiedAt(s), 'Phone')}
-        {check(!!(s.aadhaar_verified || s.aadhaar_number), 'ID')}
+        {check(!!(s.aadhaar_verified || idOnFile(s)), 'ID')}
         {check(!!s.upi_id, 'UPI')}
       </div>
     ) },
@@ -446,7 +441,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
             {s.is_paused && <Badge tone="warning" icon="pause">Paused by host</Badge>}
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top Host</Badge>}
             {s.is_founding_sitter && <Badge tone="navy" icon="award">{foundingBadgeText(s)}</Badge>}
-            {s.aadhaar_verified && <Badge tone="success" icon="shield">Aadhaar verified</Badge>}
+            {s.aadhaar_verified && <Badge tone="success" icon="shield">ID checked</Badge>}
             <PhoneBadge verifiedAt={phoneVerifiedAt} />
           </div>
           {s.headline && <div style={{ fontSize: font.md, color: color.text }}>{s.headline}</div>}
@@ -507,10 +502,10 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
       </section>
 
       <section style={ui.card}>
-        <SectionHeader title="Documents and payout" subtitle="Aadhaar is masked here; the full number shows only in the Pending review queue." />
+        <SectionHeader title="Documents and payout" subtitle="Fursday keeps only the ID type and its last four characters." />
         <Facts items={[
-          ['Aadhaar', maskAadhaar(s.aadhaar_number) || 'Not submitted'],
-          ['Aadhaar verified', s.aadhaar_verified ? 'Yes' + (s.aadhaar_verified_at ? ', ' + fmtDate(s.aadhaar_verified_at) : '') : 'No'],
+          ['ID document', idText(s) || 'Not submitted'],
+          ['ID checked', s.aadhaar_verified ? 'Yes' + (s.aadhaar_verified_at ? ', ' + fmtDate(s.aadhaar_verified_at) : '') : 'No'],
           ['UPI', s.upi_id || 'Not set'],
         ]} />
       </section>

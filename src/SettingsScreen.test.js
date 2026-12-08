@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { db } from './testing/fakeSupabase';
 import { buildSeed, IDS } from './testing/seed';
-import SettingsScreen, { maskAadhaar, maskUpi, durationSince } from './SettingsScreen';
+import SettingsScreen, { maskUpi, durationSince } from './SettingsScreen';
 
 jest.mock('./supabase', () => require('./testing/fakeSupabase'));
 
@@ -21,10 +21,6 @@ const renderAs = async (userId, name) => {
 };
 
 describe('helpers', () => {
-  test('Aadhaar shows only the last 3 digits', () => {
-    expect(maskAadhaar('111122223333')).toBe('XXXX XXXX X333');
-    expect(maskAadhaar(null)).toBeNull();
-  });
   test('UPI hides most of the handle', () => {
     expect(maskUpi('priya@okaxis')).toBe('pr•••@okaxis');
   });
@@ -77,13 +73,13 @@ describe('pet parent profile', () => {
 });
 
 describe('sitter profile', () => {
-  test('private view shows masked Aadhaar, masked UPI, approval date and how long ago', async () => {
+  test('private view shows the ID type and last four characters, masked UPI, approval date and how long ago', async () => {
     Object.assign(db.one('sitter_profiles', { id: IDS.priya }), { approved_at: monthsAgo(2), aadhaar_verified_at: monthsAgo(2) });
     await renderAs(IDS.priyaUser, 'Priya Kapoor');
     expect(screen.getByText('Approved')).toBeInTheDocument();
     expect(screen.getByText('Approved as host').nextSibling.textContent).toMatch(/· 2 months$/);
-    expect(screen.getByText('Aadhaar').nextSibling.textContent).toMatch(/^XXXX XXXX X333/);
-    expect(screen.queryByText(/111122223333/)).toBeNull();
+    expect(screen.getByText('ID document').nextSibling.textContent).toMatch(/^PAN ending 234F/);
+    expect(screen.queryByText(/ABCDE1234F/)).toBeNull();
     expect(screen.getByText('pr•••@okaxis')).toBeInTheDocument();
     // Commission lives in Terms & Conditions, not on the profile.
     expect(screen.queryByText(/15% per booking/)).toBeNull();
@@ -94,13 +90,13 @@ describe('sitter profile', () => {
     expect(screen.queryByText('0% (Founding Host)')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Public/ }));
     expect(screen.getByText('Founding Host')).toBeInTheDocument();
-    expect(screen.getByText('Aadhaar verified')).toBeInTheDocument();
+    expect(screen.getByText('ID checked')).toBeInTheDocument();
   });
 
   test('a sitter under review sees the status and what is missing', async () => {
     await renderAs(IDS.vikramUser, 'Vikram Rao');
     expect(screen.getByText('Under review')).toBeInTheDocument();
-    expect(screen.getByText(/Still missing:.*Aadhaar/)).toBeInTheDocument();
+    expect(screen.getByText(/Still missing:.*ID document/)).toBeInTheDocument();
   });
 });
 

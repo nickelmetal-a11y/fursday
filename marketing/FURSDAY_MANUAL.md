@@ -90,12 +90,12 @@ Database changes are in `supabase/migrations/` (latest is **052**, next is **053
 
 ## 3b. Host approval checklist (Admin → Pending or Hosts)
 1. A new host signs up and lands in **Pending**.
-2. Open their card. The **Checklist** shows each item as done or missing. Required: profile photo, bio, Aadhaar number, UPI ID, a priced service, base area. Optional: phone verified, headline, experience, languages, home details and photos (boarding hosts).
+2. Open their card. The **Checklist** shows each item as done or missing. Required: profile photo, bio, ID document (PAN, driving licence or voter ID; only the type and last four characters are kept), UPI ID, a priced service, base area. Optional: phone verified, headline, experience, languages, home details and photos (boarding hosts).
 3. **Approve** stays disabled until all required items are done.
 4. If something is missing, click **Request missing items**. The message is prefilled; edit it if you like. The host gets an in-app alert and an email, sees the reason on their Edit Profile screen, and the status becomes **Needs changes**.
 5. When the host fixes it and resubmits, review again and approve.
 6. In **Hosts**, use the "Missing required details" filter to list every host with gaps; the "N missing" badge shows the count.
-No ID-document photo is collected today, only the Aadhaar number.
+No ID-document photo is collected today, only the ID type and its last four characters. Aadhaar is no longer collected (migration 053 erases stored Aadhaar numbers; run it once in Supabase).
 
 ## 3b2. Referrals (Rs.100 each) and reminder emails
 - **Referral:** a member shares their code (Account → Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin → Settings. Needs migration 049 run in Supabase once.

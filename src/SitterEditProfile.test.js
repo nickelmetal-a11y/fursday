@@ -123,7 +123,7 @@ describe('SitterEditProfile', () => {
 describe('profile strength and change summary helpers', () => {
   const full = {
     photoUrl: 'x.jpg', headline: 'Calm walker', bio: 'a'.repeat(120), highlights: ['Puppies'], photos: [{ url: 'p.jpg' }],
-    experience: '3-5 years', baseArea: 'Baner', activeServices: ['walk30'], aadhaarNumber: '123412341234', upiId: 'me@upi',
+    experience: '3-5 years', baseArea: 'Baner', activeServices: ['walk30'], idOnFile: { type: 'pan', last4: '234F' }, upiId: 'me@upi',
   };
 
   test('a complete profile is 100% with nothing missing', () => {
