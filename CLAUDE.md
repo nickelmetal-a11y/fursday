@@ -599,6 +599,16 @@ Reason: after the 2018 Puttaswamy ruling private firms should not collect Aadhaa
 
 ---
 
+## ⚖️ LAWYER'S FIRST ANSWERS (2026-12-08, WhatsApp from the owner's lawyer Gunjan; not yet in writing)
+- **RBI approval for collecting customers' money and paying hosts later: not needed.** (Our own reading of the RBI Payment Aggregator Directions 2025 was less sure; get a short written confirmation, gateways may ask. It assumes Fursday is the seller and pays hosts itself.)
+- **GST: register after Rs.20 lakh turnover. TDS: on payments above Rs.30,000.** To confirm with a CA: whether Fursday's turnover is the full booking value (it is if Fursday is the seller), whether the Rs.20 lakh limit holds when a platform collects the payment, and the yearly total (as we understand it, the usual contractor TDS section also triggers at Rs.1 lakh a year per host). **TDS filing needs the host's FULL PAN, and we now keep only the last four characters:** if a host nears the TDS limit, collect the full PAN from that host then, through a separate protected step.
+- **Hosts are not gig workers under the new labour code: no.**
+- **Sole proprietorship (owner's mother) is fine to start.**
+- **Terms and Privacy review (including the data protection law): to be done by Neha Pathak** at the lawyer's firm. **Pet or person injury: to be covered in the Terms and a host agreement.**
+- Still to ask: consumer-law claims ("vetted", "verified", "held safely"), whether referral credits and host bonuses count as a prepaid wallet, home-boarding licences, a separate Host Agreement. Send the detailed email (marketing notes) to Neha Pathak.
+
+---
+
 ## 📝 KEY LOCATIONS
 
 | What | Where |
