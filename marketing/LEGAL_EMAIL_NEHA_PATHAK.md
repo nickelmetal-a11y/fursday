@@ -1,6 +1,6 @@
 # Email to Neha Pathak (draft, 2026-12-08, updated: Neha is also a CA)
 
-Sent by the owner from nikhilmathur@mac.com, not by Claude. Address given by Gunjan on WhatsApp as `[email removed]`: check the spelling before sending.
+**Sent by the owner from Gmail on 2026-12-08** (not by Claude). Address given by Gunjan on WhatsApp: `[email removed]`.
 
 **Subject:** Fursday (pet care app): legal review, host agreement, and GST / TDS questions
 

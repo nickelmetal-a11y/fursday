@@ -132,7 +132,7 @@ Three views. **Group message** sends an announcement to all hosts, all parents o
 | Who | Role | Status |
 |---|---|---|
 | **Gunjan Pathak** | The owner's lawyer; first answers by WhatsApp | Answered: no RBI approval needed (verbal), GST after Rs.20 lakh, TDS above Rs.30,000, hosts are not gig workers, sole proprietorship is fine to start. Fees: ask Neha. |
-| **Neha Pathak** | Lawyer and Chartered Accountant at Gunjan's firm | Email drafted, **not sent yet** (owner sends from nikhilmathur@mac.com). Address as given by Gunjan: `[email removed]`; confirm the spelling. |
+| **Neha Pathak** | Lawyer and Chartered Accountant at Gunjan's firm | Email **sent by the owner from Gmail on 2026-12-08**; waiting for her reply, fee and timeline. Address used: `[email removed]`. |
 
 - **The email to Neha** is `marketing/LEGAL_EMAIL_NEHA_PATHAK.md`. It asks her to review the Terms and Privacy Policy (including the data protection law), draft a Host Agreement and the injury clause, advise on GST, TDS and income tax, say whether she can take on filings and books, and give a fee and timeline for each.
 - **Her open questions:** seller or intermediary; the claims we make ("reviewed", "ID checked", "held safely"); whether referral credits and host bonuses count as a prepaid wallet; home-boarding licences; GST turnover basis (full booking value or commission) and rate; TDS section (194-O or 194C), limit per payment or per year, and the consent wording to collect a full PAN later; how the sole proprietor books money held for hosts; and a written note that no RBI approval is needed (the payment gateway may ask).
@@ -164,7 +164,7 @@ Parent pays at booking (card held) → host accepts (captured) → payout `on_ho
 
 ## 6. Open owner items (as of 2026-12-08)
 - Payment gateway: Razorpay rejected the website on 2026-12-08. Do the steps under "Payment next steps" in section 4.
-- Lawyer and CA: send the email to Neha Pathak (section 3d), ask her for fees, and ask Gunjan or Neha for a short written note that no RBI approval is needed.
+- Lawyer and CA: email to Neha Pathak sent 2026-12-08 (section 3d); wait for her fee, timeline and the written note that no RBI approval is needed. Follow up if no reply in about 3 working days.
 - Migration 053 (host ID: type and last four only) was run and deployed 2026-12-08. Next migration number is 054.
 - Supabase SQL Editor, in this order, if not already done: migration 049 (referrals), 050 (one phone per account; clear a duplicate number first if it stops), 051 (host milestones), 052 (Founding Host tiers), then `supabase/setup/2026-12-07_launch_promo.sql` (launch promo).
 - Supabase: set the "Confirm sign up" email template to include the code. Raise the email rate limit. OTP expiry back to 3600.
