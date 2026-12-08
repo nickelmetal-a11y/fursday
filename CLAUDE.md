@@ -605,7 +605,8 @@ Reason: after the 2018 Puttaswamy ruling private firms should not collect Aadhaa
 - **Hosts are not gig workers under the new labour code: no.**
 - **Sole proprietorship (owner's mother) is fine to start.**
 - **Terms and Privacy review (including the data protection law): to be done by Neha Pathak** at the lawyer's firm. **Pet or person injury: to be covered in the Terms and a host agreement.**
-- Still to ask: consumer-law claims ("vetted", "verified", "held safely"), whether referral credits and host bonuses count as a prepaid wallet, home-boarding licences, a separate Host Agreement. Send the detailed email (marketing notes) to Neha Pathak.
+- **Gunjan's follow-up (2026-12-08, WhatsApp, still not in writing):** "NO RBI approval is required" (repeated; the written note is now to come from Neha). GST: no GST until Rs.20 lakh in the first year; if turnover stays under that, the same Rs.20 lakh applies the next year. He did **not** answer whether turnover means the full booking value or only the commission, nor the TDS per-payment-or-yearly question. **Fees: ask Neha Pathak only.** Neha's address as given: `[email removed]` (check spelling before sending).
+- Still to ask Neha: seller vs intermediary structure, consumer-law claims ("reviewed", "ID checked", "held safely"), whether referral credits and host bonuses count as a prepaid wallet, home-boarding licences, a separate Host Agreement, the injury clause, GST turnover basis and TDS basis, collecting a full PAN later. The ready-to-send email is `marketing/LEGAL_EMAIL_NEHA_PATHAK.md`. **The live /terms, /privacy and /about pages still say Aadhaar until the ID change is deployed (needs migration 053 first).**
 
 ---
 
