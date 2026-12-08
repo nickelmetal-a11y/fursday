@@ -4,6 +4,7 @@ import { useLanguage } from './i18n';
 import HelpScreen from './HelpScreen';
 import SosSheet from './SosSheet';
 import ReferralScreen from './ReferralScreen';
+import AppTour from './ui/Tour';
 import PhoneVerify from './PhoneVerify';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
@@ -46,7 +47,7 @@ const publicName = (full) => {
   return parts[0] + ' ' + parts[parts.length - 1][0] + '.';
 };
 
-export default function SettingsScreen({ onBack, city, userName, onNav, activeNav, onSwitchRole, switchRoleLabel }) {
+export default function SettingsScreen({ onBack, city, userName, onNav, activeNav, onSwitchRole, switchRoleLabel, tourRole }) {
   const { t: tr, lang } = useLanguage();
   const hi = lang === 'hi';
   const locale = hi ? 'hi-IN' : 'en-IN';
@@ -71,6 +72,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [errors, setErrors] = useState({});
   const [screen, setScreen] = useState(null); // 'help' | 'terms' | 'privacy'
+  const [showTour, setShowTour] = useState(false);
   const [showSos, setShowSos] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [deleteStep, setDeleteStep] = useState(null); // null | 'confirm'
@@ -280,6 +282,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
   return (
     <div style={{ ...ui.page, paddingBottom: navPadding }}>
       {showSos && <SosSheet onClose={() => setShowSos(false)} userName={userNameEdit} />}
+      {showTour && <AppTour role={tourRole} onClose={() => setShowTour(false)} />}
 
       {header(true)}
 
@@ -411,6 +414,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
         <div style={card}>
           <div style={{ marginBottom: -1 }}>
             <Row icon="sos" label={tr('settings_sos')} onClick={() => setShowSos(true)} sos />
+            {tourRole && <Row icon="sparkle" label={tr('tour_settingsRow')} onClick={() => setShowTour(true)} />}
             <Row icon="message" label={tr('settings_help')} onClick={() => setScreen('help')} />
             <Row icon="fileText" label={tr('settings_terms')} onClick={() => setScreen('terms')} />
             <Row icon="shield" label={tr('settings_privacy')} onClick={() => setScreen('privacy')} />

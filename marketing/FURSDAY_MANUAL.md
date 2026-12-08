@@ -1,13 +1,51 @@
 # Fursday System Manual
 
-Last updated: 2026-12-08. Update this file after every major change, together with `CLAUDE.md`.
+Last updated: 2026-12-08. Update this file after every major change, together with `CLAUDE.md`. Then run `node scripts/build-manual.js` to refresh the designed version, `marketing/FURSDAY_MANUAL.html` (open it in any browser; it needs no internet).
 
-**No passwords, API keys or secrets are written in this manual, on purpose.** This file sits in a synced folder and in git. Each section says *where* a login or key lives, so you can open that tool and read or reset it. Keep the actual values in a password manager.
+**No passwords, API keys, secrets or third-party contact details are written in this manual, on purpose.** The GitHub repo is **public**, so everything in git can be read by anyone. Each section says *where* a login or key lives, so you can open that tool and read or reset it. Keep the values in a password manager, and private notes in `marketing/PRIVATE_LOGINS.md` (kept out of git).
 
 ---
 
-## 1. Which app does what
+# Part A. Start here
 
+## 1. What Fursday is
+Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book independent **hosts** for walks, boarding (home stays), daycare and drop-in visits. The app is a web app (React) wrapped for iOS and Android with Capacitor, backed by Supabase and hosted on Vercel.
+
+- **Wording rule (owner, 2026-11-28):** users never see "sitter". Say **host** (Hindi होस्ट) for anyone offering care, **walker** (वॉकर) only for walk-specific copy, and "Fursday Friends" in marketing only. Code names such as `sitter_profiles` stay as they are.
+- **Operator:** the business is run as a sole proprietorship in the name of Leela Mathur. The payment and tax accounts are hers.
+- **Cities:** Delhi NCR (key `Gurgaon` in code) and Pune. GPS picks the city; a city chosen by hand wins.
+
+## 2. Where things stand (2026-12-08)
+| Area | State |
+|---|---|
+| Customer app | **Live** at https://app.fursday.in. Phase 0 (preparation): no real customers yet |
+| Admin site | **Live**, with email code plus authenticator 2FA |
+| Online card payments | **Blocked.** Razorpay rejected the website category on 2026-12-08. Test keys still sit in Vercel and serve only test accounts and admins |
+| Pilot payment mode | **Pay the host directly** (UPI or cash). The app already supports it; see section 17 |
+| Emails (app and sign-in) | Working through Resend. Welcome-email delivery not yet confirmed |
+| Push notifications | Not set up (needs Firebase) |
+| Phone verification | Not set up (needs Twilio Verify in Supabase) |
+| iOS and Android | iOS runs on a real device; Android debug build works. Store submission not done |
+| Legal pages | Terms, Privacy, Refund, Contact, About are public. Review by the lawyer and CA is pending |
+| Host ID | PAN, driving licence or voter ID; only the type and last four characters are kept (migration 053 run 2026-12-08) |
+| Launch | Hosts first, in one area, then invite-only parents (see section 38) |
+
+## 3. Who does what
+| Person | Role |
+|---|---|
+| **Pet parent** | Books hosts, pays, reviews. Has a parent mode in the app |
+| **Host** | Offers services, accepts jobs, sends walk reports, gets paid. Has a host mode (green theme) |
+| **Admin** | Approves hosts, handles disputes and money, messages people. Signs in on the admin site with 2FA |
+| **Super admin** | An admin who cannot be deleted, blocked or demoted (set only in the Supabase SQL Editor) |
+| **Owner** | Nikhil Mathur. Owns the accounts and decisions; Claude builds and records |
+| **Lawyer** | Gunjan Pathak (first answers by WhatsApp) |
+| **Lawyer and CA** | Neha Pathak at the same firm: Terms, Privacy, Host Agreement, GST, TDS, income tax. See section 35 |
+
+---
+
+# Part B. The tools
+
+## 4. Which tool does what
 | Job | Tool | Address | What it holds |
 |---|---|---|---|
 | Customer app (parents and hosts) | Vercel project `fursday` | https://app.fursday.in | The React web app plus the `/api/*` server functions |
@@ -18,23 +56,21 @@ Last updated: 2026-12-08. Update this file after every major change, together wi
 | App emails (bookings, reminders, welcome) | Resend, called from `api/notify.js` | https://resend.com | Booking, reminder, welcome and payout emails from `hello@fursday.in` |
 | Mailboxes (receive mail) | Zoho Mail | https://mail.zoho.in | `admin@`, `support@`, `hello@`, `grievance@` fursday.in |
 | Domain and DNS | GoDaddy | https://dcc.godaddy.com | `fursday.in` records. Auto-renew is OFF, turn it on |
-| Payments | Razorpay | https://dashboard.razorpay.com | Account is in the name of Leela Mathur, Individual |
-| Source code | GitHub | `origin/master` | Code, and the hourly GitHub Action backup |
+| Payments | Razorpay (rejected for live use) | https://dashboard.razorpay.com | Account in the name of Leela Mathur, Individual. Test keys only |
+| Source code | GitHub (public repo) | `origin/master` | Code, and the hourly GitHub Action backup |
 | Hourly money job | Supabase pg_cron (main), GitHub Action (backup) | | Calls `/api/payments/sweep` |
 | Push notifications | Firebase (not set up yet) | | Needs `FIREBASE_SERVICE_ACCOUNT` |
 | Phone number OTP | Twilio Verify via Supabase (not set up yet) | | Needs Twilio in Supabase → Auth → Phone |
 | Instagram growth | Instagram `fursday4u` (support@fursday.in) | | Records in `instagram-growth/` |
 
-### Sign-in code (OTP) in detail
-1. The app calls `supabase.auth.signInWithOtp` (`src/LoginScreen.js`).
+## 5. Sign-in code (OTP) in detail
+1. The app calls `supabase.auth.signInWithOtp` (`src/LoginScreen.js`). The screen catches email typos such as `gmail.comm` and suggests the fix.
 2. Supabase creates the code and sends the email through **Resend SMTP** (`smtp.resend.com`, port 465, username `resend`, password = a Resend API key, sender `noreply@fursday.in`).
 3. **First-time users get a different email template from returning users.** A brand-new address gets the "Confirm sign up" template. An existing address gets the "Magic Link" template. Both templates must contain the code token `{{ .Token }}`, or a new user receives a link and no code.
 4. The Resend log (https://resend.com/emails) shows each message as Delivered or Bounced. A bounce usually means the address has a typo.
+5. Still to do in Supabase: raise the emails-per-hour rate limit, and set the OTP expiry back to 3600 seconds.
 
----
-
-## 2. Where each login and key lives (no values here)
-
+## 6. Where each login and key lives (no values here)
 | Item | Where to find or reset it |
 |---|---|
 | Supabase login | https://supabase.com/dashboard (owner account) |
@@ -44,7 +80,7 @@ Last updated: 2026-12-08. Update this file after every major change, together wi
 | Vercel env vars | Vercel → project `fursday` → Settings → Environment Variables (Production) |
 | Resend login | https://resend.com (team name `nickelmetal`). API keys at https://resend.com/api-keys |
 | Razorpay login | https://dashboard.razorpay.com. Keys at Account & Settings → API Keys |
-| Zoho mailbox logins | Listed in `marketing/PRIVATE_LOGINS.md` (kept out of git because the repo is public). Reset in the Zoho admin console (https://mail.zoho.in). `admin@fursday.in` is the super administrator |
+| Zoho mailbox logins | Listed in `marketing/PRIVATE_LOGINS.md` (kept out of git because the repo is public). Reset in the Zoho admin console. `admin@fursday.in` is the super administrator |
 | GoDaddy login | https://godaddy.com (owner account) |
 | GitHub | The account that owns the Fursday repo |
 | Admin site sign-in | Email code to an `is_admin` account, then an authenticator-app code (2FA) |
@@ -61,13 +97,10 @@ Last updated: 2026-12-08. Update this file after every major change, together wi
 | `CRON_SECRET` | Protects `/api/payments/sweep`. Must match in Vercel, GitHub Actions and Supabase Vault (`fursday_cron_secret`) | Three places |
 | `FIREBASE_SERVICE_ACCOUNT` | Closed-app push notifications | Vercel (not set yet) |
 | `ADMIN_REQUIRE_2FA` | Server side of admin two-step sign-in | Vercel (set to `true`) |
-| `REACT_APP_TARGET` | `app` or `admin`, picks which build | `.env` and build scripts |
+| `REACT_APP_TARGET` | `app` or `admin`, picks which build. Must stay defined in `.env` | `.env` and build scripts |
 | `REACT_APP_ADMIN_REQUIRE_2FA` | Admin build asks for the authenticator code | `package.json` build:admin |
 
----
-
-## 3. API reference (server functions in `api/`)
-
+## 7. API reference (server functions in `api/`)
 All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fursday.vercel.app.
 
 | Endpoint | Method | Who can call it | What it does |
@@ -81,31 +114,137 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/payments/cancel` | POST | Parent, host, admin | Cancels and recomputes the refund on the server |
 | `/api/payments/adjust` | POST | Admin only | Corrects money fields. Needs a reason. Writes a ledger entry and an audit row |
 | `/api/payments/release-payout` | POST | Admin only | Releases a held payout early |
-| `/api/payments/sweep` | GET or POST with `Bearer CRON_SECRET` | Cron | Reminders, expiries, payout release, host alerts, job log |
+| `/api/payments/message-send`, `message-list` | POST | Admin only | One-person messages with delivery and read receipts |
+| `/api/payments/sweep` | GET or POST with `Bearer CRON_SECRET` | Cron | Reminders, expiries, payout release, host alerts, milestones, onboarding emails, job log |
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
-Database changes are in `supabase/migrations/` (latest is **052**, next is **053**). Run new ones in Supabase → SQL Editor.
+## 8. Database and migrations
+Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest is 053; the next number is 054.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
+
+| Migration | What it does | Run on prod? |
+|---|---|---|
+| 008 to 029 | Core tables, admin auth, contact privacy, reviews, promo codes | Applied in sessions 9 to 12 |
+| 030 to 035 | Server-side promo use, users privacy lock, account deletion, `is_admin` guard, 2FA rule, zones and addresses | Not individually confirmed; check in Supabase |
+| 036 | Push token columns | Yes (2026-11-29) |
+| 037, 038 | Feedback, boarding hosts, nearby requests, held payments, pro tools | Not individually confirmed; check in Supabase |
+| 039 | Tip payouts, notification policy | Yes |
+| 040 | Commission fixed per booking | Yes (2026-11-30) |
+| 041 | Money job run log | Yes (2026-11-30) |
+| 042 | Admin delete account | Yes (2026-12-03) |
+| 043, 044 | Admin edits really saved; suspend with reason, block people, manage admins | Run 043 then 044. Not confirmed; check in Supabase |
+| 045 | Listed as an owner item with the test-account cleanup | Owner item: confirm |
+| 046 | Super admin | Yes (2026-12-03) |
+| 047 | Hosts read their own profile | Yes |
+| 048 | Chat history readable by both sides | Yes |
+| 049 | Referral credits become real promo codes | **Owner item: confirm** |
+| 050 | One phone number per account | **Owner item: confirm** |
+| 051 | Host milestones, badges, bonuses | **Owner item: confirm** |
+| 052 | Founding Host tiers | **Owner item: confirm** |
+| 053 | Host ID: type and last four only; erases stored Aadhaar numbers | Yes (2026-12-08) |
+
+Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-12-03_hourly_money_job.sql` (pg_cron job), `admin_2fa_recovery.sql`. In `supabase/cleanup/`: delete test accounts, delete all bookings.
 
 ---
 
-## 3b. Host approval checklist (Admin → Pending or Hosts)
-1. A new host signs up and lands in **Pending**.
-2. Open their card. The **Checklist** shows each item as done or missing. Required: profile photo, bio, ID document (PAN, driving licence or voter ID; only the type and last four characters are kept), UPI ID, a priced service, base area. Optional: phone verified, headline, experience, languages, home details and photos (boarding hosts).
-3. **Approve** stays disabled until all required items are done.
-4. If something is missing, click **Request missing items**. The message is prefilled; edit it if you like. The host gets an in-app alert and an email, sees the reason on their Edit Profile screen, and the status becomes **Needs changes**.
-5. When the host fixes it and resubmits, review again and approve.
-6. In **Hosts**, use the "Missing required details" filter to list every host with gaps; the "N missing" badge shows the count.
-No ID-document photo is collected today, only the ID type and its last four characters. Aadhaar is no longer collected (migration 053 erases stored Aadhaar numbers; run it once in Supabase).
+# Part C. How the product works
 
-## 3b2. Referrals (Rs.100 each) and reminder emails
-- **Referral:** a member shares their code (Account → Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin → Settings. Needs migration 049 run in Supabase once.
-- **Reminder emails:** three emails, about a day apart, from hello@fursday.in to anyone who started signing up and stopped (parents who never added a name, hosts left on draft). Sent by the hourly money job. Stops when they finish, switch emails off, or after the third.
+## 9. The parent journey
+1. Open the app (visitors can browse hosts without signing in; booking asks them to sign in and then resumes).
+2. Sign in with an email code, add a name and optionally a pet (one screen).
+3. Pick a service and host from Home or Explore (filters, map, nearest, top rated, lowest price).
+4. Choose pets, date and time (60-day calendar), address, notes; confirm the dog-behaviour disclosure and heat advisory.
+5. Pay (online when available, otherwise directly to the host; see section 17).
+6. The host accepts. The parent gets a **4-digit start code** to give the host at the door.
+7. Walk report with photos, tip, review. Repeat booking and favourites bring them back.
 
-## 3b3. One phone number per account
-No two accounts can share a phone number, however it is written (+91, spaces, leading 0). Settings, host signup and phone verification say "already used" before anything is saved. Needs migration 050 run once in Supabase; it stops with a list if two accounts already share a number, so clear one of them first.
+## 10. The host journey
+1. Apply through an 8-step signup (profile, services and prices, area, ID document, UPI). Progress is saved as a draft and resumed later.
+2. Admin reviews against the checklist (section 27). The host is Pending, Needs changes, Active, Suspended or Rejected.
+3. Once active, the host sees Jobs, Earnings, Messages, Profile and Account.
+4. Accepts a request, enters the parent's 4-digit code to start, sends photos and a report after the service.
+5. Is paid (section 15), earns badges and bonuses (section 21), and can pause their profile.
 
-## 3b4. Host badges and bonuses
-Hosts climb a ladder, shown on their Earnings screen ("Your journey") and as badges on host cards.
+## 11. Nearby requests
+A parent can broadcast a request. Matching (`broadcastMatching.js`) considers service, calendar, dog size and radius, and invites hosts in waves of 5, 8 and 12 km every 15 minutes (top 8). Requests starting more than 24 hours away stay open until the service starts (maximum 7 days) and widen one wave a day. Hosts see requests under Jobs → Nearby; the parent compares offers and chooses one, which opens booking with the agreed time and price.
+
+## 12. Trust and safety
+- Every host is **reviewed** by the team before going live. Fursday keeps only the ID type and last four characters, so approval is a presence-and-review check, not verification against the issuer.
+- The **4-digit start code**, walk photo reports, ratings and reviews (only from completed bookings), and two-way reviews (hosts rate parents and dogs).
+- **SOS** (call, WhatsApp with GPS, 112, nearest vet) for everyone. Fursday does not currently provide insurance.
+- **Disputes** from a booking within 24 hours; Fursday decides within 72 hours and may refund, withhold or redistribute payments.
+- **Suspend** a host (with a reason; upcoming bookings are cancelled with a full refund), **block** a parent, delete test accounts. Blocked people can sign in but cannot book, request, message or review.
+- Admin accounts need 2FA; every admin sign-in and money action is logged.
+
+## 13. Notifications and emails
+Every important event writes a `notifications` row (bell, in-app banner with sound, red unread badges) and, by the person's settings, an email from `hello@fursday.in` and a phone alert (once Firebase is set up). Types include booking requests, confirmations, reminders (day before and last 3 hours), reviews, payouts, milestones, bonuses, admin messages, welcome emails and onboarding reminder emails. Notification and email bodies stay in English on purpose. Tapping a notification opens the right screen.
+
+## 14. Language and home-screen touches
+A global English / Hindi toggle works on every screen. Dropdowns store English values but show translated labels. Legal text stays English; Hindi screens say so.
+
+### Care level, tour and Refer & earn (2026-12-08)
+Three quiet touches on the two home screens (parent Home, host Jobs). No migration needed.
+- **Care level.** A thin five-step strip and the level name under the greeting (parent) or in the green header (host). Tap it to see all five levels and what is left to the next one. Parents climb with completed bookings (Pup 0, 1, 3, 8, 15 completed). Hosts climb with completed jobs (Bronze 0, then 25, 75, 150, 300). It is recognition only and never changes commission. Code: `src/careLevel.js`, `src/ui/CareLevel.js`.
+- **Tour.** A six-step walkthrough, one set for parents and one for hosts. A one-time card on Home or Jobs offers "Start tour" or "Not now" (remembered per person on that device in `fursday_tour_<role>_<userId>`). It can be reopened any time from Account → Take a tour. Code: `src/ui/Tour.js`.
+- **Refer & earn.** A card on Home and on Jobs, and the existing Account row, all open the same referral screen (section 19). Note that the referral reward is a promo code used on a booking as a parent, so a host earns it only when someone they referred completes a first booking.
+- The old Bronze/Silver "Pro" bar in the host header was replaced by the care level. The host badge and bonus ladder (section 21) is separate and unchanged.
+
+---
+
+# Part D. Money
+
+## 15. Money flow when online payment is live (the design)
+1. Parent pays at booking; the card is **authorised** (held), not charged.
+2. Host accepts: payment is **captured**. Host declines or does not reply in 24 hours: the hold is voided, full release.
+3. The host's share is `on_hold` until service end plus 24 hours, then `ready`, then an admin marks it **paid** (UPI or bank transfer).
+4. Cancellation by the parent: 100% refund at 72 hours or more, 75% at 24 to 72 hours, 0% under 24 hours. Host cancels or no-shows: 100% to the parent. A late cancel still pays the host their share of what is not refunded.
+5. **Commission** is 15%, fixed on each booking when it is made (migration 040). Founding hosts pay less for 3 months (section 22). Tips go 100% to the host, with no commission. Promo codes are paid by Fursday and never reduce the host's share. Gateway fees are absorbed by Fursday.
+6. Server checks: the price must match the host's price list less promo; unsafe admin corrections are refused; every money change writes a ledger entry.
+
+## 16. Admin money tools
+- **Ledger** (Admin → Ledger): per booking, charged, refunded, refund owed, host share, paid to host and what Fursday keeps. Rows that do not add up are flagged. Two CSV downloads. The drawer shows the full payment history.
+- **Corrections** go through `/api/payments/adjust` with a reason of at least 5 characters. A correction changes the record only; no money moves at the gateway.
+- **Payouts**: grouped by host. "Release now" pays early. **Not collected** lists completed jobs without a charged payment; **Record payment** marks them paid with a UPI or cash reference. **Tips to pay** and **Bonuses to pay** are separate lists.
+- **Money job**: runs hourly (Supabase pg_cron at minute 37, GitHub Action as backup). Overview shows "job status" and warns after 26 hours. Admins are told if it fails.
+
+## 17. Pilot payment mode: pay the host directly (use this until a gateway says yes)
+Today real parents never reach checkout. The booking is saved, nothing is charged, and the screen says *"Your host will confirm how to pay."*
+1. Parent books; host accepts; the host tells the parent how to pay (UPI or cash). The host's UPI ID is on their profile.
+2. After the job, an admin records the payment: Admin → Payouts → **Not collected** → **Record payment**.
+3. The host's Earnings screen shows **"Not paid through Fursday"** for that job.
+4. Terms, Help and the Refund page say that Fursday does not hold or refund a payment made directly to a host, and helps mediate (updated 2026-12-08).
+- **What is lost:** no hold, no automatic refund, no enforced cancellation tiers. Reviews, the start code and photo reports carry the trust.
+- **Open owner decision:** how Fursday gets its commission on directly paid bookings. For the pilot the Founding rates (0% for the first 10 hosts, 5% for the next 10, for 3 months) make this small. The Terms say Fursday will tell hosts beforehand how it is settled.
+- **Launch gate G2** ("a real Rs.10 booking") becomes "one real booking paid host-direct and recorded in Payouts" while there is no gateway.
+
+## 18. Payment gateway plan and next steps
+Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners with hosts" is outside its supported categories. The decision (full detail in `marketing/PAYMENT_GATEWAY_PLAN.md`):
+- Fursday is the **merchant of record**: parents pay Fursday, Fursday pays hosts from its own account. So we need a **plain payment gateway account, not a split or marketplace product** (split products need Rs.40 lakh turnover).
+- Order: **Cashfree** first, then **Zoho Payments**, **PayU**, **Easebuzz**, plus the **Razorpay appeal** as a plain-gateway request. First written yes wins (category, sole-proprietor entity, authorise then capture, fees, test keys); 7-day limit. Never reword the business to slip past a review.
+
+| # | Step | Who |
+|---|---|---|
+| 1 | Udyam registration (free) for Leela Mathur; second business proof; bank account in her name | Owner |
+| 2 | Send the Razorpay appeal (Dashboard → Help and Support → Contact Us); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
+| 3 | Ask Neha the GST, TDS and money-holding questions | Owner |
+| 4 | Pick the first gateway that says yes in writing | Owner and Claude |
+| 5 | Build the gateway behind one setting: create order, verify, capture, void or refund, webhook. If it cannot hold then capture, charge at booking and refund in full on decline | Claude |
+| 6 | One real Rs.10 booking end to end, webhook secret in Vercel, reconcile in Admin → Ledger | Both |
+| 7 | If every gateway refuses: UPI collection by Fursday with an admin check of the UTR, or Fursday collects only its own fee | Owner and Claude |
+
+Nothing is built until a gateway says yes.
+
+---
+
+# Part E. People, growth and rewards
+
+## 19. Referrals (Rs.100 each)
+A member shares their code (Account → Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin → Settings. Only people with no booking yet can use a code. Needs migration 049. Known gap: a second email address can still claim a welcome credit.
+
+## 20. Onboarding reminder emails
+Three emails, about a day apart, from hello@fursday.in to anyone who started signing up and stopped (parents who never added a name, hosts left on draft). Sent by the hourly job. Stops when they finish, switch emails off, or after the third. Skips test accounts and admins.
+
+## 21. Host badges and bonuses
+Shown on the host's Earnings screen ("Your journey") and as badges on host cards.
 | Step | When | Reward |
 |---|---|---|
 | Profile complete | Approved and phone verified | Badge, ranking tie-break, Rs.50 bonus (locked) |
@@ -113,67 +252,212 @@ Hosts climb a ladder, shown on their Earnings screen ("Your journey") and as bad
 | Rising host | Rs.500 of bookings through Fursday | Badge, unlocks the locked bonus |
 | Regular host | Rs.2,000 | Badge, Rs.50 |
 | Trusted host | Rs.7,000, no open dispute, rating 4.3 or more once reviewed | Badge, Rs.100 |
-| Star host | Rs.15,000 | Badge, Rs.150, you are told to feature them on Instagram |
-"Bookings" means the host's own price before commission, tips excluded, for completed jobs whose payout is ready or paid. Bonuses expire after 120 days if they are not unlocked. Change the Rs.500 and 120 days in Admin -> Settings -> Host bonuses. Pay unlocked bonuses in Admin -> Payouts -> Bonuses to pay (send to the host UPI, then Mark bonus paid). Needs migration 051 run once in Supabase.
+| Star host | Rs.15,000 | Badge, Rs.150; you are told to feature them on Instagram |
+"Bookings" means the host's own price before commission, tips excluded, for completed jobs whose payout is ready or paid. Bonuses expire after 120 days if not unlocked. Change the Rs.500 and 120 days in Admin → Settings → Host bonuses. Pay unlocked bonuses in Admin → Payouts → Bonuses to pay, then press Mark bonus paid. A bonus is a promotional credit, not a wallet: it cannot be withdrawn on its own. Needs migration 051.
 
-## 3b5. Founding Hosts (timed commission)
-Early hosts pay less commission for 3 months, then the normal 15%. Batch 1 is the first 10 hosts at 0%, batch 2 is the next 10 at 5%. In Admin -> Hosts open a host and press **Make Founding Host**: it picks the first batch with a free slot, copies the rate and end date onto the host (3 months from that day) and tells them. The host's Earnings screen shows "Founding Host: 5% commission until 10 Mar 2027", and after that date a note that the standard 15% applies. Each booking keeps the rate it was made with. A host whose period has ended still uses up their slot; **Remove Founding** frees it. Change the slots, rates and months in Admin -> Settings -> Founding Hosts (applies to hosts you grant afterwards). Needs migration 052 run once in Supabase.
+## 22. Founding Hosts (timed commission)
+Batch 1 is the first 10 hosts at 0%, batch 2 the next 10 at 5%, each for 3 months from the day an admin presses **Make Founding Host** (Admin → Hosts → open a host). The host's Earnings screen shows the rate and end date, then a note that the standard 15% applies. A host whose period ended still uses up their slot; **Remove Founding** frees it. Change slots, rates and months in Admin → Settings → Founding Hosts (applies to later grants). Each booking keeps the rate it was made with. Needs migration 052.
 
-## 3b6. Messages (Admin -> Messages)
-Three views. **Group message** sends an announcement to all hosts, all parents or everyone (optionally one city). **One person** finds someone by name and sends them a message: it lands in their notification bell and banner and, by their own settings, as an email and a phone alert. After sending you see what was delivered (for example "email: they turned emails off"). **Sent messages** lists every message with In app / Email / Phone alert receipts and "Not read yet" or "Read <time>" (read means they tapped it in the bell), plus each group announcement with how many people it reached and how many read it. No SQL needed.
+## 23. One phone number per account
+No two accounts can share a phone number, however it is written. Settings, host signup and phone verification say "already used" before saving. Needs migration 050; it stops with a list if two accounts already share a number, so clear one first.
 
-## 3b7. Hosts and Parents tables (Admin -> Hosts, Admin -> Parents)
-**Hosts** shows, per host: type and area, status, checks (phone, ID, UPI), services and prices, what they earned (their share after commission), commission now (with the end date for Founding hosts), open requests, last job, joined, plus Done, Rating, Accepts, Cancels and Flags. **Parents** is the same view for pet parents: phone verified, pets, bookings, completed, cancelled, booked value, open bookings, last booking, joined. Search by name (or pet name), filter by city, "No bookings yet", "Has open bookings" or "Blocked". Open a row for contact details, pets, recent bookings and admin history. Buttons: **Message** (opens Messages with that person chosen), **Block / Unblock** (asks for a reason, needs migration 044) and **Delete account** (needs 042). Booking numbers use the latest 500 bookings. No SQL needed.
-
-## 3c. Public pages (for Razorpay and visitors)
-`app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`, `/about`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
-
-## 3d. Legal and tax advisers (as of 2026-12-08)
-| Who | Role | Status |
-|---|---|---|
-| **Gunjan Pathak** | The owner's lawyer; first answers by WhatsApp | Answered: no RBI approval needed (verbal), GST after Rs.20 lakh, TDS above Rs.30,000, hosts are not gig workers, sole proprietorship is fine to start. Fees: ask Neha. |
-| **Neha Pathak** | Lawyer and Chartered Accountant at Gunjan's firm | Email **sent by the owner from Gmail on 2026-12-08**; waiting for her reply, fee and timeline. Address used: `[email removed]`. |
-
-- **The email to Neha** is `marketing/LEGAL_EMAIL_NEHA_PATHAK.md`. It asks her to review the Terms and Privacy Policy (including the data protection law), draft a Host Agreement and the injury clause, advise on GST, TDS and income tax, say whether she can take on filings and books, and give a fee and timeline for each.
-- **Her open questions:** seller or intermediary; the claims we make ("reviewed", "ID checked", "held safely"); whether referral credits and host bonuses count as a prepaid wallet; home-boarding licences; GST turnover basis (full booking value or commission) and rate; TDS section (194-O or 194C), limit per payment or per year, and the consent wording to collect a full PAN later; how the sole proprietor books money held for hosts; and a written note that no RBI approval is needed (the payment gateway may ask).
-- **Not answered by Gunjan:** GST turnover basis and the TDS per-payment or per-year question. No written advice yet from either of them.
-- **Public pages** (`/terms`, `/privacy`, `/about`) now say PAN, driving licence or voter ID (deployed 2026-12-08), so Neha reads the current text.
-
-## 4. Money flow in one line
-Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15%, less for Founding hosts for their first 3 months (see 3b5), fixed per booking by migration 040. **Live card payments are not available yet:** Razorpay rejected the website category on 2026-12-08, so real bookings use the unpaid, pay-the-host flow until another gateway says yes. The plan, the emails to send and the order of gateways are in `marketing/PAYMENT_GATEWAY_PLAN.md`.
-
-### Payment next steps (owner and Claude)
-1. **Owner:** Udyam registration, a second business proof, and a bank account in Leela Mathur's name.
-2. **Owner:** send the Razorpay appeal (Dashboard → Help and Support → Contact Us), open Cashfree and Zoho Payments accounts, and send the same eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b).
-3. **Owner:** take the GST, TDS and money-holding questions to Neha (she is a CA).
-4. **Decide:** the first gateway to say yes in writing wins (category, entity type, hold then capture, fees, test keys). 7-day limit.
-5. **Claude:** after a yes, put the gateway behind one setting and connect create-order, verify, capture, void or refund, and the webhook. If the gateway cannot hold then capture, use charge at booking with a full refund on decline.
-6. **Both:** one real Rs.10 booking end to end, webhook secret set in Vercel, then reconcile in Admin → Ledger.
-7. **If every gateway refuses:** fall back to UPI collection by Fursday with an admin check of the UTR, or Fursday collects only its own fee and the parent pays the host directly.
-
-## 5. Day-to-day tasks
-| Task | How |
-|---|---|
-| Deploy the customer app | `git push origin master`, then `vercel --prod` |
-| Deploy the admin site | `npm run deploy:admin` |
-| Run a migration | Supabase → SQL Editor, paste the file, Run |
-| Check a sign-in email | Resend → Emails (Delivered or Bounced) |
-| Check the money job | Admin → Overview → job status |
-| Make someone an admin | People tab → Make admin (needs an existing admin) |
-| Delete test accounts | Admin → People → Delete all test accounts |
-
-## 6. Open owner items (as of 2026-12-08)
-- Payment gateway: Razorpay rejected the website on 2026-12-08. Do the steps under "Payment next steps" in section 4.
-- Lawyer and CA: email to Neha Pathak sent 2026-12-08 (section 3d); wait for her fee, timeline and the written note that no RBI approval is needed. Follow up if no reply in about 3 working days.
-- Migration 053 (host ID: type and last four only) was run and deployed 2026-12-08. Next migration number is 054.
-- Supabase SQL Editor, in this order, if not already done: migration 049 (referrals), 050 (one phone per account; clear a duplicate number first if it stops), 051 (host milestones), 052 (Founding Host tiers), then `supabase/setup/2026-12-07_launch_promo.sql` (launch promo).
-- Supabase: set the "Confirm sign up" email template to include the code. Raise the email rate limit. OTP expiry back to 3600.
-- Firebase push, Twilio phone verify, Grievance Officer full name, parent Aadhaar decision, Android keystore backup, GoDaddy auto-renew, migration 045 and test-account cleanup.
+## 24. Promotions
+Admin → Promotions creates codes (flat Rs. or percent, minimum amount, expiry, usage cap), shows one on the home banner, and warns when a discount exceeds the 15% commission. Codes are redeemed on the server, once per person. The launch promo script is `supabase/setup/2026-12-07_launch_promo.sql` (WELCOME100: Rs.40 off, minimum Rs.300, 100 uses, 60 days).
 
 ---
 
-## 7. Mind map
-The picture version is `marketing/mindmap/fursday-system-mindmap.html` (open it in a browser). The same map as text:
+# Part F. Running the admin
+
+## 25. Admin tabs at a glance
+| Tab | What it is for |
+|---|---|
+| Overview | This week against last, job status, **Needs attention** list (no-shows, silent hosts, unpaid, payouts over 48 hours, disputes, applications) |
+| Pending | New host applications with the checklist |
+| Hosts | Every host: scorecard, commission, earnings, suspend, Founding, delete, message |
+| Parents | Every parent: bookings, pets, block, delete, message |
+| Bookings | Search, cancel with full refund, reassign host, admin notes |
+| Payouts | Payouts by host, not-collected list, tips and bonuses to pay |
+| Ledger | Money per booking, corrections, CSV |
+| Disputes | Open, resolve with refund and notes |
+| Promotions, Referrals | Codes and referral credits |
+| Zones | Open or close areas, waitlist demand |
+| Messages | Group, one person, sent messages with read receipts |
+| Reports | GMV, revenue, refunds, cancellations, weekly table, CSV |
+| People | Role filter, deletion requests (30-day deadline), make or remove admin, delete test accounts |
+| Insights → Feedback | Triage the feedback tab |
+| Settings | Support phone, Founding tiers, bonuses, referral amounts, **Email check** |
+| Audit logs | Everything admins did |
+
+## 26. Making admins and recovering access
+There is no in-app way to make the first admin: set `is_admin` for the email in the SQL Editor. After that, People → Make admin. Lost authenticator: `supabase/setup/admin_2fa_recovery.sql`. The admin site asks for the code only on a new browser, after Sign out, or after 14 days away.
+
+## 27. Host approval checklist (Admin → Pending or Hosts)
+1. A new host signs up and lands in **Pending**.
+2. Open their card. The **Checklist** shows each item as done or missing. Required: profile photo, bio of 20+ characters, ID document (PAN, driving licence or voter ID; only the type and last four characters are kept), UPI ID, a priced service, base area. Optional: phone verified, headline, experience, languages, home details and photos (boarding hosts).
+3. **Approve** stays disabled until all required items are done.
+4. If something is missing, click **Request missing items**. The host gets an in-app alert and an email, sees the reason on Edit Profile, and the status becomes **Needs changes**.
+5. When the host fixes it and resubmits, review again and approve.
+6. In **Hosts**, the "Missing required details" filter lists every host with gaps.
+No ID photo is collected. Real verification would need a licensed KYC provider (not built).
+
+## 28. Hosts and Parents tables
+**Hosts** shows type and area, status, checks (phone, ID, UPI), services and prices, earned (host share after commission), commission now, open requests, last job, joined, Done, Rating, Accepts, Cancels and Flags. **Parents** shows phone verified, pets, bookings, completed, cancelled, booked value, open bookings, last booking and joined. Open a row for contact details, pets, recent bookings and admin history. Buttons: **Message**, **Block / Unblock** (needs a reason; migration 044) and **Delete account** (migration 042; refuses admins, yourself and accounts with live charged bookings). Booking numbers use the latest 500 bookings.
+
+## 29. Messages (Admin → Messages)
+**Group message** to all hosts, all parents or everyone (optionally one city). **One person** finds someone and sends a message that lands in their bell and banner and, by their settings, as an email and phone alert; you see what was delivered. **Sent messages** lists receipts: In app, Email, Phone alert, and Not read yet or Read (time).
+
+---
+
+# Part G. Apps, domain and email
+
+## 30. Mobile apps (iOS and Android)
+- **App icon (locked):** a glossy navy paw on a saffron, white and green wash. Source `design/app-icon/fursday-icon-navy-confirmed.svg`; flattened `design/app-icon/fursday-icon-FINAL-1024.png`. iOS has it; Android launcher icons are still to do (decide on an adaptive icon split).
+- **Rebuild for a device:** `npm run build`, then `npx cap sync ios`, then `cd ios/App && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install`, then open `App.xcworkspace` (not `.xcodeproj`) in Xcode and Run. Always re-sync after any change the owner will test natively, or the phone shows an old build.
+- **Xcode sandbox error** (`Sandbox: bash deny(1) file-read-data`): set **User Script Sandboxing** to **No** (App target → Build Settings), for Debug and Release. It has reverted once; check it first.
+- **Android:** needs JDK 21 and the Android SDK. `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; cd android; .\gradlew.bat assembleDebug`. The release keystore is in `android/keystore/`: back it up outside the folder.
+- Camera uses `@capacitor/camera`; Android back button, share and push are wired. Pushes need Firebase files and an APNs key (not done).
+- A web deploy does **not** update installed phone apps; native builds bundle their own copy of the web app.
+
+## 31. Domain, DNS and the three sites
+`fursday.in` is registered at GoDaddy (auto-renew OFF; turn it on). `fursday.in` and `www` point to the marketing project. `app` is a CNAME to Vercel for the customer app. `admin.fursday.in` is parked; the admin site lives at `fursday-admin.vercel.app`. Records for Resend (sending) and Zoho (receiving) sit on the root and subdomains: if DNS ever moves, recreate every record or mail breaks. The customer app redirects `fursday.vercel.app` pages to `app.fursday.in`; `/api/*` answers on both.
+
+## 32. Mailboxes (Zoho Mail, free plan)
+Sign in at https://mail.zoho.in with the full address: `admin@` (super administrator), `support@` (support, grievance contact, reply-to), `hello@` (app emails sender) and `grievance@`. Passwords are in `marketing/PRIVATE_LOGINS.md`, never in git. Zoho DNS records (3 MX, SPF, DKIM) are at GoDaddy.
+
+---
+
+# Part H. Legal, tax and public pages
+
+## 33. Public pages
+`app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`, `/about`. Built by `node scripts/build-legal-pages.js` from the in-app legal text (`TermsAndConditions.js`, `PrivacyPolicy.js`). Re-run it after editing either file, then deploy. The Contact page still needs a public phone or WhatsApp number, and the Grievance Officer name is a placeholder ("Neha") until a full name is set.
+
+## 34. Host ID, not Aadhaar (2026-12-08)
+After the 2018 Puttaswamy ruling private firms should not collect Aadhaar numbers, and a typed number verified nothing. Hosts now give a PAN, driving licence or voter ID. The host types the full number; only `{id_type, id_last4}` is sent and stored (`sitter_pii`). Old column and flag names stay; `aadhaar_verified` now means "ID details reviewed and approved". Migration 053 erased stored Aadhaar numbers, keeping the last four digits. Not built: real verification (a KYC provider), parent ID. **TDS filing needs a host's full PAN:** if a host nears the limit, collect it then, in a separate protected step.
+
+## 35. Lawyer and CA: status
+| Who | Role | Status |
+|---|---|---|
+| **Gunjan Pathak** | Lawyer; first answers by WhatsApp | Answered (verbal): no RBI approval needed; no GST until Rs.20 lakh turnover; TDS above Rs.30,000; hosts are not gig workers; sole proprietorship is fine to start. Fees: ask Neha |
+| **Neha Pathak** | Lawyer and Chartered Accountant at Gunjan's firm | Email sent by the owner from Gmail on 2026-12-08. Waiting for her reply, fee and timeline. Her address is kept out of this public repo |
+
+- The email is `marketing/LEGAL_EMAIL_NEHA_PATHAK.md`. It asks her to review the Terms and Privacy Policy (including the data protection law), draft a Host Agreement and the injury clause, advise on GST, TDS and income tax, and say whether she can take on filings and books.
+- **Her open questions:** seller or intermediary; the claims we make ("reviewed", "ID checked", "held safely"); whether referral credits and host bonuses count as a prepaid wallet; home-boarding licences; GST turnover basis (full booking value or commission) and rate; TDS section (194-O or 194C), limit per payment or per year, and consent wording to collect a full PAN later; how the sole proprietor books money held for hosts; a written note that no RBI approval is needed.
+- **Not answered by Gunjan:** the GST turnover basis and the TDS per-payment or per-year question. No written advice yet.
+- **Direct-payment wording** in Terms, Help and Refund was added 2026-12-08; she should review it.
+
+## 36. Privacy and data
+Phone and email are private: the `users` table exposes only public columns, and contact details come through `get_user_contact()` for the person, an admin or a booking counterpart. Sensitive host data (ID type and last four, UPI) sits in `sitter_pii`. Sitter locations are stored only as a locality centre, never a raw GPS fix. Account deletion is requested in Settings and processed within 30 days (admin queue in People). Payment records the law requires are kept.
+
+---
+
+# Part I. Launch and growth
+
+## 37. Instagram growth
+Account `fursday4u` (Creator, support@fursday.in). Records in `instagram-growth/`: **read `STRATEGY.md` first** (standing guardrails: geography focus, no cold DMs, follow pace of 5 per cycle, no branding yet), then `PERFORMANCE_TRACKER.md`, `DECISION_LOG.md`, `CONTENT_CALENDAR.md`. The diagnosis: 21+ follows and no follow-backs, so the lever is Reels and engagement, not follows. The Reel pipeline (Pexels clip, ffmpeg, a text PNG overlay) is in `instagram-growth/tools/`. Open: Meta Business Suite needs a linked Facebook account, which is an owner decision. Flyers and booklets are in `marketing/flyers/`.
+
+## 38. Launch plan
+Full plan: `marketing/LAUNCH_PLAN.md`. Hosts first, in **one** area, then invite-only parents, then public.
+| Gate | Needed to start | Measure |
+|---|---|---|
+| G0 Ready | Phase 1 | Every Phase 0 checklist item ticked |
+| G1 Enough hosts | Phase 2 (parents) | 10 to 15 approved hosts with complete profiles, at least 3 walking and 3 boarding or daycare |
+| G2 It works with real money | Phase 2 | One real Rs.10 booking paid, accepted, completed and refunded (or host-direct and recorded while there is no gateway) |
+| G3 Parents booking | Phase 3 (public) | 20 first bookings done, cancellations under 15%, no open complaint |
+
+Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment gateway, Supabase email template and limits, Twilio phone verification, delete test accounts, public contact phone, Grievance Officer name, GoDaddy auto-renew, Android keystore backup.
+
+---
+
+# Part J. Working on the project
+
+## 39. Day-to-day tasks
+| Task | How |
+|---|---|
+| Deploy the customer app | `git push origin master`, then `npx vercel deploy --prod --yes`. If `vercel --prod` says "Not authorized", use `vercel deploy --prod --yes`; `vercel whoami` should say `nikhilmathur-4671` |
+| Deploy the admin site | `npm run deploy:admin` |
+| Run a migration | Supabase → SQL Editor, paste the file, Run |
+| Run the tests | `CI=true npx react-scripts test --watchAll=false` (about 160 seconds, 806 tests). Never run two Jest runs at once on this drive |
+| Check the build before committing | `npm run build` (tests passing does not mean the build passes) |
+| Check a sign-in email | Resend → Emails (Delivered or Bounced) |
+| Check the money job | Admin → Overview → job status |
+| Make someone an admin | People → Make admin (needs an existing admin) |
+| Delete test accounts | Admin → People → Delete all test accounts |
+| Rebuild the public legal pages | `node scripts/build-legal-pages.js`, then deploy |
+| Refresh this manual's designed version | `node scripts/build-manual.js` |
+| Mac session after code changes | `npm run build`, `npx cap sync ios`, `pod install`, run in Xcode |
+
+## 40. When something breaks
+| Symptom | Likely cause and fix |
+|---|---|
+| Xcode: `Sandbox: bash deny(1)` | User Script Sandboxing must be **No** |
+| Phone shows raw keys like `explore_filterAll` or old behaviour | Stale bundled web build: `npm run build`, `npx cap sync ios` |
+| Sweep returns 401 "Session expired" | `CRON_SECRET` differs between Vercel, GitHub and Supabase Vault; make all three match and redeploy |
+| No sign-in code arrives | Resend log; typo in the address; new users need `{{ .Token }}` in the Confirm sign up template; Supabase email rate limit |
+| "Asked for the code every time" | The browser is clearing site data; nothing to fix in the app |
+| `vercel --prod` "Not authorized" | Use `vercel deploy --prod --yes` |
+| Saving the host ID fails | Migration 053 not run |
+| Migration 050 stops with a list | Two accounts share a phone number; clear one (`update users set phone = null where id = ...`) |
+| Money row flagged in the Ledger | Open the drawer, read the payment history; fix with an admin correction and a reason |
+| Lost authenticator | `supabase/setup/admin_2fa_recovery.sql` |
+| Tests time out under load | Run them one at a time; `admin-trust` S7 times out only under full load |
+| Android build: `invalid source release: 21` | JAVA_HOME must point at JDK 21 |
+| Admin edit "not saved" | Row security refused it; migrations 043 and 044 must be run |
+
+## 41. Rules the team follows
+1. Read `CLAUDE.md` first, every session; update it and this manual after every major change, then commit.
+2. Never write passwords, keys or third-party contact details in any file (the repo is public).
+3. After a verified batch: commit, `git push origin master`, deploy both sites.
+4. Every new table has RLS; every new string is in English and Hindi; no emoji icons; use the `color.*` tokens (`src/ui/DESIGN.md`).
+5. For every development effort, publish a % progress tracker.
+6. No city names hardcoded outside `CITY_CONFIG`; no dead code; no premature abstractions.
+
+## 42. Key decisions (newest first)
+| Date | Decision |
+|---|---|
+| 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |
+| 2026-12-08 | Razorpay rejected the website. Plan: plain gateway, Fursday is merchant of record; pilot with direct payment; Terms, Help and Refund reworded |
+| 2026-12-08 | Hosts give PAN, licence or voter ID; only type and last four kept. Lawyer's first answers recorded; Neha Pathak (lawyer and CA) emailed |
+| 2026-12-07 | Referral credits are real promo codes; onboarding reminder emails; one phone per account; host milestones and bonuses; Founding tiers 10 at 0% and 10 at 5%; launch plan |
+| 2026-12-03 | Admin 2FA on; test tools removed; super admin; hourly job moved to Supabase pg_cron |
+| 2026-11-30 | Customer app moved to `app.fursday.in`; Zoho mailboxes live; Razorpay account in Leela Mathur's name |
+| 2026-11-28 | "Host" and "walker" wording; end-to-end test suites |
+| 2026-11-26 | Design A redesign; Delhi NCR and Pune only; phase plan (Phase 0 prepare, Phase 1 before launch) |
+| 2026-11-25 | App icon locked; admin became its own website; "keep deploying, git push, update docs" workflow |
+
+## 43. Glossary
+| Word | Meaning |
+|---|---|
+| Host | A person offering pet care (code: `sitter`) |
+| Walker | A host doing walks |
+| Founding Host | An early host with a lower commission for 3 months |
+| Authorise and capture | Holding money on a card, then taking it when the host accepts |
+| On hold, ready, paid | The payout stages of a host's share |
+| Ledger | Admin's per-booking money record |
+| Sweep | The hourly server job (reminders, expiries, payouts, alerts) |
+| RLS | Row-level security: the database rule that decides who can read or write each row |
+| Merchant of record | The business that sells to the customer and holds the money (Fursday) |
+| DPDP Act | India's Digital Personal Data Protection Act, 2023 |
+
+## 44. Where the other documents are
+| File | What it holds |
+|---|---|
+| `CLAUDE.md` | The shared rulebook and the dated history of every decision |
+| `OWNER_GUIDE.md` | Owner steps that are not code |
+| `marketing/PAYMENT_GATEWAY_PLAN.md` | Gateway decision, appeal and eligibility emails |
+| `marketing/LEGAL_EMAIL_NEHA_PATHAK.md` | The email sent to the lawyer and CA |
+| `marketing/LAUNCH_PLAN.md` | Launch phases, gates and checklist |
+| `RAZORPAY_PLAN.md` | The earlier Razorpay build plan (now on hold) |
+| `E2E_SCENARIOS.md`, `TEST_SCENARIOS.md` | Test scenario lists |
+| `src/ui/DESIGN.md` | Design rules for every screen |
+| `DATABASE_MIGRATIONS.md` | Older migration history |
+| `instagram-growth/` | Instagram strategy, tracker, calendar, Reel tools |
+| `marketing/flyers/`, `marketing/*.pdf` | Flyers and booklets |
+| `marketing/mindmap/fursday-system-mindmap.html` | The system mind map |
+
+---
+
+# Part K. Mind map
+The same map as a picture is `marketing/mindmap/fursday-system-mindmap.html`. As text:
 
 ```mermaid
 mindmap
@@ -182,8 +466,12 @@ mindmap
       Customer app app.fursday.in
         Parent mode
         Host mode
+        Care level, tour, Refer and earn on both home screens
       Admin site fursday-admin.vercel.app
         2FA authenticator
+        Hosts and Parents tables
+        Host ID: PAN, licence or voter ID, last 4 only
+        Messages to one person
       Marketing site fursday.in
       Native iOS and Android via Capacitor
     Backend
@@ -206,13 +494,16 @@ mindmap
       Mailboxes
         Zoho Mail
     Money
-      Razorpay
-        Test keys now
-        Rejected 8 Dec, appeal to send
+      Online payment
+        Razorpay rejected 8 Dec
         Applying to Cashfree Zoho PayU Easebuzz
-        Webhook
+        Test keys and webhook
+      Pilot
+        Pay the host directly
+        Record payment in Payouts
       Ledger and payouts
       Commission 15 percent
+        Founding hosts 0 or 5 percent for 3 months
     Advisers
       Gunjan Pathak lawyer
       Neha Pathak lawyer and CA
@@ -225,6 +516,7 @@ mindmap
     Growth
       Instagram fursday4u
       Flyers and booklets
+      Launch plan gates
     Safety
       RLS on every table
       Admin 2FA

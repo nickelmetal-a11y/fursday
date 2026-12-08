@@ -109,6 +109,16 @@ describe('help, safety and account', () => {
     expect(screen.getByText('How much does Fursday take?')).toBeInTheDocument();
   });
 
+  test('"Take a tour" opens the tour for the role it is given', async () => {
+    db.signInAs(IDS.ananya);
+    render(<SettingsScreen onBack={jest.fn()} city="Gurgaon" userName="Ananya Sharma" onNav={jest.fn()} tourRole="parent" />);
+    await screen.findByText('Manage your account');
+    fireEvent.click(screen.getByText('Take a tour'));
+    expect(await screen.findByText('Find care in a tap')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Skip'));
+    expect(screen.queryByText('Find care in a tap')).toBeNull();
+  });
+
   test('SOS opens the emergency sheet with support, 112 and nearest vet', async () => {
     await renderAs(IDS.ananya, 'Ananya Sharma');
     fireEvent.click(screen.getByText(/SOS — Emergency help/));

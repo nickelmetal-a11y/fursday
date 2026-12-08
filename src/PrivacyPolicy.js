@@ -18,7 +18,7 @@ const SECTIONS = [
   },
   {
     title: "4. Who we share data with",
-    content: "The other side of your booking: a Host sees the Pet Parent's name, pet details, booking address and contact number for that booking, and a Pet Parent sees the Host's name, photo, rating and contact number.\n\nService providers who process data for us: Supabase (database and login, servers in Tokyo, Japan), Resend and Amazon SES (email), our SMS provider (text messages) and Razorpay (payments).\n\nAuthorities, when Indian law or a court order requires it.",
+    content: "The other side of your booking: a Host sees the Pet Parent's name, pet details, booking address and contact number for that booking, and a Pet Parent sees the Host's name, photo, rating and contact number.\n\nService providers who process data for us: Supabase (database and login, servers in Tokyo, Japan), Resend and Amazon SES (email), our SMS provider (text messages) and our payment gateway (once online payment is switched on).\n\nAuthorities, when Indian law or a court order requires it.",
   },
   {
     title: "5. Storage and security",

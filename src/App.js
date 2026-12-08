@@ -10,6 +10,10 @@ import PetProfile from './PetProfile';
 import WalkReportCard from './WalkReportCard';
 import BookingsDashboard from './BookingsDashboard';
 import PromoBanner from './PromoBanner';
+import ReferralScreen from './ReferralScreen';
+import CareLevel from './ui/CareLevel';
+import ReferCard from './ui/ReferCard';
+import { TourEntry } from './ui/Tour';
 import SitterDashboard from './SitterDashboard';
 import PaymentScreen from './PaymentScreen';
 import UserProfile from './UserProfile';
@@ -97,6 +101,7 @@ export default function App() {
   const [exploreService, setExploreService] = useState(null);
   const [showSitterEdit, setShowSitterEdit] = useState(false);
   const [showSettings, setShowSettings]   = useState(false);
+  const [showRefer, setShowRefer]         = useState(false);
   const [outsideCity, setOutsideCity]     = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistSent, setWaitlistSent]   = useState(false);
@@ -131,7 +136,7 @@ export default function App() {
   const { t: tr } = useLanguage();
 
   const goHome = () => { setActiveNav('home'); };
-  const closeTabScreens = () => { setShowBookings(false); setShowExplore(false); setShowUserProfile(false); setShowSettings(false); };
+  const closeTabScreens = () => { setShowBookings(false); setShowExplore(false); setShowUserProfile(false); setShowSettings(false); setShowRefer(false); };
   // Screens still call onNav with their old ids ('book', 'profile', 'settings').
   const TAB_ALIASES = { book: 'bookings', profile: 'pets', settings: 'account' };
   const goParentTab = (raw) => {
@@ -565,6 +570,8 @@ export default function App() {
   }
   if (askSitter && user) return <ConversationScreen sitter={askSitter} city={city} onBack={() => setAskSitter(null)} onBookNow={s => { setAskSitter(null); bookSitter(s || askSitter); }} />;
 
+  if (showRefer && user) { navMode = isSitterMode ? 'sitter' : 'parent'; return <ReferralScreen onBack={() => setShowRefer(false)} />; }
+
   if (isSitterMode) {
     navMode = 'sitter';
     if (sitterStatus === 'suspended' && sitterTab !== 'account' && sitterTab !== 'messages') {
@@ -575,11 +582,11 @@ export default function App() {
     if (sitterConversation) return <ConversationScreen role="sitter" conversation={sitterConversation} city={city} onBack={() => setSitterConversation(null)} />;
     if (sitterTab === 'messages') return <InboxScreen role="sitter" onOpenConversation={(conv, name) => setSitterConversation({ ...conv, parentName: name })} onOpenChat={b => { setChatBooking({ id:b.id, service:b.service_type, parentName:b.users?.name||tr('chat_defaultParentName'), otherPhone:'', fromSitter:true, date:b.booking_date, time:b.time_slot, price:b.gross_amount_paise, recipientUserId:b.pet_parent_id }); setIsSitterMode(false); setShowChat(true); }} />;
     if (sitterTab === 'profile') return <SitterEditProfile onBack={() => setSitterTab('jobs')} city={city} />;
-    if (sitterTab === 'account') return <SettingsScreen onBack={() => setSitterTab('jobs')} city={city} userName={userName} onNav={() => {}} onSwitchRole={() => { setIsSitterMode(false); setSitterTab('jobs'); goHome(); }} switchRoleLabel={tr('sitterMode_backToParent')} />;
-    return <SitterDashboard key={sitterJobsTab || 'jobs'} initialTab={sitterJobsTab} onBack={() => { setIsSitterMode(false); goHome(); }} onEditProfile={() => setSitterTab('profile')} onOpenNotifications={() => setShowNotifications(true)} city={city} onMessage={b => { setChatBooking({ id:b.id, service:b.service_type, parentName:b.users?.name||tr('chat_defaultParentName'), otherPhone:b.users?.phone||'', fromSitter:true, date:b.booking_date, time:b.time_slot, price:b.gross_amount_paise, recipientUserId:b.pet_parent_id }); setIsSitterMode(false); setShowChat(true); }} />;
+    if (sitterTab === 'account') return <SettingsScreen tourRole="host" onBack={() => setSitterTab('jobs')} city={city} userName={userName} onNav={() => {}} onSwitchRole={() => { setIsSitterMode(false); setSitterTab('jobs'); goHome(); }} switchRoleLabel={tr('sitterMode_backToParent')} />;
+    return <SitterDashboard key={sitterJobsTab || 'jobs'} initialTab={sitterJobsTab} onBack={() => { setIsSitterMode(false); goHome(); }} onEditProfile={() => setSitterTab('profile')} onOpenNotifications={() => setShowNotifications(true)} onRefer={() => setShowRefer(true)} city={city} onMessage={b => { setChatBooking({ id:b.id, service:b.service_type, parentName:b.users?.name||tr('chat_defaultParentName'), otherPhone:b.users?.phone||'', fromSitter:true, date:b.booking_date, time:b.time_slot, price:b.gross_amount_paise, recipientUserId:b.pet_parent_id }); setIsSitterMode(false); setShowChat(true); }} />;
   }
   if (showAddressBook) return <AddressBook city={city} onBack={() => setShowAddressBook(false)} onChanged={setSavedAddresses} />;
-  if (showSettings) { navMode = 'parent'; return <SettingsScreen onBack={() => goParentTab('home')} city={city} userName={userName} activeNav={activeNav} onNav={goParentTab} onSwitchRole={isSitter ? () => { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); } : null} switchRoleLabel={tr('home_switchToSitter')} />; }
+  if (showSettings) { navMode = 'parent'; return <SettingsScreen tourRole="parent" onBack={() => goParentTab('home')} city={city} userName={userName} activeNav={activeNav} onNav={goParentTab} onSwitchRole={isSitter ? () => { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); } : null} switchRoleLabel={tr('home_switchToSitter')} />; }
   if (showReceipt) return <BookingReceipt onBack={() => { setShowReceipt(false); goHome(); }} onViewBookings={() => { setShowReceipt(false); setShowBookings(true); }} city={city} booking={receiptData} />;
   if (showBroadcast) return <BroadcastRequest onBack={() => { setShowBroadcast(false); setBroadcastRequestId(null); goHome(); }} city={city} requestId={broadcastRequestId}
     onViewSitter={s => { setShowBroadcast(false); setBroadcastRequestId(null); setSelectedSitter(s); }}
@@ -724,11 +731,14 @@ export default function App() {
           </div>
         </div>
         {firstName && <div style={{ fontSize:22, fontWeight:700, color:color.ink, margin:'16px 0 0', letterSpacing:-0.3 }}>{tr('greeting')}, {firstName}</div>}
+        {!isGuest && user && <CareLevel role="parent" userId={user.id} />}
         <button type="button" onClick={() => goParentTab('explore')}
           style={{ marginTop:14, width:'100%', display:'flex', alignItems:'center', gap:10, padding:'0 14px', height:48, borderRadius:radius.md, border:`1px solid ${color.line}`, background:color.surface, color:color.faint, fontSize:14, cursor:'pointer', fontFamily:font.family, textAlign:'left' }}>
           <Icon name="search" size={18} color={color.muted} />{tr('home_searchPlaceholder')}
         </button>
       </header>
+
+      {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
 
       <section style={{ padding:'20px 16px 4px' }}>
         <h2 style={ui.sectionTitle}>{tr('home_bookService')}</h2>
@@ -758,6 +768,8 @@ export default function App() {
           <span style={{ ...ui.badge(openRequest?.offers ? 'success' : 'info'), flexShrink:0 }}>{openRequest ? tr('home_requestView') : tr('home_requestSend')}</span>
         </button>
       </div>}
+
+      {!isGuest && <div style={{ padding:'12px 16px 0' }}><ReferCard onClick={() => setShowRefer(true)} /></div>}
 
       {featuredPromo && (
         <div style={{ padding:'16px 16px 0' }}>
@@ -834,7 +846,7 @@ export default function App() {
       {screen}
       {accountBlock && <BlockedBanner reason={accountBlock.reason} />}
       {navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} badges={{ bookings: unreadChats }} />}
-      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
+      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setShowRefer(false); setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {floatingToggle && <LanguageToggle />}
       {user && <IncomingAlert userId={user.id} onOpen={notificationLink}

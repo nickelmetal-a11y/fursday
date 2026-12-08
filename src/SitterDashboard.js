@@ -7,6 +7,9 @@ import SosSheet from './SosSheet';
 import DisputeForm from './DisputeForm';
 import { color, font, radius, ui, statusTone, navPadding } from './theme';
 import Icon from './ui/Icon';
+import CareLevel from './ui/CareLevel';
+import ReferCard from './ui/ReferCard';
+import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
 import { capturePayment, releaseHold, moneyInHand, moneyCaptured, serverUnavailable } from './paymentsClient';
 import { sitterNetPaise } from './adminInsights';
@@ -55,7 +58,7 @@ async function pausedSeriesOf(ids) {
   } catch (e) { return new Set(); }
 }
 
-export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, onEditProfile, onOpenNotifications, initialTab }) {
+export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, onEditProfile, onOpenNotifications, onRefer, initialTab }) {
   const { whatsapp: supportWa, phone: supportPhone } = useSupportContact();
   const { t: tr, lang } = useLanguage();
   const [tab, setTab] = useState(initialTab || 'new');
@@ -516,17 +519,6 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
   };
 
   const completedCount = bookings.filter(b => b.status === 'completed').length;
-  const tierLabel = (() => { const w = completedCount; if (w >= 300) return tr('sitter_tierElite'); if (w >= 150) return tr('sitter_tierPlatinum'); if (w >= 75) return tr('sitter_tierGold'); if (w >= 25) return tr('sitter_tierSilver'); return tr('sitter_tierBronze'); })();
-  // Status badges only (Bronze/Silver/Gold/.../Elite Pro) — these are
-  // recognition tiers, not commission tiers. Fursday charges a flat 15%
-  // commission on every booking regardless of tier; see
-  // TermsAndConditions.js #7. A commission reduction promise doesn't belong
-  // here unless it's actually wired to payout math.
-  const tiers = [{ max: 25, next: tr('sitter_nextSilver') }, { max: 75, next: tr('sitter_nextGold') }, { max: 150, next: tr('sitter_nextPlatinum') }, { max: 300, next: tr('sitter_nextElite') }];
-  const tier = tiers.find(x => completedCount < x.max);
-  const prevTier = tiers[tiers.indexOf(tier) - 1];
-  const tierMin = prevTier ? prevTier.max : 0;
-  const tierPct = tier ? Math.min(100, Math.round((completedCount - tierMin) / (tier.max - tierMin) * 100)) : 100;
   const isLive = sitterProfile?.status === 'active';
   const stayNeedingUpdate = activeBookings.find(b => isStay(b) && !postedToday(stayUpdates[b.id]));
 
@@ -554,8 +546,8 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
             <div style={{ fontSize: font.xl, fontWeight: 700, marginTop: 2, lineHeight: 1.3 }}>{tr('greeting')}, {sitterProfile?.users?.name?.split(' ')[0] || tr('sitter_there')}</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               <span style={ui.badge(isLive ? 'success' : 'warning')}>{isLive ? tr('live') : tr('pendingApproval')}</span>
-              <span style={{ ...ui.badge('warning'), background: color.saffronSoft }}>{tierLabel}</span>
             </div>
+            <CareLevel role="host" completed={completedCount} onDark />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <LanguageToggle inline />
@@ -572,15 +564,6 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
           <div style={{ fontSize: font.sm, color: color.faint }}>{tr('thisMonth')}</div>
           <div style={{ ...money, fontSize: 28, fontWeight: 700, letterSpacing: -0.3, marginTop: 2 }}>Rs.{totalEarnings.toLocaleString('en-IN')}</div>
           <div style={{ fontSize: font.xs, color: color.faint, marginTop: 2 }}>{tr('payoutNote')}</div>
-        </div>
-
-        <div style={{ marginTop: 14 }}>
-          <div style={{ background: color.navyHover, borderRadius: radius.pill, height: 6 }}>
-            <div style={{ width: tierPct + '%', background: color.saffron, borderRadius: radius.pill, height: 6 }} />
-          </div>
-          <div style={{ fontSize: font.xs, color: color.faint, marginTop: 6 }}>
-            {tier ? tr('sitter_moreWalksToNext', { n: tier.max - completedCount, next: tier.next }) : tr('sitter_topTier')}
-          </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 14 }}>
@@ -600,6 +583,8 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
       </header>
 
       <div style={{ padding: '16px 16px 0' }}>
+        {sitterProfile?.user_id && <TourEntry role="host" userId={sitterProfile.user_id} style={{ marginBottom: 14 }} />}
+        {onRefer && <div style={{ marginBottom: 14 }}><ReferCard onClick={onRefer} /></div>}
         {sitterProfile?.status === 'active' && sitterProfile.is_paused && tab !== 'requests' && (
           <button type="button" onClick={onEditProfile}
             style={{ width: '100%', fontFamily: 'inherit', textAlign: 'left', background: color.warningSoft, color: color.warning, borderRadius: radius.lg, padding: 12, marginBottom: 14, display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer', border: `1px solid ${color.line}`, fontSize: font.sm, fontWeight: 600, lineHeight: 1.5 }}>
