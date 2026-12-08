@@ -166,7 +166,9 @@ export default function PaymentScreen({ onBack, onSuccess, onUnavailable, city, 
         <Icon name={blocked === 'unavailable' ? 'info' : 'check'} size={30} />
       </div>
       <div style={{ fontSize: font.xl, fontWeight: 700, color: color.ink, marginBottom: 8 }}>{tr({ already_paid: 'pay_alreadyPaidTitle', free: 'pay_freeTitle' }[blocked] || 'pay_unavailableTitle')}</div>
-      <div style={{ fontSize: font.md, color: color.muted, marginBottom: 24, lineHeight: 1.6, maxWidth: 340 }}>{tr({ already_paid: 'pay_alreadyPaidBody', free: 'pay_freeBody' }[blocked] || 'pay_unavailableBody')}</div>
+      <div style={{ fontSize: font.md, color: color.muted, marginBottom: 24, lineHeight: 1.6, maxWidth: 340 }}>{amount > 0 && blocked === 'unavailable'
+        ? tr('pay_unavailableBodyAmount', { amount: Math.round(amount / 100), name: sitterName })
+        : tr({ already_paid: 'pay_alreadyPaidBody', free: 'pay_freeBody' }[blocked] || 'pay_unavailableBody')}</div>
       {backButton}
     </div>
   );

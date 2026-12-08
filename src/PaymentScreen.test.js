@@ -199,8 +199,9 @@ describe('PaymentScreen', () => {
   test('when online payment is not available it says so honestly, or hands back to the caller', async () => {
     global.__createOrder = jest.fn(() => Promise.resolve({ ok: true, mode: 'unavailable' }));
     const first = renderScreen();
-    expect(await screen.findByText('Online payment isn’t available yet')).toBeInTheDocument();
+    expect(await screen.findByText('Pay your host directly for now')).toBeInTheDocument();
     expect(screen.getByText(/nothing has been charged/)).toBeInTheDocument();
+    expect(screen.getByText(/Please pay Rs\.\d+ to .* directly \(UPI or cash\)/)).toBeInTheDocument();
     first.unmount();
 
     const onUnavailable = jest.fn();
