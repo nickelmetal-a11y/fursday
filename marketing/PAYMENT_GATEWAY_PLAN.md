@@ -76,7 +76,7 @@ Subject: Request for review of website rejection: Fursday (app.fursday.in), pet-
 > **What Fursday is.** A pet-care services platform for Delhi NCR and Pune. Pet parents book an independent local host for a dog walk, daycare, a drop-in visit or an overnight stay. Fursday does not sell goods and does not transport animals.
 >
 > **How it is made safe and accountable.**
-> - Every host applies and is reviewed by our team. A host is approved only with a complete profile, a phone number, an Aadhaar number and payout details on file. Hosts can be suspended.
+> - Every host applies and is reviewed by our team. A host is approved only with a complete profile, a phone number, an ID document (PAN, driving licence or voter ID; we keep its type and last four characters) and payout details on file. Hosts can be suspended.
 > - Each walk starts with a 4-digit code that the pet parent gives the host, and the host sends a photo report.
 > - There is an SOS button, a support line, a dispute process, and a written cancellation and refund policy.
 > - Pages: https://app.fursday.in/about, /terms, /privacy, /refund, /contact

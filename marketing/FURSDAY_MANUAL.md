@@ -1,6 +1,6 @@
 # Fursday System Manual
 
-Last updated: 2026-12-07. Update this file after every major change, together with `CLAUDE.md`.
+Last updated: 2026-12-08. Update this file after every major change, together with `CLAUDE.md`.
 
 **No passwords, API keys or secrets are written in this manual, on purpose.** This file sits in a synced folder and in git. Each section says *where* a login or key lives, so you can open that tool and read or reset it. Keep the actual values in a password manager.
 
@@ -128,8 +128,28 @@ Three views. **Group message** sends an announcement to all hosts, all parents o
 ## 3c. Public pages (for Razorpay and visitors)
 `app.fursday.in/terms`, `/privacy`, `/refund`, `/contact`, `/about`. Built by `node scripts/build-legal-pages.js` from the in-app legal text. Re-run it after changing `TermsAndConditions.js` or `PrivacyPolicy.js`, then deploy.
 
+## 3d. Legal and tax advisers (as of 2026-12-08)
+| Who | Role | Status |
+|---|---|---|
+| **Gunjan Pathak** | The owner's lawyer; first answers by WhatsApp | Answered: no RBI approval needed (verbal), GST after Rs.20 lakh, TDS above Rs.30,000, hosts are not gig workers, sole proprietorship is fine to start. Fees: ask Neha. |
+| **Neha Pathak** | Lawyer and Chartered Accountant at Gunjan's firm | Email drafted, **not sent yet** (owner sends from nikhilmathur@mac.com). Address as given by Gunjan: `[email removed]`; confirm the spelling. |
+
+- **The email to Neha** is `marketing/LEGAL_EMAIL_NEHA_PATHAK.md`. It asks her to review the Terms and Privacy Policy (including the data protection law), draft a Host Agreement and the injury clause, advise on GST, TDS and income tax, say whether she can take on filings and books, and give a fee and timeline for each.
+- **Her open questions:** seller or intermediary; the claims we make ("reviewed", "ID checked", "held safely"); whether referral credits and host bonuses count as a prepaid wallet; home-boarding licences; GST turnover basis (full booking value or commission) and rate; TDS section (194-O or 194C), limit per payment or per year, and the consent wording to collect a full PAN later; how the sole proprietor books money held for hosts; and a written note that no RBI approval is needed (the payment gateway may ask).
+- **Not answered by Gunjan:** GST turnover basis and the TDS per-payment or per-year question. No written advice yet from either of them.
+- **Public pages** (`/terms`, `/privacy`, `/about`) now say PAN, driving licence or voter ID (deployed 2026-12-08), so Neha reads the current text.
+
 ## 4. Money flow in one line
-Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15%, less for Founding hosts for their first 3 months (see 3b5), fixed per booking by migration 040.
+Parent pays at booking (card held) → host accepts (captured) → payout `on_hold` until service end + 24h → `ready` → admin marks paid. Commission is 15%, less for Founding hosts for their first 3 months (see 3b5), fixed per booking by migration 040. **Live card payments are not available yet:** Razorpay rejected the website category on 2026-12-08, so real bookings use the unpaid, pay-the-host flow until another gateway says yes. The plan, the emails to send and the order of gateways are in `marketing/PAYMENT_GATEWAY_PLAN.md`.
+
+### Payment next steps (owner and Claude)
+1. **Owner:** Udyam registration, a second business proof, and a bank account in Leela Mathur's name.
+2. **Owner:** send the Razorpay appeal (Dashboard → Help and Support → Contact Us), open Cashfree and Zoho Payments accounts, and send the same eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b).
+3. **Owner:** take the GST, TDS and money-holding questions to Neha (she is a CA).
+4. **Decide:** the first gateway to say yes in writing wins (category, entity type, hold then capture, fees, test keys). 7-day limit.
+5. **Claude:** after a yes, put the gateway behind one setting and connect create-order, verify, capture, void or refund, and the webhook. If the gateway cannot hold then capture, use charge at booking with a full refund on decline.
+6. **Both:** one real Rs.10 booking end to end, webhook secret set in Vercel, then reconcile in Admin → Ledger.
+7. **If every gateway refuses:** fall back to UPI collection by Fursday with an admin check of the UTR, or Fursday collects only its own fee and the parent pays the host directly.
 
 ## 5. Day-to-day tasks
 | Task | How |
@@ -142,9 +162,11 @@ Parent pays at booking (card held) → host accepts (captured) → payout `on_ho
 | Make someone an admin | People tab → Make admin (needs an existing admin) |
 | Delete test accounts | Admin → People → Delete all test accounts |
 
-## 6. Open owner items (as of 2026-12-07)
-- Razorpay: website review, then live keys, live webhook, redeploy. Test with one real Rs.10 booking.
-- Supabase SQL Editor, in this order: migration 049 (referrals), 050 (one phone per account; clear a duplicate number first if it stops), 051 (host milestones), 052 (Founding Host tiers), then `supabase/setup/2026-12-07_launch_promo.sql` (launch promo).
+## 6. Open owner items (as of 2026-12-08)
+- Payment gateway: Razorpay rejected the website on 2026-12-08. Do the steps under "Payment next steps" in section 4.
+- Lawyer and CA: send the email to Neha Pathak (section 3d), ask her for fees, and ask Gunjan or Neha for a short written note that no RBI approval is needed.
+- Migration 053 (host ID: type and last four only) was run and deployed 2026-12-08. Next migration number is 054.
+- Supabase SQL Editor, in this order, if not already done: migration 049 (referrals), 050 (one phone per account; clear a duplicate number first if it stops), 051 (host milestones), 052 (Founding Host tiers), then `supabase/setup/2026-12-07_launch_promo.sql` (launch promo).
 - Supabase: set the "Confirm sign up" email template to include the code. Raise the email rate limit. OTP expiry back to 3600.
 - Firebase push, Twilio phone verify, Grievance Officer full name, parent Aadhaar decision, Android keystore backup, GoDaddy auto-renew, migration 045 and test-account cleanup.
 
@@ -186,10 +208,16 @@ mindmap
     Money
       Razorpay
         Test keys now
-        Live keys after review
+        Rejected 8 Dec, appeal to send
+        Applying to Cashfree Zoho PayU Easebuzz
         Webhook
       Ledger and payouts
       Commission 15 percent
+    Advisers
+      Gunjan Pathak lawyer
+      Neha Pathak lawyer and CA
+        Terms Privacy host agreement
+        GST TDS income tax
     Domain
       GoDaddy DNS
         app CNAME to Vercel
