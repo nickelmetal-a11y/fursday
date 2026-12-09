@@ -49,7 +49,7 @@ None lists pet care or dog walking as prohibited, but the lists are incomplete a
 
 | # | Step | Who | Time |
 |---|---|---|---|
-| 1 | **Udyam registration** (free, udyamregistration.gov.in, Leela Mathur's Aadhaar and PAN). Moves the business from Individual to Proprietorship and is one of the two business proofs. | Owner | About 1 day |
+| 1 | **DONE 2026-12-09: Udyam registration** (free, udyamregistration.gov.in, Leela Mathur's Aadhaar and PAN). Moves the business from Individual to Proprietorship and is one of the two business proofs. | Owner | About 1 day |
 | 2 | **Second business proof** (Shop and Establishment or GST; ask Cashfree whether Udyam counts as the MSME proof) | Owner | 1 to 3 days |
 | 3 | **Bank account in Leela Mathur's name**, ideally a current account; cancelled cheque photo ready | Owner | Same day |
 | 4 | **Website pages**: Terms, Privacy, Refund, Contact, About (all live at app.fursday.in) | Done | |
@@ -83,7 +83,7 @@ Subject: Request for review of website rejection: Fursday (app.fursday.in), pet-
 >
 > **How money flows.** The pet parent pays Fursday at booking. We authorise the payment and capture it when the host accepts. Refunds follow the published policy. Fursday pays the host from its own bank account after the service.
 >
-> **Operator.** Leela Mathur (KYC approved 5 Dec 2026). I am registering Udyam so the account becomes a proprietorship.
+> **Operator.** Leela Mathur (KYC approved 5 Dec 2026), a sole proprietor, registered under Udyam as a Micro enterprise (UDYAM-HR-05-0219448, services, registered 9 Dec 2026), Gurugram, Haryana. The Udyam certificate is available on request. Please also tell me how to change the account type from Individual to Proprietorship.
 >
 > Could you please tell me:
 > 1. Which category you classify this under, and whether it can be supported with a plain payment gateway account under a different category?
@@ -102,7 +102,7 @@ Subject: Payment gateway account for a pet-care services platform (India): eligi
 >
 > Please answer in writing:
 > 1. Is this business category supported for a live account?
-> 2. The account holder is Leela Mathur, registering Udyam to become a proprietorship. Is that enough? Which documents do you need?
+> 2. The account holder is Leela Mathur, a sole proprietor with Udyam registration UDYAM-HR-05-0219448 (Micro enterprise, services). Is that enough, or do you need a second business proof? Which documents do you need?
 > 3. Can you authorise a payment and capture it later (hold up to 24 hours or more) on cards and on UPI? If not, what do you advise for a booking the host may decline?
 > 4. Fees: UPI and cards, refunds (is the fee returned), and any monthly or setup fee.
 > 5. Settlement time, and a payout API for paying our hosts if we add it later.

@@ -13,6 +13,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 
 - **Wording rule (owner, 2026-11-28):** users never see "sitter". Say **host** (Hindi होस्ट) for anyone offering care, **walker** (वॉकर) only for walk-specific copy, and "Fursday Friends" in marketing only. Code names such as `sitter_profiles` stay as they are.
 - **Operator:** the business is run as a sole proprietorship in the name of Leela Mathur. The payment and tax accounts are hers.
+- **Registration:** Udyam Registration **UDYAM-HR-05-0219448**, enterprise name Fursday, type **Micro**, major activity **Services**, NIC 63121 (web portals), registered **2026-12-09**, official address in Gurugram, Haryana. It is shown on every public legal page (Terms, Privacy, Refund, About, Contact) as the operator line. The certificate PDF is kept in the project folder `Govt Certificate/`, which is git-ignored and excluded from Vercel uploads because it carries a home address and phone number. The street address is not published anywhere; only "Gurugram, Haryana" is.
 - **Cities:** Delhi NCR (key `Gurgaon` in code) and Pune. GPS picks the city; a city chosen by hand wins.
 
 ## 2. Where things stand (2026-12-08)
@@ -224,7 +225,7 @@ Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners w
 
 | # | Step | Who |
 |---|---|---|
-| 1 | **Udyam registration done 2026-12-09** for Leela Mathur (number held by the owner, not recorded here). Still to do: a bank account in her name, and a second business proof | Owner |
+| 1 | **Udyam registration done 2026-12-09** for Leela Mathur (Micro, Services; number in section 1). Still to do: a bank account in her name, and a second business proof (ask Cashfree whether Udyam alone is enough) | Owner |
 | 2 | Send the Razorpay appeal (Dashboard → Help and Support → Contact Us); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
 | 3 | Ask Neha the GST, TDS and money-holding questions | Owner |
 | 4 | Pick the first gateway that says yes in writing | Owner and Claude |

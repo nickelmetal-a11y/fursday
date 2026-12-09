@@ -416,7 +416,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     {tr(needsPayment ? 'bookings_payNowCta' : 'bookings_finishPaymentCta', { name: sitterName, amount: Math.round((b.gross_amount_paise||0)/100) })}
                   </button>
                 )}
-                {b.status === 'confirmed' && moneyCaptured(b) && b.start_otp && (
+                {b.status === 'confirmed' && (moneyCaptured(b) || onlinePayments === false) && b.start_otp && (
                   <div onClick={(e) => e.stopPropagation()} style={{ marginTop:12, background:color.navySoft, borderRadius:radius.md, padding:'12px 14px' }}>
                     <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontWeight:600, color:color.ink, marginBottom:4 }}>
                       <Icon name="key" size={16} color={color.navy} />

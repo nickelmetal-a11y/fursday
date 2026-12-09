@@ -6,7 +6,8 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const OPERATOR = 'Leela Mathur';
+const OPERATOR = 'Leela Mathur, sole proprietor of Fursday, Gurugram, Haryana';
+const UDYAM = 'UDYAM-HR-05-0219448';
 const UPDATED = '7 December 2026';
 
 function sectionsOf(file) {
@@ -41,7 +42,7 @@ const page = (title, body) => `<!doctype html>
 <main>
 <header><a href="/">Fursday</a></header>
 <h1>${title}</h1>
-<div class="meta">Last updated: ${UPDATED}. Fursday is operated by ${OPERATOR}, India.</div>
+<div class="meta">Last updated: ${UPDATED}. Fursday is operated by ${OPERATOR}, India. Udyam Registration No. ${UDYAM}.</div>
 ${body}
 <nav>
   <a href="/terms">Terms and Conditions</a>
@@ -75,7 +76,7 @@ const pages = {
   'terms.html': page('Terms and Conditions', terms.map(sectionHtml).join('\n')),
   'privacy.html': page('Privacy Policy', privacy.map(sectionHtml).join('\n')),
   'refund.html': page('Refund and Cancellation Policy', [cancellation, payments].map(sectionHtml).join('\n')),
-  'contact.html': page('Contact Us', `<p>Fursday is a pet care marketplace connecting pet parents with independent hosts. It is operated by ${OPERATOR}, India.</p>
+  'contact.html': page('Contact Us', `<p>Fursday is a pet care marketplace connecting pet parents with independent hosts. It is operated by ${OPERATOR}, India. Udyam Registration No. ${UDYAM} (Micro enterprise, services).</p>
 <h2>Support</h2>
 <p>Email: <a href="mailto:support@fursday.in">support@fursday.in</a><br>For bookings, payments, refunds and account help.</p>
 <h2>Grievance Officer</h2>

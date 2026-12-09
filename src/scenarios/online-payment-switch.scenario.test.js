@@ -31,7 +31,7 @@ describe('Online payment switch', () => {
     setOnlinePayments('off');
     const onPayNow = await openRohitsBookings();
     expect(await screen.findByText('Priya Kapoor accepted! Pay Rs.400 to Priya Kapoor directly')).toBeInTheDocument();
-    expect(screen.getByText(/\(UPI or cash\) when you meet\. Nothing is charged in the app\./)).toBeInTheDocument();
+    expect(screen.getByText(/\(UPI or cash\) at the meeting or after the service\. Never send money in advance.*Nothing is charged in the app\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Pay Rs\.400 now/ })).toBeNull();
     expect(onPayNow).not.toHaveBeenCalled();
   });
@@ -58,6 +58,21 @@ describe('Online payment switch', () => {
     await screen.findAllByText('Message');
     expect(screen.queryByText(/directly/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Pay Rs\./ })).toBeNull();
+  });
+
+  test('O6: with it off, the parent sees the start code on an unpaid accepted booking so the host can start the job', async () => {
+    setOnlinePayments('off');
+    db.table('bookings').find(b => b.id === 'bk-unpaid').start_otp = '4821';
+    await openRohitsBookings();
+    expect(await screen.findByText('4821')).toBeInTheDocument();
+  });
+
+  test('O7: with it on, an unpaid accepted booking still hides the start code until it is paid', async () => {
+    setOnlinePayments('on');
+    db.table('bookings').find(b => b.id === 'bk-unpaid').start_otp = '4821';
+    await openRohitsBookings();
+    await screen.findByRole('button', { name: 'Priya Kapoor accepted! Pay Rs.400 now' });
+    expect(screen.queryByText('4821')).toBeNull();
   });
 
   test('O5: Admin Settings turns it on and off, writing the setting row', async () => {
