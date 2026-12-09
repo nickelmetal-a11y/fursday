@@ -223,11 +223,12 @@ Today real parents never reach checkout. The booking is saved, nothing is charge
 Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners with hosts" is outside its supported categories. The decision (full detail in `marketing/PAYMENT_GATEWAY_PLAN.md`):
 - Fursday is the **merchant of record**: parents pay Fursday, Fursday pays hosts from its own account. So we need a **plain payment gateway account, not a split or marketplace product** (split products need Rs.40 lakh turnover).
 - Order: **Cashfree** first, then **Zoho Payments**, **PayU**, **Easebuzz**, plus the **Razorpay appeal** as a plain-gateway request. First written yes wins (category, sole-proprietor entity, authorise then capture, fees, test keys); 7-day limit. Never reword the business to slip past a review.
+- **The razorpay.me link:** it works today, but until Razorpay answers in writing (the appeal asks), take no real parent money through it. It is receive-only: no API or webhook, so the app cannot match a payment to a booking, and there is no hold, capture or automatic refund. Host payouts would be manual, parents see Leela's personal name, and Razorpay could hold or freeze the account given the category rejection. A "Pay via link" mode (parent pays, taps "I've paid" with the payment ID or UTR, admin confirms in Payouts → Record payment) is possible but **not built**.
 
 | # | Step | Who |
 |---|---|---|
 | 1 | **Udyam registration done 2026-12-09** for Leela Mathur (Micro, Services; number in section 1). Still to do: a bank account in her name, and a second business proof (ask Cashfree whether Udyam alone is enough) | Owner |
-| 2 | Send the Razorpay appeal (Dashboard → Help and Support → Contact Us); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
+| 2 | Send the Razorpay appeal (Dashboard → Help and Support → Contact Us; text ready in the plan, section 5a, with your Merchant ID and submission date filled in); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
 | 3 | Ask Neha the GST, TDS and money-holding questions | Owner |
 | 4 | Pick the first gateway that says yes in writing | Owner and Claude |
 | 5 | Build the gateway behind one setting: create order, verify, capture, void or refund, webhook. If it cannot hold then capture, charge at booking and refund in full on decline | Claude |

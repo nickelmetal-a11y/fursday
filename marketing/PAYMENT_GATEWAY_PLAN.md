@@ -77,17 +77,18 @@ Subject: Request for review of website rejection: Fursday (app.fursday.in), pet-
 >
 > **How it is made safe and accountable.**
 > - Every host applies and is reviewed by our team. A host is approved only with a complete profile, a phone number, an ID document (PAN, driving licence or voter ID; we keep its type and last four characters) and payout details on file. Hosts can be suspended.
-> - Each walk starts with a 4-digit code that the pet parent gives the host, and the host sends a photo report.
+> - Every booking has a 4-digit code that the pet parent gives the host at the start and again at the hand-back. We record both matches. Walks also end with a photo report from the host.
 > - There is an SOS button, a support line, a dispute process, and a written cancellation and refund policy.
 > - Pages: https://app.fursday.in/about, /terms, /privacy, /refund, /contact
 >
-> **How money flows.** The pet parent pays Fursday at booking. We authorise the payment and capture it when the host accepts. Refunds follow the published policy. Fursday pays the host from its own bank account after the service.
+> **How money flows.** The pet parent pays Fursday at booking. We authorise the payment and capture it when the host accepts. Refunds follow the published policy. Fursday pays the host from its own bank account after the service. Until a gateway is approved, our pilot runs with parents paying the host directly (UPI or cash) and no online checkout is shown in the app.
 >
 > **Operator.** Leela Mathur (KYC approved 5 Dec 2026), a sole proprietor, registered under Udyam as a Micro enterprise (UDYAM-HR-05-0219448, services, registered 9 Dec 2026), Gurugram, Haryana. The Udyam certificate is available on request. Please also tell me how to change the account type from Individual to Proprietorship.
 >
 > Could you please tell me:
 > 1. Which category you classify this under, and whether it can be supported with a plain payment gateway account under a different category?
 > 2. Who I can speak to for a human review of the rejection?
+> 3. I also have a razorpay.me page on this account. Am I allowed to use it to collect payments for these bookings while the review is pending? If not, please tell me so and I will not use it.
 >
 > Thank you,
 > Nikhil Mathur (for Fursday), support@fursday.in
