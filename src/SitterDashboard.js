@@ -18,6 +18,7 @@ import SitterRequestsFeed, { loadInvitedRequests, openInvites } from './SitterRe
 import StayHandover, { DailyUpdateCard, isStay, postedToday } from './StayHandover';
 import { RateBookingCard, DogHistoryLine, loadParentReviews } from './ParentReviews';
 import PetCareCard from './PetCareCard';
+import { writeWithFallback, BOOKING_054_COLUMNS } from './schemaFallback';
 
 // A checkout the parent opened but never paid isn't a request yet.
 const awaitingPayment = (b) => !!b.razorpay_order_id && ['pending', 'confirmed'].includes(b.status) && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status));
@@ -272,9 +273,19 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     loadData();
   };
 
-  const completeWithOtp = async (booking) => {
-    const { error: completeError } = await supabase.from('bookings').update({ status:'completed', end_verified_at:['boarding','daycare'].includes(booking.service_type)?null:new Date().toISOString() }).eq('id', booking.id);
+  const completeWithOtp = async (booking, skipCode = false) => {
+    const key = 'end-' + booking.id;
+    const needsCode = !!booking.start_otp;
+    if (needsCode && !skipCode && (otpEntry[key] || '').trim() !== String(booking.start_otp)) {
+      setOtpError({ ...otpError, [key]: tr('finishCodeWrong', { name: booking.users?.name || tr('sitter_thePetParent') }) });
+      return;
+    }
+    const now = new Date().toISOString();
+    const checked = !needsCode ? {} : skipCode ? { end_code_skipped_at: now } : { end_verified_at: now };
+    const { error: completeError } = await writeWithFallback(r => supabase.from('bookings').update(r).eq('id', booking.id), { status:'completed', ...checked }, [BOOKING_054_COLUMNS]);
     if (completeError) { alert(tr('sitter_errComplete') + completeError.message); return; }
+    setOtpError({ ...otpError, [key]: null });
+    setOtpEntry({ ...otpEntry, [key]: '' });
 
     // TIER 2: Send walk completed notification to both parties
     try {
@@ -457,21 +468,32 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                       </button>
                     )}
                   </>
-                ) : isDropOff(b) ? (
+                ) : (
                   <div style={{ background: color.successSoft, borderRadius: radius.md, padding: 14 }}>
-                    <div style={{ fontSize: font.md, fontWeight: 600, color: color.success, marginBottom: 4 }}>{tr('pickupOtpTitle')}</div>
-                    <div style={{ fontSize: font.sm, color: color.text, marginBottom: 10, lineHeight: 1.5 }}>{tr('pickupOtpHint', { name: b.users?.name || tr('sitter_theParent') })}</div>
-                    <div style={{ ...money, background: color.surface, borderRadius: radius.md, padding: 10, textAlign: 'center', fontSize: font.xxl, fontWeight: 700, letterSpacing: 8, color: color.success, marginBottom: 10 }}>{b.end_otp || '----'}</div>
+                    {b.start_otp && (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: font.md, fontWeight: 600, color: color.success, marginBottom: 4 }}>
+                          <Icon name="key" size={16} color={color.success} />
+                          <span>{tr('finishCodeTitle')}</span>
+                        </div>
+                        <div style={{ fontSize: font.sm, color: color.text, marginBottom: 10, lineHeight: 1.5 }}>{tr('finishCodeHint', { name: b.users?.name || tr('sitter_thePetParent') })}</div>
+                        <input value={otpEntry['end-' + b.id] || ''} onChange={e => setOtpEntry({ ...otpEntry, ['end-' + b.id]: e.target.value.replace(/D/g,'').slice(0,4) })}
+                          placeholder="0000" inputMode="numeric" maxLength={4} aria-label={tr('finishCodeTitle')}
+                          style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontSize: font.xl, fontWeight: 600, letterSpacing: 8, textAlign: 'center', marginBottom: 10, ...money }} />
+                        {otpError['end-' + b.id] && <div role="alert" style={{ fontSize: font.sm, color: color.danger, marginBottom: 10 }}>{otpError['end-' + b.id]}</div>}
+                      </>
+                    )}
                     <button onClick={() => completeWithOtp(b)}
                       style={{ ...ui.primaryButton, width: '100%', minHeight: 44 }}>
-                      {tr('parentCollected')}
+                      {isDropOff(b) ? tr('parentCollected') : tr('completeWalk')}
                     </button>
+                    {b.start_otp && (
+                      <button onClick={() => completeWithOtp(b, true)}
+                        style={{ ...ui.secondaryButton, width: '100%', minHeight: 44, marginTop: 8, fontSize: font.sm }}>
+                        {tr('finishWithoutCode')}
+                      </button>
+                    )}
                   </div>
-                ) : (
-                  <button onClick={() => completeWithOtp(b)}
-                    style={{ ...ui.primaryButton, width: '100%' }}>
-                    {tr('completeWalk')}
-                  </button>
                 )}
               </div>
             )}

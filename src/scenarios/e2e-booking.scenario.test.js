@@ -452,7 +452,9 @@ describe('F. Sitter journey', () => {
       click('Start', within(cardFor(mid)));
       await waitFor(() => expect(db.one('bookings', { id: 'bk-mid' }).status).toBe('active'));
       click('Active');
-      fireEvent.click(within(await waitFor(() => cardFor(mid))).getByRole('button', { name: 'Complete walk ✓' }));
+      const activeCard = within(await waitFor(() => cardFor(mid)));
+      fireEvent.change(activeCard.getByPlaceholderText('0000'), { target: { value: '4321' } });
+      fireEvent.click(activeCard.getByRole('button', { name: 'Complete walk ✓' }));
       await waitFor(() => expect(db.one('bookings', { id: 'bk-mid' }).status).toBe('completed'));
       click('Past');
       fireEvent.click(within(await waitFor(() => cardFor(mid))).getByRole('button', { name: '📸 Upload walk photos' }));

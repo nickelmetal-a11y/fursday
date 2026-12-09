@@ -426,6 +426,7 @@ test('S17: sitter completes walk and uploads photos; parent confirms them', asyn
 
     clickTab(dash, 'Active');
     await waitFor(() => expect(within(dash.container).getByText(far.booking_date)).toBeInTheDocument());
+    fireEvent.change(within(cardFor(dash, far)).getByPlaceholderText('0000'), { target: { value: '2468' } });
     fireEvent.click(within(cardFor(dash, far)).getByRole('button', { name: 'Complete walk ✓' }));
     await waitFor(() => expect(db.one('bookings', { id: 'bk-far' }).status).toBe('completed'));
     await waitFor(() => expect(db.rows('notifications', { user_id: IDS.ananya, type: 'walk_completed' })).toHaveLength(1));

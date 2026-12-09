@@ -157,6 +157,7 @@ describe('SitterDashboard', () => {
     global.__bookings = [makeBooking({ status: 'active' })];
     render(<SitterDashboard onBack={() => {}} city="Gurgaon" />);
     fireEvent.click(await screen.findByText('Active'));
+    fireEvent.change(screen.getByPlaceholderText('0000'), { target: { value: '1234' } });
     fireEvent.click(screen.getByText('Complete walk ✓'));
 
     await waitFor(() => expect(updateCalls).toContainEqual(expect.objectContaining({ status: 'completed' })));

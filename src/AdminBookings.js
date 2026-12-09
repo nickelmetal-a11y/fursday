@@ -9,6 +9,17 @@ import {
 import { cancelBooking as cancelOnServer, moneyInHand, serverUnavailable } from './paymentsClient';
 
 const rs = rsPaise;
+// The start and finish code checks for one job: when the host's entry matched the parent's code, or why it did not.
+export function codeCheck(b) {
+  const start = b.start_verified_at ? { text: 'Matched ' + fmtDateTime(b.start_verified_at), tone: 'success', short: 'Start ✓' }
+    : ['active', 'completed'].includes(b.status) ? { text: 'Not recorded', tone: 'warning', short: 'Start ✗' }
+    : { text: 'Not started yet', tone: 'neutral', short: '' };
+  const end = b.end_verified_at ? { text: 'Matched ' + fmtDateTime(b.end_verified_at), tone: 'success', short: 'Finish ✓' }
+    : b.end_code_skipped_at ? { text: 'Skipped, parent not there (' + fmtDateTime(b.end_code_skipped_at) + ')', tone: 'warning', short: 'Finish skipped' }
+    : b.status === 'completed' ? { text: 'Not checked', tone: 'warning', short: 'Finish ✗' }
+    : { text: b.status === 'active' ? 'Waiting for the finish' : '—', tone: 'neutral', short: '' };
+  return { start, end };
+}
 const STATUSES = ['all', 'pending', 'confirmed', 'active', 'completed', 'cancelled'];
 
 const notify = async (userId, type, title, body) => {
@@ -166,6 +177,10 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     { key: 'amount', label: 'Amount', align: 'right', render: b => rs(b.gross_amount_paise) },
     { key: 'payment', label: 'Payment', render: b => <Badge tone={TONE[b.payment_status || 'unpaid'] || 'neutral'}>{humanize(b.payment_status || 'unpaid')}</Badge> },
     { key: 'status', label: 'Status', render: b => <StatusBadge status={b.status} /> },
+    { key: 'codes', label: 'Codes', render: b => {
+      const { start, end } = codeCheck(b);
+      return start.short ? <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><Badge tone={start.tone}>{start.short}</Badge>{end.short && <Badge tone={end.tone}>{end.short}</Badge>}</span> : '—';
+    } },
   ];
 
   return (
@@ -211,7 +226,8 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
               ['Parent paid', rs(open.gross_amount_paise)], ['Host price', rs(open.sitter_payout_paise || open.gross_amount_paise)],
               ['Refund', open.refund_amount_paise ? rs(open.refund_amount_paise) + (open.refunded_amount_paise ? ' (' + rs(open.refunded_amount_paise) + ' sent)' : '') : '—'],
               open.payout_release_at && ['Payout release', fmtDateTime(open.payout_release_at)],
-              ['Started', open.start_verified_at ? new Date(open.start_verified_at).toLocaleString('en-IN') : '—'],
+              ['Start code', codeCheck(open).start.text],
+              ['Finish code', codeCheck(open).end.text],
               ['Completed', open.completed_at ? new Date(open.completed_at).toLocaleString('en-IN') : '—'],
               (open.address_area || open.address_pincode) && ['Area', [open.address_area, open.address_pincode].filter(Boolean).join(' ')],
               ['Reason', open.cancellation_reason || '—'],

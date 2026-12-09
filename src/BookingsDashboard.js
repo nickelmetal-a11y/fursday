@@ -171,23 +171,6 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
     setLoading(false);
   };
 
-  const [endOtpEntry, setEndOtpEntry] = useState({});
-  const [endOtpError, setEndOtpError] = useState({});
-  const verifyEndOtp = async (booking) => {
-    const entered = (endOtpEntry[booking.id] || '').trim();
-    if (entered !== booking.end_otp) {
-      setEndOtpError({ ...endOtpError, [booking.id]: tr('bookings_wrongOtpError') });
-      return;
-    }
-    const { error } = await supabase.from('bookings').update({ status:'completed', end_verified_at:new Date().toISOString() }).eq('id', booking.id);
-    if (error) {
-      setEndOtpError({ ...endOtpError, [booking.id]: tr('bookings_confirmOtpErrorPrefix') + error.message });
-      return;
-    }
-    setEndOtpError({ ...endOtpError, [booking.id]: null });
-    loadBookings();
-  };
-
   useEffect(() => { loadBookings(); }, []);
 
   const upcomingAll = bookings.filter(b => ['pending','confirmed'].includes(b.status));
@@ -460,17 +443,10 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                       </a>
                     )}
                     {NIGHT_SERVICES.includes(b.service_type) && <div style={{ marginBottom:8 }}><StayTimeline booking={b} /></div>}
-                    {['boarding','daycare'].includes(b.service_type) && (
-                      <div style={{ background:color.tile, borderRadius:radius.md, padding:'12px 14px' }}>
-                        <div style={{ fontSize:13, fontWeight:600, color:color.ink, marginBottom:4 }}>{tr('bookings_confirmPickupTitle')}</div>
-                        <div style={{ fontSize:font.sm, color:color.muted, marginBottom:10, lineHeight:1.5 }}>{tr('bookings_confirmPickupHint', { name: sitterName })}</div>
-                        <div style={{ display:'flex', gap:8 }}>
-                          <input value={endOtpEntry[b.id] || ''} onChange={e => setEndOtpEntry({ ...endOtpEntry, [b.id]: e.target.value.replace(/\D/g,'').slice(0,4) })}
-                            placeholder="0000" inputMode="numeric" maxLength={4}
-                            style={{ ...ui.input, flex:1, minWidth:0, fontSize:18, letterSpacing:6, textAlign:'center', padding:'8px 12px' }} />
-                          <button type="button" onClick={() => verifyEndOtp(b)} style={{ ...ui.primaryButton, minHeight:44, fontSize:14, flexShrink:0 }}>{tr('common_confirm')}</button>
-                        </div>
-                        {endOtpError[b.id] && <div style={{ fontSize:font.sm, color:color.danger, marginTop:6 }}>{endOtpError[b.id]}</div>}
+                    {b.start_otp && (
+                      <div style={{ background:color.navySoft, borderRadius:radius.md, padding:'12px 14px' }}>
+                        <div style={{ fontSize:font.sm, color:color.ink, marginBottom:10, lineHeight:1.5 }}>{tr('bookings_showCodeAtFinish', { name: sitterName })}</div>
+                        <div style={{ background:color.surface, borderRadius:radius.sm, padding:'10px 12px', textAlign:'center', fontSize:28, fontWeight:700, letterSpacing:10, color:color.navy, fontVariantNumeric:'tabular-nums' }}>{b.start_otp}</div>
                       </div>
                     )}
                   </div>

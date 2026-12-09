@@ -8,6 +8,8 @@ export const SITTER_038_COLUMNS = ['pricing_rules', 'cancellation_policy', 'inst
 export const SITTER_OPTIONAL_GROUPS = [SITTER_035_COLUMNS, SITTER_037_COLUMNS, SITTER_038_COLUMNS];
 export const BOOKING_035_COLUMNS = ['address_area', 'address_pincode', 'address_lat', 'address_lng'];
 export const BOOKING_038_COLUMNS = ['pet_ids', 'series_id', 'is_meet_greet', 'tip_paise', 'house_rules_accepted_at', 'cancellation_policy'];
+// Migration 054: the host's finish-code check, shown to admins.
+export const BOOKING_054_COLUMNS = ['end_verified_at', 'end_code_skipped_at'];
 export const BOOKING_OPTIONAL_GROUPS = [BOOKING_035_COLUMNS, BOOKING_038_COLUMNS];
 
 // row may also be an array of rows (one multi-row insert).

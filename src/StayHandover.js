@@ -4,7 +4,7 @@ import { useLanguage } from './i18n';
 import { choosePhoto } from './photoPicker';
 import { compressImage } from './compressImage';
 import { createNotification } from './notificationService';
-import { writeWithFallback } from './schemaFallback';
+import { writeWithFallback, BOOKING_054_COLUMNS } from './schemaFallback';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 
@@ -77,6 +77,7 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
   const { t: tr } = useLanguage();
   const prev = booking.handover || {};
   const [code, setCode] = useState('');
+  const [skipCode, setSkipCode] = useState(false);
   const [food, setFood] = useState(prev.food || '');
   const [meds, setMeds] = useState(prev.meds || '');
   const [belongings, setBelongings] = useState(prev.belongings || []);
@@ -89,15 +90,16 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
 
   const save = async () => {
     // The parent's code proves the handover is with the right person for this booking. Older bookings with no code skip it.
-    if (checkin && booking.start_otp && code.trim() !== String(booking.start_otp)) { setError(tr('stay_codeWrong')); return; }
+    if (booking.start_otp && !(skipCode && !checkin) && code.trim() !== String(booking.start_otp)) { setError(tr('stay_codeWrong')); return; }
     if (checkin && !food.trim()) { setError(tr('stay_needFood')); return; }
     setSaving(true);
     setError('');
     const now = new Date().toISOString();
     const row = checkin
       ? { status: 'active', start_verified_at: now, checked_in_at: now, handover: { ...prev, food: food.trim(), meds: meds.trim(), belongings, photos, notes: notes.trim() } }
-      : { status: 'completed', checked_out_at: now, handover: { ...prev, pickup_photos: photos, pickup_note: notes.trim() } };
-    const { error: err } = await writeWithFallback(r => supabase.from('bookings').update(r).eq('id', booking.id), row, STAY_038_COLUMNS);
+      : { status: 'completed', checked_out_at: now, handover: { ...prev, pickup_photos: photos, pickup_note: notes.trim() },
+          ...(booking.start_otp ? (skipCode ? { end_code_skipped_at: now } : { end_verified_at: now }) : {}) };
+    const { error: err } = await writeWithFallback(r => supabase.from('bookings').update(r).eq('id', booking.id), row, [STAY_038_COLUMNS, BOOKING_054_COLUMNS]);
     if (err) { setSaving(false); setError(tr('stay_saveFailed', { error: err.message })); return; }
     if (booking.pet_parent_id) {
       await createNotification(booking.pet_parent_id, checkin ? 'stay_checked_in' : 'stay_checked_out',
@@ -116,17 +118,28 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
     <section aria-label={tr(checkin ? 'stay_checkInTitle' : 'stay_checkOutTitle', { pet })} style={box}>
       <div style={{ fontSize: font.md, fontWeight: 700, color: color.ink }}>{tr(checkin ? 'stay_checkInTitle' : 'stay_checkOutTitle', { pet })}</div>
       <div style={{ fontSize: font.sm, color: color.muted, margin: '2px 0 12px', lineHeight: 1.5 }}>{tr(checkin ? 'stay_checkInHint' : 'stay_checkOutHint')}</div>
+      {booking.start_otp && !skipCode && (
+        <div style={fieldGap}>
+          {label(id('code'), checkin ? 'stay_codeLabel' : 'stay_endCodeLabel')}
+          <div style={{ fontSize: font.xs, color: color.muted, margin: '-2px 0 8px', lineHeight: 1.4 }}>{tr(checkin ? 'stay_codeHint' : 'stay_endCodeHint')}</div>
+          <input id={id('code')} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+            placeholder="0000" inputMode="numeric" maxLength={4}
+            style={{ ...ui.input, fontSize: font.xl, fontWeight: 600, letterSpacing: 8, textAlign: 'center' }} />
+          {!checkin && (
+            <button type="button" onClick={() => { setSkipCode(true); setError(''); }}
+              style={{ ...ui.secondaryButton, width: '100%', minHeight: 44, marginTop: 8, fontSize: font.sm }}>{tr('finishWithoutCode')}</button>
+          )}
+        </div>
+      )}
+      {!checkin && booking.start_otp && skipCode && (
+        <div style={{ ...fieldGap, fontSize: font.sm, color: color.muted, lineHeight: 1.5 }}>
+          {tr('stay_endCodeSkipped')}{' '}
+          <button type="button" onClick={() => setSkipCode(false)}
+            style={{ background: 'none', border: 'none', padding: 0, color: color.navy, fontWeight: 600, fontSize: font.sm, textDecoration: 'underline', cursor: 'pointer' }}>{tr('stay_endCodeUndo')}</button>
+        </div>
+      )}
       {checkin && (
         <>
-          {booking.start_otp && (
-            <div style={fieldGap}>
-              {label(id('code'), 'stay_codeLabel')}
-              <div style={{ fontSize: font.xs, color: color.muted, margin: '-2px 0 8px', lineHeight: 1.4 }}>{tr('stay_codeHint')}</div>
-              <input id={id('code')} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                placeholder="0000" inputMode="numeric" maxLength={4}
-                style={{ ...ui.input, fontSize: font.xl, fontWeight: 600, letterSpacing: 8, textAlign: 'center' }} />
-            </div>
-          )}
           <div style={fieldGap}>
             {label(id('food'), 'stay_food')}
             <textarea id={id('food')} value={food} maxLength={300} onChange={e => setFood(e.target.value)} placeholder={tr('stay_foodPlaceholder')}

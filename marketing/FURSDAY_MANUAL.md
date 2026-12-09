@@ -120,7 +120,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
 ## 8. Database and migrations
-Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest is 053; the next number is 054.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
+Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest is 054; the next number is 055.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
 
 | Migration | What it does | Run on prod? |
 |---|---|---|
@@ -142,6 +142,7 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 051 | Host milestones, badges, bonuses | **Owner item: confirm** |
 | 052 | Founding Host tiers | **Owner item: confirm** |
 | 053 | Host ID: type and last four only; erases stored Aadhaar numbers | Yes (2026-12-08) |
+| 054 | `bookings.end_verified_at`, `end_code_skipped_at`: the finish-code check shown to admins | **Owner to run** (the app works before it, but the finish check is not saved until it runs) |
 
 Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-12-03_hourly_money_job.sql` (pg_cron job), `admin_2fa_recovery.sql`. In `supabase/cleanup/`: delete test accounts, delete all bookings.
 
@@ -155,7 +156,7 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 3. Pick a service and host from Home or Explore (filters, map, nearest, top rated, lowest price).
 4. Choose pets, date and time (60-day calendar), address, notes; confirm the dog-behaviour disclosure and heat advisory.
 5. Pay (online when available, otherwise directly to the host; see section 17).
-6. The host accepts. The parent gets a **4-digit start code** to give the host at the door. The code card shows the booked service in its own words (walk, visit, drop-off, stay at home) and the host's photo, name and "ID reviewed by Fursday" (or "ID not reviewed yet"), so the parent can check it is the right person before sharing the code. The host types the code to start a walk, visit or drop-off, and also to check a stay in (boarding, house sitting).
+6. The host accepts. The parent gets a **4-digit start code** to give the host at the door. The code card shows the booked service in its own words (walk, visit, drop-off, stay at home) and the host's photo, name and "ID reviewed by Fursday" (or "ID not reviewed yet"), so the parent can check it is the right person before sharing the code. The host types the code to start a walk, visit or drop-off, and also to check a stay in (boarding, house sitting). **The same code is used again at the finish:** the host enters it when the dog is handed back (walk, visit, daycare pick-up, stay check-out). If the parent is not there the host can finish without it, and that is recorded as skipped. **Admin → Bookings** shows both checks (a Codes column and, in the booking drawer, "Start code" and "Finish code": matched with the time, skipped, or not checked). The Terms say the code must be given before the service begins and that Fursday is not responsible for what happens when it is not given, not checked or shared.
 7. Walk report with photos, tip, review. Repeat booking and favourites bring them back.
 
 ## 10. The host journey
@@ -398,6 +399,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 | "Asked for the code every time" | The browser is clearing site data; nothing to fix in the app |
 | `vercel --prod` "Not authorized" | Use `vercel deploy --prod --yes` |
 | Saving the host ID fails | Migration 053 not run |
+| Admin shows "Finish: not checked" on every job | Migration 054 not run, or the host finished without the code |
 | Migration 050 stops with a list | Two accounts share a phone number; clear one (`update users set phone = null where id = ...`) |
 | Money row flagged in the Ledger | Open the drawer, read the payment history; fix with an admin correction and a reason |
 | Lost authenticator | `supabase/setup/admin_2fa_recovery.sql` |
