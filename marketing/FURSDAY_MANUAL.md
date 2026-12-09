@@ -155,7 +155,7 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 3. Pick a service and host from Home or Explore (filters, map, nearest, top rated, lowest price).
 4. Choose pets, date and time (60-day calendar), address, notes; confirm the dog-behaviour disclosure and heat advisory.
 5. Pay (online when available, otherwise directly to the host; see section 17).
-6. The host accepts. The parent gets a **4-digit start code** to give the host at the door.
+6. The host accepts. The parent gets a **4-digit start code** to give the host at the door. The code card shows the booked service in its own words (walk, visit, drop-off, stay at home) and the host's photo, name and "ID reviewed by Fursday" (or "ID not reviewed yet"), so the parent can check it is the right person before sharing the code. The host types the code to start a walk, visit or drop-off, and also to check a stay in (boarding, house sitting).
 7. Walk report with photos, tip, review. Repeat booking and favourites bring them back.
 
 ## 10. The host journey

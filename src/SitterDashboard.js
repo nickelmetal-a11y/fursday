@@ -311,7 +311,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     const toggle = () => setExpanded(isOpen ? null : b.id);
     const borderColor = b.status === 'pending' ? color.navy : b.status === 'active' ? color.success : color.line;
     const arrival = arrivalStatus[b.id];
-    const otpLabel = isDropOff(b) ? tr('enterOtpTitleDrop') : tr('enterOtpTitleWalk');
+    const otpLabel = isDropOff(b) ? tr('enterOtpTitleDrop') : tr(b.service_type === 'dropin' ? 'enterOtpTitleVisit' : 'enterOtpTitleWalk');
     const planPaused = !!b.series_id && pausedSeries.has(b.series_id) && ['pending', 'confirmed'].includes(b.status);
     const cancelJobButton = (
       <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }} style={{ ...ui.dangerButton, width: '100%', marginTop: 10 }}>

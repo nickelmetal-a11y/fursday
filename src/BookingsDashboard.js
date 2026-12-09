@@ -14,6 +14,16 @@ import { moneyLine, moneyInHand, moneyCaptured, cancelBooking as cancelOnServer,
 import { useOnlinePayments } from './onlinePayments';
 
 const NIGHT_SERVICES = ['boarding', 'housesit'];
+
+// The code card must describe the booked service: a walk, a drop-in visit, a drop-off, or a stay at home.
+const CODE_COPY = {
+  walk30: { title: 'bookings_startCodeTitle', hint: 'bookings_otpHintWalk' },
+  dropin: { title: 'bookings_startCodeTitle', hint: 'bookings_otpHintVisit' },
+  daycare: { title: 'bookings_dropOffCodeTitle', hint: 'bookings_otpHintBoarding' },
+  boarding: { title: 'bookings_dropOffCodeTitle', hint: 'bookings_otpHintBoarding' },
+  housesit: { title: 'bookings_startCodeTitle', hint: 'bookings_otpHintHousesit' },
+};
+const codeCopyFor = (serviceType) => CODE_COPY[serviceType] || CODE_COPY.walk30;
 // 4 Jan 2026 is a Sunday, so 4 + n is weekday n.
 const weekdayLabel = (wd, lang) => new Date(2026, 0, 4 + wd).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short' });
 
@@ -114,7 +124,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
     if (user) {
       const { data } = await supabase
         .from('bookings')
-        .select('*, sitter_profiles(id, user_id, users(name), rating, total_bookings, cancellation_policy)')
+        .select('*, sitter_profiles(id, user_id, users(name), rating, total_bookings, cancellation_policy, profile_photo_url, aadhaar_verified)')
         .eq('pet_parent_id', user.id)
         .order('created_at', { ascending: false });
       const dataWithContact = await Promise.all((data || []).map(async (b) => {
@@ -418,11 +428,23 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                 )}
                 {b.status === 'confirmed' && (moneyCaptured(b) || onlinePayments === false) && b.start_otp && (
                   <div onClick={(e) => e.stopPropagation()} style={{ marginTop:12, background:color.navySoft, borderRadius:radius.md, padding:'12px 14px' }}>
+                    <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:12 }}>
+                      {b.sitter_profiles?.profile_photo_url
+                        ? <img src={b.sitter_profiles.profile_photo_url} alt={tr('bookings_hostPhotoAlt', { name: sitterName })} style={{ width:48, height:48, borderRadius:'50%', objectFit:'cover', flexShrink:0 }} />
+                        : <div aria-hidden="true" style={{ width:48, height:48, borderRadius:'50%', background:color.surface, color:color.navy, display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, flexShrink:0 }}>{(sitterName || '?').trim().charAt(0).toUpperCase()}</div>}
+                      <div style={{ minWidth:0 }}>
+                        <div style={{ fontSize:14, fontWeight:700, color:color.ink }}>{sitterName}</div>
+                        <div style={{ fontSize:font.sm, color:b.sitter_profiles?.aadhaar_verified ? color.success : color.muted, fontWeight:b.sitter_profiles?.aadhaar_verified ? 600 : 400 }}>
+                          {tr(b.sitter_profiles?.aadhaar_verified ? 'bookings_hostIdReviewed' : 'bookings_hostIdNotReviewed')}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ fontSize:font.sm, color:color.ink, marginBottom:10, lineHeight:1.5 }}>{tr('bookings_checkItsThem', { name: sitterName })}</div>
                     <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:13, fontWeight:600, color:color.ink, marginBottom:4 }}>
                       <Icon name="key" size={16} color={color.navy} />
-                      {['boarding','daycare'].includes(b.service_type) ? tr('bookings_dropOffCodeTitle') : tr('bookings_startCodeTitle')}
+                      {tr(codeCopyFor(b.service_type).title)}
                     </div>
-                    <div style={{ fontSize:font.sm, color:color.muted, marginBottom:10, lineHeight:1.5 }}>{['boarding','daycare'].includes(b.service_type)?tr('bookings_otpHintBoarding',{ name: sitterName }):tr('bookings_otpHintWalk',{ name: sitterName })}</div>
+                    <div style={{ fontSize:font.sm, color:color.muted, marginBottom:10, lineHeight:1.5 }}>{tr(codeCopyFor(b.service_type).hint, { name: sitterName })}</div>
                     <div style={{ background:color.surface, borderRadius:radius.sm, padding:'10px 12px', textAlign:'center', fontSize:28, fontWeight:700, letterSpacing:10, color:color.navy, fontVariantNumeric:'tabular-nums' }}>{b.start_otp}</div>
                   </div>
                 )}

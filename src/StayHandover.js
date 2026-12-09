@@ -76,6 +76,7 @@ const fieldGap = { marginBottom: 12 };
 export default function StayHandover({ booking, sitterName, petName, mode, onDone, onCancel }) {
   const { t: tr } = useLanguage();
   const prev = booking.handover || {};
+  const [code, setCode] = useState('');
   const [food, setFood] = useState(prev.food || '');
   const [meds, setMeds] = useState(prev.meds || '');
   const [belongings, setBelongings] = useState(prev.belongings || []);
@@ -87,6 +88,8 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
   const checkin = mode === 'checkin';
 
   const save = async () => {
+    // The parent's code proves the handover is with the right person for this booking. Older bookings with no code skip it.
+    if (checkin && booking.start_otp && code.trim() !== String(booking.start_otp)) { setError(tr('stay_codeWrong')); return; }
     if (checkin && !food.trim()) { setError(tr('stay_needFood')); return; }
     setSaving(true);
     setError('');
@@ -115,6 +118,15 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
       <div style={{ fontSize: font.sm, color: color.muted, margin: '2px 0 12px', lineHeight: 1.5 }}>{tr(checkin ? 'stay_checkInHint' : 'stay_checkOutHint')}</div>
       {checkin && (
         <>
+          {booking.start_otp && (
+            <div style={fieldGap}>
+              {label(id('code'), 'stay_codeLabel')}
+              <div style={{ fontSize: font.xs, color: color.muted, margin: '-2px 0 8px', lineHeight: 1.4 }}>{tr('stay_codeHint')}</div>
+              <input id={id('code')} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                placeholder="0000" inputMode="numeric" maxLength={4}
+                style={{ ...ui.input, fontSize: font.xl, fontWeight: 600, letterSpacing: 8, textAlign: 'center' }} />
+            </div>
+          )}
           <div style={fieldGap}>
             {label(id('food'), 'stay_food')}
             <textarea id={id('food')} value={food} maxLength={300} onChange={e => setFood(e.target.value)} placeholder={tr('stay_foodPlaceholder')}
@@ -128,11 +140,11 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
           <div style={fieldGap}>
             <div id={id('belongings')} style={ui.label}>{tr('stay_belongings')}</div>
             <div role="group" aria-labelledby={id('belongings')} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {BELONGINGS.map(code => {
-                const on = belongings.includes(code);
+              {BELONGINGS.map(item => {
+                const on = belongings.includes(item);
                 return (
-                  <button key={code} type="button" aria-pressed={on} onClick={() => setBelongings(on ? belongings.filter(x => x !== code) : [...belongings, code])}
-                    style={{ ...ui.chip(on), minHeight: 44 }}>{tr('stay_belong_' + code)}</button>
+                  <button key={item} type="button" aria-pressed={on} onClick={() => setBelongings(on ? belongings.filter(x => x !== item) : [...belongings, item])}
+                    style={{ ...ui.chip(on), minHeight: 44 }}>{tr('stay_belong_' + item)}</button>
                 );
               })}
             </div>
