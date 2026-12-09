@@ -224,7 +224,7 @@ Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners w
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Udyam registration (free) for Leela Mathur; second business proof; bank account in her name | Owner |
+| 1 | **Udyam registration done 2026-12-09** for Leela Mathur (number held by the owner, not recorded here). Still to do: a bank account in her name, and a second business proof | Owner |
 | 2 | Send the Razorpay appeal (Dashboard → Help and Support → Contact Us); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
 | 3 | Ask Neha the GST, TDS and money-holding questions | Owner |
 | 4 | Pick the first gateway that says yes in writing | Owner and Claude |
