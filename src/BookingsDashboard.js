@@ -11,6 +11,7 @@ import DisputeForm from './DisputeForm';
 import TipSheet from './TipSheet';
 import StayTimeline from './StayTimeline';
 import { moneyLine, moneyInHand, moneyCaptured, cancelBooking as cancelOnServer, serverUnavailable } from './paymentsClient';
+import { useOnlinePayments } from './onlinePayments';
 
 const NIGHT_SERVICES = ['boarding', 'housesit'];
 // 4 Jan 2026 is a Sunday, so 4 + n is weekday n.
@@ -47,6 +48,7 @@ const PAYMENT_STATUS_KEYS = {
 export default function BookingsDashboard({ onBack, city, onViewReport, onReview, onPayNow, onMessage, onNav }) {
   const { t: tr, lang } = useLanguage();
   const { phone: supportPhone } = useSupportContact();
+  const onlinePayments = useOnlinePayments();
   const [tab, setTab] = useState('upcoming');
   const [expanded, setExpanded] = useState(null);
   const [bookings, setBookings] = useState([]);
@@ -400,7 +402,15 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     {tr('bookings_cancelBooking')}
                   </button>
                 )}
-                {(needsPayment || unfinishedCheckout) && (
+                {needsPayment && onlinePayments === false && (
+                  <div role="status" style={{ marginTop:10, background:color.infoSoft, borderRadius:radius.md, padding:'10px 12px', display:'flex', alignItems:'flex-start', gap:8 }}>
+                    <span style={{ flexShrink:0, marginTop:1 }}><Icon name="wallet" size={16} color={color.navy} /></span>
+                    <span style={{ fontSize:font.sm, color:color.navy, lineHeight:1.5 }}>
+                      <span style={{ fontWeight:600 }}>{tr('bookings_payDirectLead', { name: sitterName, host: sitterName, amount: Math.round((b.gross_amount_paise||0)/100) })}</span>{' '}{tr('bookings_payDirectRest')}
+                    </span>
+                  </div>
+                )}
+                {((needsPayment && onlinePayments === true) || unfinishedCheckout) && (
                   <button type="button" onClick={(e) => { e.stopPropagation(); onPayNow && onPayNow(b); }}
                     style={{ ...ui.primaryButton, marginTop:8, width:'100%', fontSize:14 }}>
                     {tr(needsPayment ? 'bookings_payNowCta' : 'bookings_finishPaymentCta', { name: sitterName, amount: Math.round((b.gross_amount_paise||0)/100) })}

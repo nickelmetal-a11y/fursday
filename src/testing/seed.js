@@ -68,7 +68,7 @@ export function buildSeed() {
     disputes: [],
     sitter_reports: [],
     admin_audit_logs: [],
-    app_settings: [{ key: 'support_phone', value: '919315578325' }, { key: 'support_whatsapp', value: '919315578325' }],
+    app_settings: [{ key: 'support_phone', value: '919315578325' }, { key: 'support_whatsapp', value: '919315578325' }, { key: 'online_payments', value: 'on' }],
     promo_codes: [{ id: 'promo-welcome', code: 'WELCOME100', discount_amount: 100, max_discount_amount: 100, status: 'active', featured_home: true, valid_from: new Date(Date.now() - day).toISOString(), valid_until: new Date(Date.now() + 300 * day).toISOString(), times_used: 0 }],
     promo_usage: [],
     walk_photo_reports: [],

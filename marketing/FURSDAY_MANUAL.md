@@ -212,6 +212,7 @@ Today real parents never reach checkout. The booking is saved, nothing is charge
 2. After the job, an admin records the payment: Admin → Payouts → **Not collected** → **Record payment**.
 3. The host's Earnings screen shows **"Not paid through Fursday"** for that job.
 4. Terms, Help and the Refund page say that Fursday does not hold or refund a payment made directly to a host, and helps mediate (updated 2026-12-08).
+- **The Pay button is switched by Admin → Settings → Online payment** (default off). Off: the parent's accepted booking says "Pay Rs.X to the host directly (UPI or cash) when you meet. Nothing is charged in the app" and shows no Pay button. On: the Pay button shows. Turn it on only after a gateway is live, or to test checkout with a test account; the server still decides who gets a real checkout.
 - **What is lost:** no hold, no automatic refund, no enforced cancellation tiers. Reviews, the start code and photo reports carry the trust.
 - **Open owner decision:** how Fursday gets its commission on directly paid bookings. For the pilot the Founding rates (0% for the first 10 hosts, 5% for the next 10, for 3 months) make this small. The Terms say Fursday will tell hosts beforehand how it is settled.
 - **Launch gate G2** ("a real Rs.10 booking") becomes "one real booking paid host-direct and recorded in Payouts" while there is no gateway.

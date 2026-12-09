@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { ui } from './theme';
 import { A, Field, Notice, SectionHeader, Skeleton } from './AdminUI';
 import { sendTestEmail } from './notificationService';
+import { onlinePaymentsOn } from './onlinePayments';
 
 const FIELDS = [
   { key: 'support_phone', label: 'Support phone', help: 'Called from the SOS button and Help in the app.' },
@@ -91,6 +92,8 @@ export default function AdminSettings() {
   const [bonusMessage, setBonusMessage] = useState(null);
   const [savingFounding, setSavingFounding] = useState(false);
   const [foundingMessage, setFoundingMessage] = useState(null);
+  const [savingPay, setSavingPay] = useState(false);
+  const [payMessage, setPayMessage] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -115,6 +118,16 @@ export default function AdminSettings() {
     if (error) { setMessage({ error: true, text: 'Could not save: ' + error.message }); return; }
     setValues(v => ({ ...v, ...Object.fromEntries(rows.map(r => [r.key, r.value])) }));
     setMessage({ error: false, text: 'Saved. The app uses the new numbers from the next time it opens.' });
+  };
+
+  const savePayment = async (turnOn) => {
+    setSavingPay(true); setPayMessage(null);
+    const row = { key: 'online_payments', value: turnOn ? 'on' : 'off', updated_at: new Date().toISOString() };
+    const { error } = await supabase.from('app_settings').upsert([row], { onConflict: 'key' });
+    setSavingPay(false);
+    if (error) { setPayMessage({ error: true, text: 'Could not save: ' + error.message }); return; }
+    setValues(v => ({ ...v, online_payments: row.value }));
+    setPayMessage({ error: false, text: turnOn ? 'Online payment is on. Parents see Pay buttons from the next time they open Bookings.' : 'Online payment is off. Parents see "pay your host directly" from the next time they open Bookings.' });
   };
 
   const saveReferral = async () => {
@@ -179,6 +192,14 @@ export default function AdminSettings() {
         {message && <Notice tone={message.error ? 'danger' : 'success'} icon={message.error ? 'alert' : 'check'}>{message.text}</Notice>}
         <button onClick={save} disabled={saving} style={{ ...A.primary, alignSelf: 'flex-start', ...(saving ? { opacity: 0.6 } : null) }}>
           {saving ? 'Saving...' : 'Save'}
+        </button>
+      </section>
+
+      <section style={{ ...ui.card, ...A.stack(16) }}>
+        <SectionHeader title="Online payment" subtitle={'Currently ' + (onlinePaymentsOn(values.online_payments) ? 'on: accepted bookings show a Pay button.' : 'off: accepted bookings tell the parent to pay the host directly (UPI or cash), and no Pay button shows.') + ' Turn it on only after a payment gateway is live, or to test checkout with a test account.'} />
+        {payMessage && <Notice tone={payMessage.error ? 'danger' : 'success'} icon={payMessage.error ? 'alert' : 'check'}>{payMessage.text}</Notice>}
+        <button onClick={() => savePayment(!onlinePaymentsOn(values.online_payments))} disabled={savingPay} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingPay ? { opacity: 0.6 } : null) }}>
+          {savingPay ? 'Saving...' : onlinePaymentsOn(values.online_payments) ? 'Turn online payment off' : 'Turn online payment on'}
         </button>
       </section>
 

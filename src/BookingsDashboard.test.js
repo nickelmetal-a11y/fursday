@@ -41,6 +41,10 @@ jest.mock('./i18n', () => ({
   }),
 }));
 
+jest.mock('./onlinePayments', () => ({
+  useOnlinePayments: () => global.__onlinePayments,
+}));
+
 jest.mock('./notificationService', () => ({
   notifyNoShow: jest.fn().mockResolvedValue(undefined),
 }));
@@ -91,6 +95,7 @@ function makeBooking(overrides = {}) {
 
 beforeEach(() => {
   global.__bookings = [];
+  global.__onlinePayments = true;
   global.__updateCalls = [];
   global.__rpcCalls = [];
   updateCalls = global.__updateCalls;
@@ -160,6 +165,24 @@ describe('BookingsDashboard', () => {
     fireEvent.click(screen.getByText('bookings_finishPaymentCta'));
     fireEvent.click(screen.getByText('bookings_payNowCta'));
     expect(onPayNow.mock.calls.map(c => c[0].id)).toEqual(['left', 'accepted']);
+  });
+
+  test('with online payment off, an accepted unpaid booking says to pay the host directly and has no Pay button', async () => {
+    global.__onlinePayments = false;
+    global.__bookings = [makeBooking({ id: 'accepted', status: 'confirmed', payment_status: 'unpaid' })];
+    render(<BookingsDashboard onBack={() => {}} city="Gurgaon" onPayNow={jest.fn()} />);
+    expect(await screen.findByText('bookings_payDirectLead')).toBeInTheDocument();
+    expect(screen.getByText('bookings_payDirectRest')).toBeInTheDocument();
+    expect(screen.queryByText('bookings_payNowCta')).toBeNull();
+  });
+
+  test('while the setting is still loading neither the Pay button nor the direct-pay note flashes', async () => {
+    global.__onlinePayments = null;
+    global.__bookings = [makeBooking({ id: 'accepted', status: 'confirmed', payment_status: 'unpaid' })];
+    render(<BookingsDashboard onBack={() => {}} city="Gurgaon" onPayNow={jest.fn()} />);
+    expect(await screen.findByText('Message')).toBeInTheDocument();
+    expect(screen.queryByText('bookings_payNowCta')).toBeNull();
+    expect(screen.queryByText('bookings_payDirectLead')).toBeNull();
   });
 
   test('an active booking past its time by over an hour triggers a no-show notification to self', async () => {
