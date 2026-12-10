@@ -125,7 +125,8 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | Migration | What it does | Run on prod? |
 |---|---|---|
 | 008 to 029 | Core tables, admin auth, contact privacy, reviews, promo codes | Applied in sessions 9 to 12 |
-| 030 to 035 | Server-side promo use, users privacy lock, account deletion, `is_admin` guard, 2FA rule, zones and addresses | Not individually confirmed; check in Supabase |
+| 030 to 034 | Server-side promo use, users privacy lock, account deletion, `is_admin` guard, 2FA rule | Not individually confirmed; check in Supabase |
+| 035 | Zones, saved addresses, host service area and radius | **Run 2026-12-10** (trimmed copy; tables and 6 columns confirmed) |
 | 036 | Push token columns | Yes (2026-11-29) |
 | 037, 038 | Feedback, boarding hosts, nearby requests, held payments, pro tools | Not individually confirmed; check in Supabase |
 | 039 | Tip payouts, notification policy | Yes |
