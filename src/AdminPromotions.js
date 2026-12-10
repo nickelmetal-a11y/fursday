@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabase';
 import { color, font, radius, ui } from './theme';
 import PromoBanner from './PromoBanner';
@@ -22,6 +22,24 @@ const emptyForm = () => ({
   featuredHome: true,
 });
 
+const localDate = (iso) => {
+  const d = new Date(iso);
+  if (isNaN(d)) return isoDateInDays(90);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+};
+
+const formFromPromo = (p) => ({
+  code: p.code,
+  discountType: p.discount_amount ? 'flat' : 'percent',
+  discountValue: String(p.discount_amount || p.discount_percent || ''),
+  maxDiscountAmount: p.max_discount_amount ? String(p.max_discount_amount) : '',
+  minBookingAmount: p.min_booking_amount ? String(p.min_booking_amount) : '',
+  maxUses: p.max_uses ? String(p.max_uses) : '',
+  validUntil: localDate(p.valid_until),
+  description: p.description || '',
+  featuredHome: !!p.featured_home,
+});
+
 function statusOf(promo) {
   if (promo.status !== 'active') return 'paused';
   if (new Date(promo.valid_until) < new Date()) return 'expired';
@@ -34,6 +52,8 @@ export default function AdminPromotions() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [editing, setEditing] = useState(null);
+  const formRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
@@ -54,6 +74,7 @@ export default function AdminPromotions() {
   };
 
   useEffect(() => { loadPromos(); }, []);
+  useEffect(() => { if (editing) formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }, [editing]);
 
   const flash = (msg) => { setActionMsg(msg); setTimeout(() => setActionMsg(''), 2500); };
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
@@ -65,7 +86,7 @@ export default function AdminPromotions() {
     setLoading(false);
   }
 
-  const createPromo = async () => {
+  const savePromo = async () => {
     setError('');
     const code = form.code.trim().toUpperCase();
     const value = parseFloat(form.discountValue);
@@ -74,8 +95,32 @@ export default function AdminPromotions() {
     if (form.discountType === 'percent' && value > 100) { setError('Percent off cannot exceed 100'); return; }
     const validUntil = new Date(form.validUntil + 'T23:59:59');
     if (isNaN(validUntil) || validUntil < new Date()) { setError('Pick an expiry date in the future'); return; }
+    const maxUses = form.maxUses ? parseInt(form.maxUses, 10) : null;
+    if (editing && maxUses && maxUses < (editing.times_used || 0)) { setError('Max uses cannot be below the ' + editing.times_used + ' already used'); return; }
     setSaving(true);
     try {
+      if (editing) {
+        if (form.featuredHome && !editing.featured_home) {
+          await supabase.from('promo_codes').update({ featured_home: false }).eq('featured_home', true);
+        }
+        const { error: updateError } = await updateById('promo_codes', editing.id, {
+          discount_percent: form.discountType === 'percent' ? value : 0,
+          discount_amount: form.discountType === 'flat' ? value : null,
+          max_discount_amount: form.discountType === 'percent' && form.maxDiscountAmount ? parseFloat(form.maxDiscountAmount) : null,
+          min_booking_amount: form.minBookingAmount ? parseFloat(form.minBookingAmount) : 0,
+          max_uses: maxUses,
+          valid_until: validUntil.toISOString(),
+          description: form.description.trim() || null,
+          featured_home: form.featuredHome,
+        });
+        if (updateError) { setError(updateError.message); setSaving(false); return; }
+        const savedCode = editing.code;
+        closeForm();
+        await loadPromos();
+        flash(savedCode + ' updated');
+        setSaving(false);
+        return;
+      }
       // Only one promo is ever featured on the home page at a time — a
       // fresh declaration replaces whatever was shown before.
       if (form.featuredHome) {
@@ -87,7 +132,7 @@ export default function AdminPromotions() {
         discount_amount: form.discountType === 'flat' ? value : null,
         max_discount_amount: form.maxDiscountAmount ? parseFloat(form.maxDiscountAmount) : null,
         min_booking_amount: form.minBookingAmount ? parseFloat(form.minBookingAmount) : 0,
-        max_uses: form.maxUses ? parseInt(form.maxUses, 10) : null,
+        max_uses: maxUses,
         valid_from: new Date().toISOString(),
         valid_until: validUntil.toISOString(),
         status: 'active',
@@ -99,14 +144,21 @@ export default function AdminPromotions() {
         setSaving(false);
         return;
       }
-      setForm(emptyForm());
-      setShowForm(false);
+      closeForm();
       await loadPromos();
       flash('Promotion created');
     } catch (e) {
-      setError('Something went wrong creating the promotion');
+      setError('Something went wrong saving the promotion');
     }
     setSaving(false);
+  };
+
+  const closeForm = () => { setShowForm(false); setEditing(null); setForm(emptyForm()); setError(''); };
+  const startEdit = (promo) => {
+    setEditing(promo);
+    setForm(formFromPromo(promo));
+    setError('');
+    setShowForm(true);
   };
 
   const toggleFeatured = async (promo) => {
@@ -171,6 +223,7 @@ export default function AdminPromotions() {
     ) },
     { key: 'actions', label: 'Actions', render: p => (
       <div style={{ ...A.row(6), flexWrap: 'nowrap' }}>
+        <button onClick={() => startEdit(p)} style={A.small} aria-label={'Edit ' + p.code}>Edit</button>
         <button onClick={() => toggleFeatured(p)} style={A.small}>{p.featured_home ? 'Remove from home' : 'Show on home'}</button>
         <button onClick={() => togglePaused(p)} style={A.small}>{p.status === 'active' ? 'Pause' : 'Activate'}</button>
         <button onClick={() => setConfirmDelete(p)} style={A.smallDanger}>Delete</button>
@@ -184,14 +237,16 @@ export default function AdminPromotions() {
     <div>
       <Toast message={actionMsg} />
       <SectionHeader title={'Promotions (' + promos.length + ')'} subtitle="One promo can be featured on the home page at a time."
-        action={<button onClick={() => { setShowForm(s => !s); setError(''); }} style={showForm ? A.secondary : A.primary}>{showForm ? 'Cancel' : '+ New promotion'}</button>} />
+        action={<button onClick={() => { if (showForm) closeForm(); else { setEditing(null); setForm(emptyForm()); setShowForm(true); setError(''); } }} style={showForm ? A.secondary : A.primary}>{showForm ? 'Cancel' : '+ New promotion'}</button>} />
 
       {showForm && (
-        <section style={{ ...ui.card, marginBottom: 16, display: 'flex', gap: 24, flexWrap: 'wrap-reverse' }}>
+        <section ref={formRef} style={{ ...ui.card, marginBottom: 16, display: 'flex', gap: 24, flexWrap: 'wrap-reverse' }}>
           <div style={{ flex: '1 1 320px', ...A.stack(14) }}>
+            {editing && <div style={{ fontSize: font.lg, fontWeight: 700 }}>Edit promotion</div>}
             <div>
               {fieldLabel('promo-code', 'Code')}
-              <input id="promo-code" value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="e.g. DIWALI2026" style={{ ...A.input, textTransform: 'uppercase' }} />
+              <input id="promo-code" value={form.code} readOnly={!!editing} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))} placeholder="e.g. DIWALI2026" style={{ ...A.input, textTransform: 'uppercase', ...(editing ? { background: color.tile, color: color.muted } : null) }} />
+              {editing && <div style={{ ...A.muted, marginTop: 4 }}>The code cannot change, because people may already have it. To use a new code, create a new promotion.</div>}
             </div>
             <div>
               <span style={ui.label}>Discount type</span>
@@ -231,7 +286,7 @@ export default function AdminPromotions() {
               Show on home page banner (replaces whatever's currently featured)
             </label>
             {error && <Notice tone="danger" icon="alert">{error}</Notice>}
-            <button onClick={createPromo} disabled={saving} style={{ ...A.primary, width: '100%' }}>{saving ? 'Creating...' : 'Create promotion'}</button>
+            <button onClick={savePromo} disabled={saving} style={{ ...A.primary, width: '100%' }}>{saving ? 'Saving...' : editing ? 'Save changes' : 'Create promotion'}</button>
           </div>
           <div style={{ flex: '1 1 300px', ...A.stack(12) }}>
             <div style={{ fontSize: font.xs, fontWeight: 600, color: color.muted, letterSpacing: 0.5, textTransform: 'uppercase' }}>Live preview — what users will see</div>
