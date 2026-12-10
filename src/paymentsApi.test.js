@@ -126,6 +126,15 @@ describe('create-order', () => {
       expect(res.body).toMatchObject({ ok: true, mode: 'live', order_id: 'order_1' });
     });
 
+    test('an admin account reaches checkout even when admin powers need two-factor and this session has none', async () => {
+      withLiveKeys();
+      process.env.ADMIN_REQUIRE_2FA = 'true';
+      db.bookings.push(booking('b1', { pet_parent_id: 'u-admin' }));
+      const res = await call('create-order', 'tok-admin', { booking_id: 'b1' });
+      delete process.env.ADMIN_REQUIRE_2FA;
+      expect(res.body).toMatchObject({ ok: true, mode: 'live' });
+    });
+
     test('any switch value except on counts as off', async () => {
       withLiveKeys();
       db.app_settings = [{ key: 'online_payments', value: 'yes' }];

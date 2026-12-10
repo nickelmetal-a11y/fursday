@@ -220,6 +220,7 @@ const defaultRpcs = {
     Object.assign(u, { is_blocked: blocked, blocked_reason: blocked ? reason : null });
     return null;
   },
+  is_admin_account: () => !!(currentUser && db.one('users', { id: currentUser.id })?.is_admin),
   is_admin_user: () => !!(currentUser && db.one('users', { id: currentUser.id })?.is_admin),
   preview_promo: ({ p_code, p_amount_rupees }) => {
     const p = db.table('promo_codes').find(x => x.code.toUpperCase() === String(p_code).toUpperCase() && x.status === 'active');

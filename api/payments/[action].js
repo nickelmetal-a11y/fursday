@@ -136,7 +136,7 @@ async function onlinePaymentsOn() {
 async function checkoutKeys(caller) {
   const keys = L.razorpayKeys();
   if (!keys) return null;
-  if (L.TEST_EMAIL.test(caller.email) || await L.isAdmin(caller)) return keys;
+  if (L.TEST_EMAIL.test(caller.email) || await L.isAdminAccount(caller)) return keys;
   return L.gatewayMode(keys) === 'live' && await onlinePaymentsOn() ? keys : null;
 }
 const paymentsLive = () => { const keys = L.razorpayKeys(); return !!keys && L.gatewayMode(keys) === 'live'; };

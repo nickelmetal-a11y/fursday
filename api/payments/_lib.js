@@ -78,6 +78,13 @@ async function isAdmin(caller) {
   return !(process.env.ADMIN_REQUIRE_2FA === 'true' && caller.aal !== 'aal2');
 }
 
+// Is this account flagged as an admin? Unlike isAdmin it does not ask for a two-factor session, so it is only
+// for harmless things such as letting an admin account reach the payment checkout to test it.
+async function isAdminAccount(caller) {
+  const rows = await rest('users?select=is_admin&id=eq.' + encodeURIComponent(caller.id));
+  return !!rows?.[0]?.is_admin;
+}
+
 async function loadBooking(id) {
   if (!id || typeof id !== 'string') throw new HttpError(400, 'booking_id is required', 'bad_request');
   const rows = await rest('bookings?select=*&id=eq.' + encodeURIComponent(id));
@@ -279,7 +286,7 @@ const readBody = (req) => (typeof req.body === 'string' ? JSON.parse(req.body ||
 
 module.exports = {
   HttpError, TEST_EMAIL, HOUR, NO_REPLY_HOURS, IN_HAND, CLOSED_DISPUTE, POLICIES, SUPABASE_URL,
-  razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, loadBooking, sitterUserId,
+  razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, isAdminAccount, loadBooking, sitterUserId,
   updateBooking, logEvent, notify, istTime, payoutReleaseAt, refundPercent, policyFor, paymentGroup, seriesPaused, capture, refund, releaseFully,
   cors, readBody, serviceKey,
 };

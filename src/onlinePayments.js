@@ -17,9 +17,10 @@ export function useOnlinePayments() {
         value = data && data[0] ? data[0].value : null;
       } catch (e) { /* unknown: treated as off */ }
       let result = onlinePaymentsOn(value);
-      // Admins always see the Pay button, so payments can be tested while the switch is off for everyone else.
+      // Admin accounts always see the Pay button, so payments can be tested while the switch is off for everyone else.
+        // is_admin_account needs no two-factor session (the customer app signs in with an emailed code only).
       if (!result) {
-        try { const { data } = await supabase.rpc('is_admin_user'); result = data === true; } catch (e) { /* not an admin */ }
+        try { const { data } = await supabase.rpc('is_admin_account'); result = data === true; } catch (e) { /* not an admin */ }
       }
       if (live) setOn(result);
     })();
