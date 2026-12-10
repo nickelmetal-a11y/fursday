@@ -1,4 +1,4 @@
-﻿# Fursday System Manual
+# Fursday System Manual
 
 Last updated: 2026-12-08. Update this file after every major change, together with `CLAUDE.md`. Then run `node scripts/build-manual.js` to refresh the designed version, `marketing/FURSDAY_MANUAL.html` (open it in any browser; it needs no internet).
 
