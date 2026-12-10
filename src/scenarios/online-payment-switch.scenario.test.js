@@ -67,6 +67,17 @@ describe('Online payment switch', () => {
     expect(await screen.findByText('4821')).toBeInTheDocument();
   });
 
+  test('O8: an admin sees the Pay button even with it off, so payments can be tested before launch', async () => {
+    setOnlinePayments('off');
+    db.table('bookings').find(b => b.id === 'bk-unpaid').pet_parent_id = IDS.admin;
+    db.signInAs(IDS.admin);
+    const onPayNow = jest.fn();
+    render(<BookingsDashboard onBack={() => {}} city="Gurgaon" onPayNow={onPayNow} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Priya Kapoor accepted! Pay Rs.400 now' }));
+    expect(onPayNow.mock.calls.map(c => c[0].id)).toEqual(['bk-unpaid']);
+    expect(screen.queryByText(/directly/)).toBeNull();
+  });
+
   test('O7: with it on, an unpaid accepted booking still hides the start code until it is paid', async () => {
     setOnlinePayments('on');
     db.table('bookings').find(b => b.id === 'bk-unpaid').start_otp = '4821';

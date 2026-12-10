@@ -126,13 +126,18 @@ async function priceProblem(list) {
   return null;
 }
 
-// Test-mode keys are for @example.com test accounts and admins only, so a real
-// parent never "pays" with Razorpay test money. Live keys apply to everyone.
+// Admins and @example.com test accounts can always reach checkout, so the payment flow can be tested
+// before anyone else sees it. Everyone else needs live keys AND Admin -> Settings -> Online payment
+// switched on (app_settings.online_payments); with test keys they never "pay" with test money.
+async function onlinePaymentsOn() {
+  const row = (await L.rest('app_settings?select=value&key=eq.online_payments&limit=1') || [])[0];
+  return String(row?.value || '').trim().toLowerCase() === 'on';
+}
 async function checkoutKeys(caller) {
   const keys = L.razorpayKeys();
   if (!keys) return null;
-  if (L.gatewayMode(keys) === 'live' || L.TEST_EMAIL.test(caller.email)) return keys;
-  return (await L.isAdmin(caller)) ? keys : null;
+  if (L.TEST_EMAIL.test(caller.email) || await L.isAdmin(caller)) return keys;
+  return L.gatewayMode(keys) === 'live' && await onlinePaymentsOn() ? keys : null;
 }
 const paymentsLive = () => { const keys = L.razorpayKeys(); return !!keys && L.gatewayMode(keys) === 'live'; };
 

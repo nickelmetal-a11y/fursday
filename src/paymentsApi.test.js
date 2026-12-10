@@ -100,6 +100,41 @@ beforeEach(() => {
 });
 
 describe('create-order', () => {
+  describe('live keys and the Online payment switch', () => {
+    const withLiveKeys = () => { process.env.RAZORPAY_KEY_ID = 'rzp_live_abc'; process.env.RAZORPAY_KEY_SECRET = SECRET; };
+
+    test('a real parent gets no checkout while the switch is off, and the host is still told', async () => {
+      withLiveKeys();
+      db.bookings.push(booking('b1'));
+      const res = await call('create-order', 'tok-parent', { booking_id: 'b1' });
+      expect(res.body).toMatchObject({ ok: true, mode: 'unavailable' });
+      expect(rzCalls).toHaveLength(0);
+    });
+
+    test('with the switch on, a real parent gets a live order', async () => {
+      withLiveKeys();
+      db.app_settings = [{ key: 'online_payments', value: 'on' }];
+      db.bookings.push(booking('b1'));
+      const res = await call('create-order', 'tok-parent', { booking_id: 'b1' });
+      expect(res.body).toMatchObject({ ok: true, mode: 'live', order_id: 'order_1' });
+    });
+
+    test('an admin can reach the live checkout with the switch off, to test it', async () => {
+      withLiveKeys();
+      db.bookings.push(booking('b1', { pet_parent_id: 'u-admin' }));
+      const res = await call('create-order', 'tok-admin', { booking_id: 'b1' });
+      expect(res.body).toMatchObject({ ok: true, mode: 'live', order_id: 'order_1' });
+    });
+
+    test('any switch value except on counts as off', async () => {
+      withLiveKeys();
+      db.app_settings = [{ key: 'online_payments', value: 'yes' }];
+      db.bookings.push(booking('b1'));
+      const res = await call('create-order', 'tok-parent', { booking_id: 'b1' });
+      expect(res.body).toMatchObject({ mode: 'unavailable' });
+    });
+  });
+
   test('charges the price stored on the booking, never the amount the app sends, with manual capture', async () => {
     withKeys();
     db.bookings.push(booking('b1', { gross_amount_paise: 30000 }));
