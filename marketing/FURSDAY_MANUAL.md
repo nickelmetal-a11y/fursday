@@ -143,6 +143,7 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 052 | Founding Host tiers | **Owner item: confirm** |
 | 053 | Host ID: type and last four only; erases stored Aadhaar numbers | Yes (2026-12-08) |
 | 054 | `bookings.end_verified_at`, `end_code_skipped_at`: the finish-code check shown to admins | **Owner to run** (the app works before it, but the finish check is not saved until it runs) |
+| 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Owner to run** (a check on 2026-12-10 found no access rules at all, so until it runs hosts cannot save blocked days; it ends with a query that should list four rules) |
 
 Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-12-03_hourly_money_job.sql` (pg_cron job), `admin_2fa_recovery.sql`. In `supabase/cleanup/`: delete test accounts, delete all bookings.
 
@@ -153,7 +154,7 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 ## 9. The parent journey
 1. Open the app (visitors can browse hosts without signing in; booking asks them to sign in and then resumes).
 2. Sign in with an email code, add a name and optionally a pet (one screen).
-3. Pick a service and host from Home or Explore (filters, map, nearest, top rated, lowest price).
+3. Pick a service and host from Home or Explore (filters, map, nearest, top rated, lowest price). With dates chosen under Filters, each host shows "Free on your dates" or "Busy on your dates"; busy hosts and hosts who paused bookings ("Not taking bookings right now") stay in the list but greyed and last, and a paused host cannot be booked. A host's profile shows a read-only 60-day calendar (free or busy).
 4. Choose pets, date and time (60-day calendar), address, notes; confirm the dog-behaviour disclosure and heat advisory.
 5. Pay (online when available, otherwise directly to the host; see section 17).
 6. The host accepts. The parent gets a **4-digit start code** to give the host at the door. The code card shows the booked service in its own words (walk, visit, drop-off, stay at home) and the host's photo, name and "ID reviewed by Fursday" (or "ID not reviewed yet"), so the parent can check it is the right person before sharing the code. The host types the code to start a walk, visit or drop-off, and also to check a stay in (boarding, house sitting). **The same code is used again at the finish:** the host enters it when the dog is handed back (walk, visit, daycare pick-up, stay check-out). If the parent is not there the host can finish without it, and that is recorded as skipped. **Admin → Bookings** shows both checks (a Codes column and, in the booking drawer, "Start code" and "Finish code": matched with the time, skipped, or not checked). The Terms say the code must be given before the service begins and that Fursday is not responsible for what happens when it is not given, not checked or shared.
@@ -165,6 +166,7 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 3. Once active, the host sees Jobs, Earnings, Messages, Profile and Account.
 4. Accepts a request, enters the parent's 4-digit code to start, sends photos and a report after the service.
 5. Is paid (section 15), earns badges and bonuses (section 21), and can pause their profile.
+6. Controls when they can work: Profile → Edit profile → Availability → **Open calendar** blocks or limits one day at a time, or **Block several days at once** (from and to dates). **Pause bookings** on the Jobs screen stops new bookings and nearby requests until the host takes bookings again. All of this needs migration 055 on the database.
 
 ## 11. Nearby requests
 A parent can broadcast a request. Matching (`broadcastMatching.js`) considers service, calendar, dog size and radius, and invites hosts in waves of 5, 8 and 12 km every 15 minutes (top 8). Requests starting more than 24 hours away stay open until the service starts (maximum 7 days) and widen one wave a day. Hosts see requests under Jobs → Nearby; the parent compares offers and chooses one, which opens booking with the agreed time and price.
@@ -225,6 +227,7 @@ Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners w
 - Order: **Cashfree** first, then **Zoho Payments**, **PayU**, **Easebuzz**, plus the **Razorpay appeal** as a plain-gateway request. First written yes wins (category, sole-proprietor entity, authorise then capture, fees, test keys); 7-day limit. Never reword the business to slip past a review.
 - **The razorpay.me link:** it works today, but until Razorpay answers in writing (the appeal asks), take no real parent money through it. It is receive-only: no API or webhook, so the app cannot match a payment to a booking, and there is no hold, capture or automatic refund. Host payouts would be manual, parents see Leela's personal name, and Razorpay could hold or freeze the account given the category rejection. A "Pay via link" mode (parent pays, taps "I've paid" with the payment ID or UTR, admin confirms in Payouts → Record payment) is possible but **not built**.
 - **Razorpay's reply (2026-12-09, ticket #22305290):** this category is not supported for Individual accounts; switch to a registered account or create a new one. Not an approval. For a Sole Proprietorship Razorpay asks for any two of Udyam certificate, GST, Shop and Establishment, IEC or a postpaid mobile bill, plus the proprietor's PAN, address proof of the same person, and a bank account. Next step: reply on the ticket asking whether the existing account can be converted and whether the category is approved for a proprietorship, before opening a new account.
+- **Razorpay's second reply (2026-12-09, ticket #22308646):** the existing account can be converted to Sole Proprietorship with the same Merchant ID, and the razorpay.me page may keep being used for bookings during this period. They need Udyam (we have it) plus one utility bill (electricity, internet or postpaid mobile). They did not say the category will be approved after the conversion: ask for that in writing.
 
 | # | Step | Who |
 |---|---|---|

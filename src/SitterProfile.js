@@ -9,6 +9,7 @@ import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfil
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import HostBadges from './HostBadges';
+import AvailabilityView from './AvailabilityView';
 
 const REVIEWS_SHOWN = 5;
 
@@ -119,6 +120,8 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
   const boardingSvc = (extra?.sitter_services || s.services || []).find(sv => sv.service_type === 'boarding');
   const shownPrice = boardingOnly && boardingSvc ? tr('boardingProfile_pricePerNight', { n: Math.round(boardingSvc.price_paise / 100) }) : price;
   const walks = s.walks ?? s.total_bookings ?? extra?.total_bookings ?? 0;
+  const weekly = s.profile || extra || s;
+  const paused = (s.is_paused ?? s.profile?.is_paused ?? extra?.is_paused) === true;
 
   const loaded = Array.isArray(reviews) ? reviews : null;
   const fromCard = s.reviewCount !== undefined ? { rating: s.rating ?? null, count: s.reviewCount } : sitterRating({ ...extra, ...s });
@@ -196,6 +199,15 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
             </button>
           </div>
         )}
+
+        {paused && (
+          <div role="status" style={{ ...ui.card, display: 'flex', gap: 10, alignItems: 'flex-start', background: color.warningSoft, color: color.warning, fontSize: font.md, fontWeight: 600, lineHeight: 1.5 }}>
+            <Icon name="info" size={20} style={{ flexShrink: 0, marginTop: 1 }} />
+            <span>{tr('sitterProfile_pausedNotice', { name: firstName })}</span>
+          </div>
+        )}
+
+        {s.id && !paused && <AvailabilityView sitterId={s.id} profile={weekly} />}
 
         {s.verified && (
           <div style={ui.card}>
@@ -319,8 +331,8 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
             <div style={{ fontSize: font.xs, color: color.muted }}>{tr('sitterProfile_statFromLabel')}</div>
             <div style={{ fontSize: font.lg, fontWeight: 700, color: color.ink, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{shownPrice}</div>
           </div>
-          <button type="button" onClick={onBook} style={{ ...ui.primaryButton, flex: 1 }}>
-            {tr('sitterProfile_bookNowButton')}
+          <button type="button" onClick={onBook} disabled={paused} style={{ ...ui.primaryButton, flex: 1, opacity: paused ? 0.5 : 1, cursor: paused ? 'not-allowed' : 'pointer' }}>
+            {tr(paused ? 'sitterProfile_pausedButton' : 'sitterProfile_bookNowButton')}
           </button>
         </div>
       </div>

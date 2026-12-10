@@ -66,6 +66,18 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sitterProfile, setSitterProfile] = useState(null);
+  const [pauseBusy, setPauseBusy] = useState(false);
+  const [pauseError, setPauseError] = useState(false);
+
+  const togglePause = async () => {
+    const next = !sitterProfile.is_paused;
+    setPauseBusy(true);
+    setPauseError(false);
+    const { error } = await supabase.from('sitter_profiles').update({ is_paused: next }).eq('id', sitterProfile.id);
+    if (error) setPauseError(true);
+    else setSitterProfile(p => ({ ...p, is_paused: next }));
+    setPauseBusy(false);
+  };
   const [expanded, setExpanded] = useState(null);
   const [unreadMessages, setUnreadMessages] = useState([]);
   const [broadcastRequests, setBroadcastRequests] = useState([]);
@@ -614,6 +626,15 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
             <span style={{ flex: 1, minWidth: 0 }}>{tr('nearby_feed_pausedWhy')}</span>
             <Icon name="chevronRight" size={18} color={color.muted} />
           </button>
+        )}
+        {sitterProfile?.status === 'active' && tab !== 'requests' && (
+          <div style={{ marginBottom: 14 }}>
+            <button type="button" onClick={togglePause} disabled={pauseBusy} style={{ ...ui.secondaryButton, width: '100%', minHeight: 44 }}>
+              {tr(sitterProfile.is_paused ? 'sitter_resumeNow' : 'sitter_pauseNow')}
+            </button>
+            <div style={{ fontSize: font.xs, color: color.muted, marginTop: 6, lineHeight: 1.4 }}>{tr(sitterProfile.is_paused ? 'sitter_resumeHint' : 'sitter_pauseHint')}</div>
+            {pauseError && <div role="alert" style={{ fontSize: font.sm, fontWeight: 600, color: color.danger, marginTop: 6 }}>{tr('sitter_pauseFailed')}</div>}
+          </div>
         )}
         {broadcastRequests.length > 0 && (
           <button type="button" onClick={() => setTab('requests')}

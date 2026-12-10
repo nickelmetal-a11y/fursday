@@ -295,7 +295,7 @@ describe('Explore filters and map', () => {
     expect(names()).toEqual(['Kavita Rane']);
   });
 
-  test('F2: "Free on" uses each sitter\'s calendar: a day off hides that sitter', async () => {
+  test('F2: "Free on" uses each sitter\'s calendar: a host with a day off stays listed as busy, after the free ones', async () => {
     const day = new Date(Date.now() + 10 * 24 * 3600 * 1000);
     const iso = day.getFullYear() + '-' + String(day.getMonth() + 1).padStart(2, '0') + '-' + String(day.getDate()).padStart(2, '0');
     db.insert('sitter_availability', { sitter_id: IDS.sunita, date: iso, is_available: false });
@@ -305,9 +305,12 @@ describe('Explore filters and map', () => {
     openFilters();
     fireEvent.change(within(sheet()).getByLabelText('From'), { target: { value: iso } });
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByText('सुनीता देवी')).toBeNull());
+    await waitFor(() => expect(screen.getAllByText('Busy on your dates')).toHaveLength(1));
     expect(screen.getByText('Priya Kapoor')).toBeInTheDocument();
     expect(screen.getByText('राम सिंह')).toBeInTheDocument();
+    expect(screen.getAllByText('Free on your dates').length).toBeGreaterThanOrEqual(2);
+    const order = screen.getAllByText(/^(Priya Kapoor|सुनीता देवी|राम सिंह)$/).map(n => n.textContent);
+    expect(order[order.length - 1]).toBe('सुनीता देवी');
     expect(screen.getByRole('button', { name: /^Remove filter: Free / })).toBeInTheDocument();
   });
 

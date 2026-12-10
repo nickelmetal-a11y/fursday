@@ -75,6 +75,9 @@ export default function AvailabilityCalendar({ sitterId, weekly, onBack }) {
   const [draftSlots, setDraftSlots] = useState([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
+  const [rangeFrom, setRangeFrom] = useState('');
+  const [rangeTo, setRangeTo] = useState('');
+  const [rangeMessage, setRangeMessage] = useState(null);
 
   useEffect(() => {
     let off = false;
@@ -123,6 +126,39 @@ export default function AvailabilityCalendar({ sitterId, weekly, onBack }) {
       setRows(prev => [...prev.filter(r => String(r.date).slice(0, 10) !== selected), saved]);
       setMessage({ tone: 'success', text: isAvailable ? t('calendar_savedSlots') : t('calendar_savedBlocked') });
     } catch (e) { setMessage({ tone: 'danger', text: t('calendar_saveFailed') }); }
+    setBusy(false);
+  };
+
+  const blockRange = async () => {
+    const dates = [];
+    if (rangeFrom && rangeTo && rangeTo >= rangeFrom) {
+      for (let d = parseISODate(rangeFrom); d <= lastDay && toISODate(d) <= rangeTo; d.setDate(d.getDate() + 1)) {
+        if (d >= today) dates.push(toISODate(d));
+      }
+    }
+    if (!dates.length) { setRangeMessage({ tone: 'danger', text: t('calendar_rangeBad') }); return; }
+    setBusy(true);
+    setRangeMessage(null);
+    try {
+      const fields = { is_available: false, time_slots: [] };
+      const existing = dates.map(rowFor).filter(Boolean);
+      const fresh = dates.filter(iso => !rowFor(iso)).map(date => ({ sitter_id: sitterId, date, ...fields }));
+      let saved = [];
+      if (fresh.length) {
+        const { data, error } = await supabase.from('sitter_availability').insert(fresh).select();
+        if (error) throw error;
+        saved = Array.isArray(data) && data.length ? data : fresh;
+      }
+      for (const row of existing) {
+        const { error } = await supabase.from('sitter_availability').update({ ...fields, updated_at: new Date().toISOString() }).eq('id', row.id);
+        if (error) throw error;
+        saved.push({ ...row, ...fields });
+      }
+      setRows(prev => [...prev.filter(r => !dates.includes(String(r.date).slice(0, 10))), ...saved]);
+      setRangeMessage({ tone: 'success', text: t('calendar_rangeDone', { n: dates.length }) });
+      setRangeFrom('');
+      setRangeTo('');
+    } catch (e) { setRangeMessage({ tone: 'danger', text: t('calendar_saveFailed') }); }
     setBusy(false);
   };
 
@@ -218,6 +254,28 @@ export default function AvailabilityCalendar({ sitterId, weekly, onBack }) {
                 </span>
               ))}
             </div>
+          </div>
+        )}
+
+        {!loading && !loadError && (
+          <div style={{ ...ui.card, marginBottom: 12 }}>
+            <div style={{ fontSize: font.md, fontWeight: 700, color: color.ink, marginBottom: 10 }}>{t('calendar_rangeTitle')}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
+              <label style={{ fontSize: font.sm, color: color.muted, minWidth: 0 }}>{t('calendar_rangeFrom')}
+                <input type="date" value={rangeFrom} min={toISODate(today)} max={toISODate(lastDay)}
+                  onChange={e => { setRangeFrom(e.target.value); if (rangeTo && rangeTo < e.target.value) setRangeTo(''); }}
+                  style={{ ...ui.input, marginTop: 4, minHeight: 44 }} />
+              </label>
+              <label style={{ fontSize: font.sm, color: color.muted, minWidth: 0 }}>{t('calendar_rangeTo')}
+                <input type="date" value={rangeTo} min={rangeFrom || toISODate(today)} max={toISODate(lastDay)} disabled={!rangeFrom}
+                  onChange={e => setRangeTo(e.target.value)}
+                  style={{ ...ui.input, marginTop: 4, minHeight: 44 }} />
+              </label>
+            </div>
+            <button type="button" disabled={busy || !rangeFrom || !rangeTo} onClick={blockRange} style={{ ...ui.dangerButton, minHeight: 48, width: '100%' }}>
+              {t('calendar_rangeButton')}
+            </button>
+            {rangeMessage && <div role={rangeMessage.tone === 'danger' ? 'alert' : 'status'} style={{ marginTop: 10, fontSize: font.sm, fontWeight: 600, color: color[rangeMessage.tone] }}>{rangeMessage.text}</div>}
           </div>
         )}
 

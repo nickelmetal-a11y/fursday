@@ -163,10 +163,6 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   };
   const min = Number(filters.priceMin) || 0, max = Number(filters.priceMax) || 0;
   const passesFilters = (s) => {
-    if (days.length) {
-      const rows = availability.filter(r => r.sitter_id === s.id);
-      if (!days.every(d => isSitterAvailable(s.profile, rows, d))) return false;
-    }
     const p = priceFor(s);
     if (min && p < min) return false;
     if (max && p > max) return false;
@@ -190,9 +186,16 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   else if (activeService !== 'all') filtered = filtered.filter(s => s.services.some(sv => sv.service_type === activeService));
   if (refPoint && onlyMyArea) filtered = filtered.filter(s => s.covers);
   filtered = filtered.filter(passesFilters);
+  // Hosts who can't take the booking stay in the list (greyed, at the end) so a parent can tell "busy" from "not here".
+  filtered = filtered.map(s => ({
+    ...s,
+    paused: s.profile?.is_paused === true,
+    busyOnDates: days.length > 0 && !days.every(d => isSitterAvailable(s.profile, availability.filter(r => r.sitter_id === s.id), d)),
+  }));
   if (effectiveSort === 'distance') filtered.sort((a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9));
   else if (effectiveSort === 'rating') filtered.sort((a, b) => ((b.rating ?? 0) - (a.rating ?? 0)) || (badgeScore(b.badges) - badgeScore(a.badges)) || (b.reviewCount - a.reviewCount));
   else if (effectiveSort === 'price') filtered.sort((a, b) => a.minPrice - b.minPrice);
+  filtered = [...filtered.filter(s => !s.paused && !s.busyOnDates), ...filtered.filter(s => s.paused || s.busyOnDates)];
 
   const languageLabel = (l) => { const key = 'sitterEdit_lang' + l; const v = tr(key); return v === key ? l : v; };
   const allLanguages = [...new Set(sitters.flatMap(s => s.languages))].sort();
@@ -349,7 +352,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
           const fav = favorites.includes(s.id);
           const home = isBoardingHost(s.provider_type) && (activeService === 'boarding' || s.provider_type === 'boarding') ? homeSummary(tr, s.home_details) : '';
           return (
-            <div key={s.id} style={{ ...ui.card, marginBottom:12 }}>
+            <div key={s.id} style={{ ...ui.card, marginBottom:12, opacity: s.paused || s.busyOnDates ? 0.65 : 1 }}>
               <div style={{ display:'flex', gap:12, alignItems:'flex-start', marginBottom:12 }}>
                 <div style={{ width:56, height:56, borderRadius:radius.md, background:color.navySoft, color:color.navy, display:'flex', alignItems:'center', justifyContent:'center', fontSize:font.xl, fontWeight:700, flexShrink:0, overflow:'hidden' }}>
                   {s.profilePhoto ? <img src={s.profilePhoto} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : s.emoji}
@@ -381,6 +384,11 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
                       </span>
                     )}
                   </div>
+                  {(s.paused || days.length > 0) && (
+                    <span style={{ ...ui.badge(s.paused ? 'warning' : s.busyOnDates ? 'danger' : 'success'), marginTop: 6 }}>
+                      {tr(s.paused ? 'explore_notTaking' : s.busyOnDates ? 'explore_busyDates' : 'explore_freeDates')}
+                    </span>
+                  )}
                   <HostBadges badges={s.badges} style={{ marginTop: 6 }} />
                   {home && (
                     <div style={{ display:'flex', alignItems:'center', gap:4, marginTop:4, fontSize:font.sm, color:color.text, minWidth:0 }}>
@@ -405,8 +413,8 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
                   ))}
                 </div>
               )}
-              <button type="button" onClick={() => onBook && onBook(s)} style={{ ...ui.primaryButton, width:'100%' }}>
-                {tr('explore_requestBooking')}
+              <button type="button" onClick={() => onBook && onBook(s)} disabled={s.paused} style={{ ...ui.primaryButton, width:'100%', cursor: s.paused ? 'not-allowed' : 'pointer' }}>
+                {tr(s.paused ? 'sitterProfile_pausedButton' : 'explore_requestBooking')}
               </button>
             </div>
           );
