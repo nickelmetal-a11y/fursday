@@ -123,7 +123,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
 ## 8. Database and migrations
-Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest run is 058 (paused host / blocked day guard, 2026-12-10); the next free number is 059.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
+Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest run is 058 (paused host / blocked day guard, 2026-12-10); 059 (reschedule, no-show, full-stay guard, instant book on) is written and waits for the owner to run it; the next free number is 060.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
 
 | Migration | What it does | Run on prod? |
 |---|---|---|
@@ -231,6 +231,14 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
    - **Rating prompt:** a finished, unrated booking shows "How did it go?" for 14 days; the hourly job also sends a one-time notification 6 to 48 hours after the end. Completed bookings say a dispute can be raised within 24 hours.
    - **Admin nudge:** a cancellation request nobody answers gets an admin reminder after 4 hours and another after 24 hours (emailed).
    - **Paused or busy host (migration 058, run 2026-12-10):** the database itself refuses a new booking for a paused host or on a day the host blocked, as well as the app.
+8. **Moving a booking, no-shows and a full stay (2026-12-10; needs migration 059).** The app settles clear cases itself and sends only disputed ones to an admin.
+   - **Change date or time:** either side asks from the booking card (parent needs 24 hours' notice, host any time before the start, up to 3 moves). The other side answers Accept or Decline. An unanswered request lapses after 24 hours or at the old start time and the booking stays as it was. The new slot is checked again at accept time (paused host, blocked day, full stay). A move never touches the money; the host's payout date moves with the booking, and the reminders restart for the new time. Paid bookings can no longer be moved by the chat "Propose a time" box.
+   - **Host did not come:** the parent can report it from 30 minutes after the start. If the host never tapped **Arrived**, the booking is cancelled and the parent is refunded in full at once, and the host gets a strike (a second strike alerts admins). If the host did tap Arrived, an admin decides (Admin → Bookings → "No-shows to review").
+   - **Parent not there:** the host can report it from 30 minutes after the start, after tapping **Arrived** at least 15 minutes earlier (walks, drop-ins and house sitting; stays and daycare need no arrival mark). The booking closes, nothing is refunded, and the host keeps the fee through the normal payout hold. Admins can overturn it.
+   - **Nudges:** an unstarted confirmed booking sends the host a reminder at +15 minutes, tells the parent at +30, and alerts admins at +45.
+   - **Full stay:** the database refuses a booking that would put more dogs than the host's limit on any night, even if two parents book at the same moment.
+   - **Instant book** is on by default for hosts (it only skips the wait for parents who have booked that host before).
+   - **Gateway alerts:** admins are emailed (once per 6 hours) when Razorpay rejects our keys or the webhook signature fails, so a payment that is not being recorded is noticed straight away.
 
 ## 17. Pilot payment mode: pay the host directly (use this until a gateway says yes)
 Today real parents never reach checkout. The booking is saved, nothing is charged, and the screen says *"Your host will confirm how to pay."*

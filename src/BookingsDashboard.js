@@ -12,6 +12,7 @@ import TipSheet from './TipSheet';
 import StayTimeline from './StayTimeline';
 import BookingProgress from './ui/BookingProgress';
 import { AddToCalendar, RefundTimeline } from './ui/BookingExtras';
+import { RescheduleBlock, NoShowBlock } from './ui/BookingChanges';
 import { moneyLine, moneyInHand, moneyCaptured, needsAdminConfirm, requestCancel, checkPayment, cancelBooking as cancelOnServer, serverUnavailable } from './paymentsClient';
 import { useOnlinePayments } from './onlinePayments';
 
@@ -90,6 +91,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
   const [tipping, setTipping] = useState(null);
   const [checking, setChecking] = useState(() => new Set());
   const [notRecorded, setNotRecorded] = useState(() => new Set());
+  const [checkFailed, setCheckFailed] = useState(() => new Set());
   // The host's last "on my way" / "arrived" per booking, read from the parent's own notifications.
   const [arrivals, setArrivals] = useState({});
   const pickedTab = useRef(false);
@@ -101,10 +103,13 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
   // order was paid, and reload when it was.
   const recheckPayment = async (b, silent) => {
     setChecking(s => new Set(s).add(b.id));
-    let recorded = false;
-    try { recorded = !!(await checkPayment(b.id)).recorded; } catch (e) { /* server unreachable: the hourly check will catch it */ }
+    let recorded = false, failed = false;
+    try { recorded = !!(await checkPayment(b.id)).recorded; } catch (e) { failed = true; /* the hourly check will try again */ }
     setChecking(s => { const n = new Set(s); n.delete(b.id); return n; });
-    if (!silent) setNotRecorded(s => { const n = new Set(s); if (recorded) n.delete(b.id); else n.add(b.id); return n; });
+    if (!silent) {
+      setCheckFailed(s => { const n = new Set(s); if (failed) n.add(b.id); else n.delete(b.id); return n; });
+      setNotRecorded(s => { const n = new Set(s); if (recorded || failed) n.delete(b.id); else n.add(b.id); return n; });
+    }
     if (recorded) loadBookings();
   };
 
@@ -480,6 +485,8 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     <span style={{ fontSize:font.sm, color:color.warning, fontWeight:600, lineHeight:1.4 }}>{tr(b.cancel_requested_by === 'host' ? 'bookings_cancelRequestedByHost' : 'bookings_cancelRequested', { name: sitterName })}</span>
                   </div>
                 )}
+                {b.status === 'confirmed' && <NoShowBlock booking={b} role="parent" otherName={sitterName} onChanged={loadBookings} />}
+                {['pending','confirmed'].includes(b.status) && <RescheduleBlock booking={b} role="parent" otherName={sitterName} onChanged={loadBookings} />}
                 {['pending','confirmed'].includes(b.status) && !b.cancel_requested_at && (
                   <button type="button" onClick={(e) => { e.stopPropagation(); setCancellingBooking(b); }}
                     style={{ ...ui.dangerButton, marginTop:10, width:'100%', border:`1px solid ${color.line}` }}>
@@ -507,6 +514,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                       {tr(checking.has(b.id) ? 'bookings_checkingPayment' : 'bookings_alreadyPaidCheck')}
                     </button>
                     {notRecorded.has(b.id) && !checking.has(b.id) && <div role="status" style={{ fontSize:font.sm, color:color.muted, marginTop:6, lineHeight:1.5 }}>{tr('bookings_paymentNotFound')}</div>}
+                    {checkFailed.has(b.id) && !checking.has(b.id) && <div role="alert" style={{ fontSize:font.sm, color:color.warning, marginTop:6, lineHeight:1.5, fontWeight:600 }}>{tr('bookings_checkFailed')}</div>}
                   </div>
                 )}
                 {b.status === 'confirmed' && (moneyCaptured(b) || onlinePayments === false) && b.start_otp && (

@@ -40,6 +40,9 @@ mindmap
         payments actions incl. request-cancel, decide-cancel, check-payment
         hourly sweep also nudges admins on unanswered cancel requests and asks parents for a rating
       Database guard 058: no booking for a paused host or a blocked day
+      Database guard 059: full stay refused under a lock, paid bookings cannot be moved from chat
+        payments actions incl. request-reschedule, decide-reschedule, report-no-show, decide-no-show
+        sweep nudges late starts and lapses stale move requests
         razorpay-webhook
     Email
       Sign-in code
@@ -69,6 +72,9 @@ mindmap
         Paid: host and parent told, progress strip, re-check payment
         Cancel by request, admin confirms or declines
         Auto-complete 2h after end, admin told to pay host
+        Reschedule: ask, other side accepts or declines, lapses after 24h, max 3 moves
+        No-show: host never arrived means auto refund and strike, else admin decides
+        Parent no-show: host marks arrived then reports, closes with no refund
       Commission 15 percent
         Founding hosts 0 or 5 percent for 3 months
     Advisers

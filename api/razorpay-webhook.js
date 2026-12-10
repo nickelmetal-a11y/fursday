@@ -96,7 +96,15 @@ async function handler(req, res) {
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret || !L.serviceKey()) { res.status(503).json({ error: 'Webhook is not configured' }); return; }
   const body = await rawBody(req);
-  if (!signed(body, req.headers['x-razorpay-signature'], secret)) { res.status(400).json({ error: 'Bad signature' }); return; }
+  if (!signed(body, req.headers['x-razorpay-signature'], secret)) {
+    // A real Razorpay event with a wrong signature means the secret in Razorpay and in Vercel differ.
+    if (req.headers['x-razorpay-signature'] && String(body).includes('"event"')) {
+      await L.alertAdminsOnce('webhook_bad_signature', 'Razorpay webhook was refused',
+        'Razorpay sent an event but its signature did not match RAZORPAY_WEBHOOK_SECRET in Vercel, so payments reach us only when the parent checks again. Set the same secret in Razorpay (Webhooks) and in Vercel, then redeploy.');
+    }
+    res.status(400).json({ error: 'Bad signature' });
+    return;
+  }
   let event;
   try { event = JSON.parse(body); } catch { res.status(400).json({ error: 'Bad body' }); return; }
   const p = event?.payload?.payment?.entity, r = event?.payload?.refund?.entity;

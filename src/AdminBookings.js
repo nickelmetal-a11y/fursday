@@ -6,7 +6,8 @@ import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
   SectionHeader, ConfirmDialog, TONE, rsPaise, fmtDateTime, serviceLabel, humanize, updateById
 } from './AdminUI';
-import { cancelBooking as cancelOnServer, decideCancel, moneyInHand, serverUnavailable } from './paymentsClient';
+import { cancelBooking as cancelOnServer, decideCancel, decideNoShow, moneyInHand, serverUnavailable } from './paymentsClient';
+import { needsNoShowReview } from './bookingChanges';
 
 const rs = rsPaise;
 // The start and finish code checks for one job: when the host's entry matched the parent's code, or why it did not.
@@ -20,8 +21,8 @@ export function codeCheck(b) {
     : { text: b.status === 'active' ? 'Waiting for the finish' : '—', tone: 'neutral', short: '' };
   return { start, end };
 }
-const STATUSES = ['all', 'cancel_requested', 'pending', 'confirmed', 'active', 'completed', 'cancelled'];
-const STATUS_OPTION = { cancel_requested: 'Cancellation requests' };
+const STATUSES = ['all', 'cancel_requested', 'no_show', 'pending', 'confirmed', 'active', 'completed', 'cancelled'];
+const STATUS_OPTION = { cancel_requested: 'Cancellation requests', no_show: 'No-shows to review' };
 export const cancelRequested = (b) => !!b.cancel_requested_at && ['pending', 'confirmed'].includes(b.status);
 
 const notify = async (userId, type, title, body) => {
@@ -97,7 +98,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
 
   const q = query.trim().toLowerCase();
   const filtered = bookings.filter(b => {
-    if (status === 'cancel_requested' ? !cancelRequested(b) : status !== 'all' && b.status !== status) return false;
+    if (status === 'cancel_requested' ? !cancelRequested(b) : status === 'no_show' ? !needsNoShowReview(b) : status !== 'all' && b.status !== status) return false;
     if (city !== 'all' && (b.city_id || b.cities?.name) !== city) return false;
     if (from && dayOf(b) < from) return false;
     if (to && dayOf(b) > to) return false;
@@ -157,6 +158,22 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     }
   };
 
+  // Nobody started a confirmed booking and the two sides disagree, or the hourly check flagged it. host: full refund and a strike;
+  // parent: the policy applies (nothing back) and the host keeps their fee; dismiss: the booking stays on.
+  const settleNoShow = async (b, outcome) => {
+    setBusy(true);
+    try {
+      const r = await decideNoShow(b.id, outcome, reason.trim());
+      setBusy(false); setDialog(null); setReason('');
+      done(outcome === 'dismiss' ? 'Dismissed: the booking stays on'
+        : outcome === 'host' ? 'Closed as a host no-show. Refund ' + rs(r.refund_amount_paise) + '. The host has a strike on record'
+        : 'Closed as a parent no-show. No refund; the host keeps their fee');
+    } catch (e) {
+      setBusy(false); setDialog(null);
+      setMsg({ tone: 'danger', text: 'Could not close it: ' + e.message });
+    }
+  };
+
   const reassign = async (b) => {
     const target = sitterById[reassignTo];
     if (!target) return;
@@ -191,7 +208,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     { key: 'city', label: 'City', nowrap: true, render: b => b.cities?.name || '—' },
     { key: 'amount', label: 'Amount', align: 'right', render: b => rs(b.gross_amount_paise) },
     { key: 'payment', label: 'Payment', render: b => <Badge tone={TONE[b.payment_status || 'unpaid'] || 'neutral'}>{humanize(b.payment_status || 'unpaid')}</Badge> },
-    { key: 'status', label: 'Status', render: b => <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><StatusBadge status={b.status} />{cancelRequested(b) && <Badge tone="warning">Cancel requested</Badge>}</span> },
+    { key: 'status', label: 'Status', render: b => <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><StatusBadge status={b.status} />{cancelRequested(b) && <Badge tone="warning">Cancel requested</Badge>}{needsNoShowReview(b) && <Badge tone="danger">No-show?</Badge>}</span> },
     { key: 'codes', label: 'Codes', render: b => {
       const { start, end } = codeCheck(b);
       return start.short ? <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><Badge tone={start.tone}>{start.short}</Badge>{end.short && <Badge tone={end.tone}>{end.short}</Badge>}</span> : '—';
@@ -256,6 +273,19 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
               <div style={{ ...A.row(8), marginTop: 12 }}>
                 <button onClick={() => { setReason(''); setDialog('approve-cancel'); }} style={A.danger}>Confirm cancellation</button>
                 <button onClick={() => { setReason(''); setDialog('decline-cancel'); }} style={A.secondary}>Decline: keep the booking</button>
+              </div>
+            </section>
+          )}
+
+          {needsNoShowReview(open) && (
+            <section style={ui.card}>
+              <Notice tone="danger" icon="alert">{open.no_show_reported_at
+                ? 'The ' + (open.no_show_by === 'parent' ? 'host' : 'parent') + ' reported that the ' + (open.no_show_by === 'parent' ? 'parent' : 'host') + ' did not show' + ' (' + fmtDateTime(open.no_show_reported_at) + '). The host marked "arrived", so the two stories differ: ask both, then decide.'
+                : 'Nobody has started this booking and the start time passed more than 45 minutes ago. Contact the host and the parent, then decide.'}</Notice>
+              <div style={{ ...A.row(8), marginTop: 12 }}>
+                <button onClick={() => { setReason(''); setDialog('noshow-host'); }} style={A.danger}>Host no-show: refund in full</button>
+                <button onClick={() => { setReason(''); setDialog('noshow-parent'); }} style={A.secondary}>Parent no-show: host keeps fee</button>
+                <button onClick={() => { setReason(''); setDialog('noshow-dismiss'); }} style={A.secondary}>Dismiss: keep the booking</button>
               </div>
             </section>
           )}
@@ -330,6 +360,18 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
           <div style={A.stack(8)}>
             <div>The booking stays confirmed and the paid money stays held. Both people are told.</div>
             <textarea aria-label="Why it stays on (optional)" value={reason} onChange={e => setReason(e.target.value)} rows={2} placeholder="Optional note both people will see" style={A.textarea} />
+          </div>
+        </ConfirmDialog>
+      )}
+      {open && ['noshow-host', 'noshow-parent', 'noshow-dismiss'].includes(dialog) && (
+        <ConfirmDialog title={dialog === 'noshow-host' ? 'Close ' + open.booking_ref + ' as a host no-show?' : dialog === 'noshow-parent' ? 'Close ' + open.booking_ref + ' as a parent no-show?' : 'Keep ' + open.booking_ref + ' on?'}
+          tone={dialog === 'noshow-dismiss' ? undefined : 'danger'} confirmLabel={dialog === 'noshow-dismiss' ? 'Yes, keep it on' : 'Yes, close it'} cancelLabel="Back" busy={busy}
+          onCancel={() => setDialog(null)} onConfirm={() => settleNoShow(open, dialog.replace('noshow-', ''))}>
+          <div style={A.stack(8)}>
+            <div>{dialog === 'noshow-host' ? 'The booking is cancelled, the parent gets everything back (' + rs(open.gross_amount_paise) + ' if paid) and the host gets a strike. Both are told.'
+              : dialog === 'noshow-parent' ? 'The booking is cancelled under the cancellation policy (no refund) and the host keeps their fee after the usual 24-hour check. Both are told.'
+              : 'The booking stays confirmed and the report is cleared. Both are told.'}</div>
+            <textarea aria-label="Note both people will see (optional)" value={reason} onChange={e => setReason(e.target.value)} rows={2} placeholder="Optional note both people will see" style={A.textarea} />
           </div>
         </ConfirmDialog>
       )}

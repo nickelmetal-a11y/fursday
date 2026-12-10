@@ -12,6 +12,7 @@ import CareLevel from './ui/CareLevel';
 import ReferCard from './ui/ReferCard';
 import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
+import { RescheduleBlock, NoShowBlock } from './ui/BookingChanges';
 import { capturePayment, releaseHold, requestCancel, needsAdminConfirm, moneyInHand, moneyCaptured, serverUnavailable } from './paymentsClient';
 import { sitterNetPaise } from './adminInsights';
 import LanguageToggle from './LanguageToggle';
@@ -468,6 +469,8 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                 <AddToCalendar forHost booking={b} otherName={b.users?.name || tr('sitter_thePetParent')} />
               </div>
             )}
+            {b.status === 'confirmed' && !planPaused && <NoShowBlock booking={b} role="host" otherName={b.users?.name || tr('sitter_thePetParent')} onChanged={loadData} />}
+            {['pending', 'confirmed'].includes(b.status) && !planPaused && <RescheduleBlock booking={b} role="host" otherName={b.users?.name || tr('sitter_thePetParent')} onChanged={loadData} />}
             {b.status === 'confirmed' && !planPaused && !isStay(b) && (
               <div style={{ marginTop: 12, background: color.bg, border: `1px solid ${color.line}`, borderRadius: radius.md, padding: 14 }}>
                 <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>

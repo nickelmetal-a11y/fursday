@@ -239,7 +239,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
   const acceptSchedule = async (m, schedule) => {
     const slot = toSlotLabel(schedule.time);
     const { error: updError } = await supabase.from('bookings').update({ booking_date: schedule.date, time_slot: slot }).eq('id', booking.id);
-    if (updError) { alert(tr('chat_scheduleAcceptFailed') + updError.message); return; }
+    if (updError) { alert(/schedule_locked/.test(updError.message || '') ? tr('chat_scheduleLocked') : tr('chat_scheduleAcceptFailed') + updError.message); return; }
     const { data: { user } } = await supabase.auth.getUser();
     const { error: msgError } = await supabase.from('messages').insert({
       booking_id: booking.id, sender_id: user ? user.id : null, sender_type: userType,

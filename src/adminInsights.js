@@ -14,7 +14,9 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
   bookings.forEach(b => {
     const start = serviceStartTime(b).getTime();
     const ref = b.booking_ref || b.id;
-    if (b.status === 'confirmed' && IN_HAND.includes(b.payment_status) && !Number.isNaN(start) && t - start > 30 * 60 * 1000) {
+    if (b.status === 'confirmed' && b.no_show_reported_at && !b.start_verified_at) {
+      items.push({ level: 'critical', kind: 'no_show_report', bookingId: b.id, title: 'No-show disputed: ' + ref, detail: 'The ' + (b.no_show_by === 'parent' ? 'host' : 'parent') + ' reported a no-show but the other side disagrees. Decide in Bookings, No-shows to review.' });
+    } else if (b.status === 'confirmed' && IN_HAND.includes(b.payment_status) && !Number.isNaN(start) && t - start > 30 * 60 * 1000) {
       items.push({ level: 'critical', kind: 'no_show', bookingId: b.id, title: 'Possible no-show: ' + ref, detail: nameOf(b.sitter_id) + ' has not started a walk that was due ' + Math.round((t - start) / 60000) + ' min ago.' });
     }
     if (b.status === 'active' && b.start_verified_at && t - new Date(b.start_verified_at).getTime() > (b.service_type === 'walk30' ? 2 : 14) * HOUR) {
@@ -147,9 +149,11 @@ export function sitterScorecard(sitter, bookings = []) {
   const acceptanceRate = responded ? Math.round(((responded - declined) / responded) * 100) : null;
   const cancelRate = mine.length ? Math.round((sitterCancelled / mine.length) * 100) : 0;
   const rating = Number(sitter.avg_rating || sitter.rating || 0);
+  const noShows = mine.filter(b => b.no_show_by === 'host' && ['host_refunded', 'host_confirmed'].includes(b.no_show_outcome)).length;
   const flags = [];
+  if (noShows) flags.push(noShows + (noShows === 1 ? ' no-show' : ' no-shows') + ' on record');
   if (rating && rating < 3.5) flags.push('Rating below 3.5 (Terms minimum)');
   if (mine.length >= 3 && cancelRate >= 20) flags.push('Cancels ' + cancelRate + '% of jobs');
   if (acceptanceRate != null && responded >= 3 && acceptanceRate < 60) flags.push('Accepts only ' + acceptanceRate + '% of requests');
-  return { total: mine.length, completed, sitterCancelled, acceptanceRate, cancelRate, rating, reviews: sitter.review_count || 0, flags };
+  return { total: mine.length, completed, sitterCancelled, noShows, acceptanceRate, cancelRate, rating, reviews: sitter.review_count || 0, flags };
 }

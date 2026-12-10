@@ -49,8 +49,22 @@ async function razorpay(path, method = 'GET', body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await parseJson(r);
+  if (r.status === 401) {
+    await alertAdminsOnce('gateway_auth_failed', 'Razorpay rejected our keys',
+      'Every payment check is failing with "Authentication failed", so paid bookings are not being recorded and hosts are not told. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel (Production) against the live key in Razorpay, then redeploy.');
+  }
   if (!r.ok) throw new HttpError(502, 'Razorpay: ' + ((data && data.error && data.error.description) || r.status), 'gateway');
   return data;
+}
+
+// Tells every admin once per `hours` hours: a fault that repeats on every request must not flood them.
+async function alertAdminsOnce(type, title, body, hours = 6) {
+  try {
+    const since = new Date(Date.now() - hours * HOUR).toISOString();
+    const recent = await rest('notifications?select=id&type=eq.' + type + '&sent_at=gte.' + encodeURIComponent(since) + '&limit=1');
+    if (recent?.length) return;
+    for (const a of await rest('users?select=id&is_admin=eq.true') || []) await notify(a.id, type, title, body);
+  } catch (e) { console.error('admin alert failed:', e.message); }
 }
 
 function signatureValid(orderId, paymentId, signature) {
@@ -299,6 +313,6 @@ const readBody = (req) => (typeof req.body === 'string' ? JSON.parse(req.body ||
 module.exports = {
   HttpError, TEST_EMAIL, HOUR, NO_REPLY_HOURS, IN_HAND, CLOSED_DISPUTE, POLICIES, SUPABASE_URL,
   razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, isAdminAccount, scheduledEnd, autoCompleteAt, loadBooking, sitterUserId,
-  updateBooking, logEvent, notify, istTime, payoutReleaseAt, refundPercent, policyFor, paymentGroup, seriesPaused, capture, refund, releaseFully,
-  cors, readBody, serviceKey,
+  updateBooking, logEvent, notify, istTime, serviceStart, payoutReleaseAt, refundPercent, policyFor, paymentGroup, seriesPaused, capture, refund, releaseFully,
+  cors, readBody, serviceKey, alertAdminsOnce,
 };

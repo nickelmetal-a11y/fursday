@@ -10,6 +10,9 @@
 //   cancel        parent   refund by the booking's cancellation policy (admin: always 100%)
 //   tip           parent   checkout for a tip on a completed booking (100% to the sitter)
 //   check-payment parent   asks Razorpay if this booking's order was paid (UPI can finish after the app stopped listening) and records it
+//   request-cancel / decide-cancel     paid and accepted bookings are cancelled only once an admin confirms
+//   request-reschedule / decide-reschedule   either side asks to move a booking, the other agrees or not
+//   report-no-show / decide-no-show    nobody started it: settled by the system on clear evidence, else an admin
 //   sweep         cron     hourly: void unanswered holds, recover missed payments, complete services nobody ended, release finished payouts, reminders
 //   adjust        admin    corrects a booking's money fields with a reason, kept in the ledger
 //
@@ -291,6 +294,112 @@ async function performCancel(b, { admin, usePolicy, reason: given }) {
     + (full ? 'admin (full refund)' : policy + ' policy') + (kept ? '; the host keeps ' + rupees(kept.sitter_payout_paise) + ' of their price as a cancellation fee' : '') + '. ' + reason);
   if (amount > 0) await L.logEvent(b.id, r.manual ? 'refund_due' : 'refunded', amount, r.ref, (r.manual ? 'Refund by hand: ' : '') + pct + '% refund (' + policy + ' policy). ' + reason);
   return { ...result(updated), refund_percentage: pct, refund_amount_paise: fields.refund_amount_paise, policy, outcome: r.manual ? 'refund_manual' : amount > 0 ? 'refunded' : 'no_refund' };
+}
+
+// ── Moving a booking and no-shows (migration 059) ───────────────────────────────────────
+// Same numbers as src/bookingChanges.js. Moving is agreed by both sides, never forced, and the
+// host's calendar is checked again when the answer is yes. A no-show is settled by the system when
+// the evidence is clear (the host never marked "arrived" or never started) and goes to an admin only
+// when the two sides disagree.
+const RESCHEDULE_MAX = 3, PARENT_NOTICE_HOURS = 24, RESCHEDULE_EXPIRY_HOURS = 24, RESCHEDULE_AHEAD_DAYS = 90;
+const NO_SHOW_WAIT_MIN = 30, NO_SHOW_WINDOW_HOURS = 48, HOST_ARRIVED_WAIT_MIN = 15, LATE_NUDGE_MIN = 15, ADMIN_ALERT_MIN = 45;
+const NIGHT_SERVICES = ['boarding', 'housesit'];
+const TRAVEL_SERVICES = ['walk30', 'walk60', 'dropin', 'housesit'];
+const SLOT = /^\d{1,2}:\d{2}(\s*[AP]M)?$/i;
+const MIN = 60000;
+const isoDay = (v) => String(v || '').slice(0, 10);
+const dayMs = (v) => Date.parse(isoDay(v) + 'T00:00:00Z');
+const addDays = (v, n) => new Date(dayMs(v) + n * 864e5).toISOString().slice(0, 10);
+const nightsBetween = (from, to) => Math.max(0, Math.round((dayMs(to) - dayMs(from)) / 864e5));
+const dogsIn = (b) => Math.max(1, Array.isArray(b.pet_ids) ? b.pet_ids.length : 1);
+const MOVE_TEXT = { host_paused: 'This host is not taking bookings right now', host_busy: 'The host is not available on that day', host_full: 'The host has no room for those nights' };
+const CLEAR_RESCHEDULE = { reschedule_requested_at: null, reschedule_requested_by: null, reschedule_new_date: null, reschedule_new_time: null, reschedule_new_end_date: null, reschedule_reason: null };
+
+async function partyOf(b, caller) {
+  if (caller.id && b.pet_parent_id === caller.id) return 'parent';
+  if (b.sitter_id && caller.id && caller.id === await L.sitterUserId(b)) return 'host';
+  return null;
+}
+const whatOf = (b) => (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + (b.time_slot ? ' at ' + b.time_slot : '');
+
+// A notification of this type already sent for this booking since it was last moved.
+async function sentSince(type, b) {
+  const rows = await L.rest('notifications?select=*&type=eq.' + type + '&booking_id=eq.' + enc(b.id)) || [];
+  if (!b.rescheduled_at) return rows.length > 0;
+  const since = new Date(b.rescheduled_at).getTime();
+  return rows.some(r => new Date(r.sent_at || r.created_at || 0).getTime() >= since);
+}
+
+// Why the host cannot take these dates, or null: paused, a blocked day, or no room on a night.
+async function moveProblem(b, date, endDate) {
+  const host = (await L.rest('sitter_profiles?select=*&id=eq.' + enc(b.sitter_id)))?.[0];
+  if (!host) return null;
+  if (host.is_paused) return 'host_paused';
+  const stay = NIGHT_SERVICES.includes(b.service_type) && endDate;
+  const last = stay ? addDays(endDate, -1) : date;
+  try {
+    const rows = await L.rest('sitter_availability?select=*&sitter_id=eq.' + enc(b.sitter_id)) || [];
+    if (rows.some(a => a.is_available === false && isoDay(a.date) >= date && isoDay(a.date) <= last)) return 'host_busy';
+  } catch { /* no availability table yet */ }
+  if (stay) {
+    const cap = Number(host.home_details?.max_dogs ?? host.max_dogs);
+    if (cap > 0) {
+      const others = (await L.rest('bookings?select=*&sitter_id=eq.' + enc(b.sitter_id)) || [])
+        .filter(o => o.id !== b.id && NIGHT_SERVICES.includes(o.service_type) && ['pending', 'confirmed', 'active'].includes(o.status));
+      for (let night = date; night < endDate; night = addDays(night, 1)) {
+        const taken = others.filter(o => isoDay(o.booking_date) <= night && night < isoDay(o.end_date || addDays(o.booking_date, 1))).reduce((s, o) => s + dogsIn(o), 0);
+        if (taken + dogsIn(b) > cap) return 'host_full';
+      }
+    }
+  }
+  return null;
+}
+
+// When the host pressed "I've arrived" for this booking, or null.
+async function hostArrivedAt(b) {
+  const rows = await L.rest('notifications?select=*&type=eq.sitter_arrived&booking_id=eq.' + enc(b.id)) || [];
+  const times = rows.map(r => new Date(r.sent_at || r.created_at || 0).getTime()).filter(Boolean);
+  return times.length ? new Date(Math.min(...times)) : null;
+}
+
+// A host whose second no-show lands within the records is flagged to the admins for a decision.
+async function flagRepeatNoShows(b) {
+  const rows = (await L.rest('bookings?select=*&sitter_id=eq.' + enc(b.sitter_id)) || []).filter(x => x.no_show_by === 'host' && ['host_refunded', 'host_confirmed'].includes(x.no_show_outcome));
+  if (rows.length >= 2) await notifyAdmins('admin_host_strikes', 'Repeat no-shows: ' + rows.length + ' for one host',
+    'This host now has ' + rows.length + ' recorded no-shows (latest booking ' + (b.booking_ref || '') + '). Review their account in Admin, Hosts, and decide whether to suspend.', b.id);
+}
+
+// Cancels a booking nobody started, because `absent` (host or parent) did not show.
+//   host absent:   the parent gets everything back and the host gets a strike.
+//   parent absent: the cancellation policy applies (the start has passed, so no refund) and the host keeps their fee.
+async function closeNoShow(b, absent, { outcome, note }) {
+  const ref = b.booking_ref || '';
+  const hostUser = await L.sitterUserId(b);
+  const what = whatOf(b);
+  let out;
+  if (absent === 'host') {
+    out = await performCancel(b, { admin: true, reason: 'Host: no-show' + (note ? ' (' + note + ')' : '') });
+  } else {
+    // An accepted booking whose money is only authorized is captured first, or the host's fee would be released back.
+    const cur = b.payment_status === 'authorized' ? (await L.capture(b)) || b : b;
+    out = await performCancel(cur, { admin: true, usePolicy: true, reason: 'Parent no-show' + (note ? ' (' + note + ')' : '') });
+  }
+  await L.updateBooking(b.id, { no_show_reported_at: b.no_show_reported_at || new Date().toISOString(), no_show_by: absent, no_show_outcome: outcome });
+  const refunded = out.refund_amount_paise > 0;
+  if (absent === 'host') {
+    await L.notify(b.pet_parent_id, 'booking_cancelled', 'Sorry, your host did not show: ' + ref,
+      'We cancelled your ' + what + ' because the host never started it.' + (refunded ? ' ' + rupees(out.refund_amount_paise) + ' goes back to your original payment method in 5 to 7 working days.' : ' You were not charged.') + ' You can book another host from Explore.', b.id);
+    await L.notify(hostUser, 'no_show_closed', 'Booking ' + ref + ' was cancelled: no-show',
+      'You did not start ' + what + ', so Fursday cancelled it and the parent was refunded in full. Repeated no-shows can lead to suspension.', b.id);
+    await flagRepeatNoShows(b);
+  } else {
+    await L.notify(b.pet_parent_id, 'no_show_closed', 'Booking ' + ref + ' was closed: no-show',
+      'Your host was there but could not start ' + what + ', so it was closed as a no-show. No refund applies under the cancellation policy. If this is wrong, tell us within 24 hours with Need help in Bookings.', b.id);
+    await L.notify(hostUser, 'no_show_closed', 'Booking ' + ref + ' closed as a parent no-show',
+      'Thanks for waiting. ' + what + ' was closed and you keep your fee for it; it is paid after the usual 24-hour check.', b.id);
+  }
+  await notifyAdmins('admin_no_show_closed', 'No-show closed: ' + ref, 'The ' + absent + ' did not show for ' + what + '. Closed ' + (outcome === 'host_refunded' || outcome === 'parent_closed' ? 'automatically' : 'by an admin') + (note ? ' (' + note + ')' : '') + '. Nothing to do unless someone contests it.', b.id);
+  return out;
 }
 
 async function releasePayout(b, note) {
@@ -588,12 +697,155 @@ const actions = {
     return { ...out, approved: true };
   },
 
+  // Either side asks to move a booking to another date or time. The other side agrees or not; nothing
+  // changes (and no money moves) until they do, and a request lapses after a day or when the old time arrives.
+  async 'request-reschedule'(req, body) {
+    const b = await L.loadBooking(body.booking_id);
+    const caller = await L.callerFrom(req);
+    const by = await partyOf(b, caller);
+    if (!by) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
+    if (!['pending', 'confirmed'].includes(b.status)) throw new L.HttpError(409, 'This booking can no longer be moved', 'bad_state');
+    if (b.cancel_requested_at) throw new L.HttpError(409, 'A cancellation request is waiting on this booking', 'bad_state');
+    if (b.reschedule_requested_at) return { ...result(b), requested: true, already: true };
+    if ((b.reschedule_count || 0) >= RESCHEDULE_MAX) throw new L.HttpError(409, 'This booking has already been moved ' + RESCHEDULE_MAX + ' times', 'too_many');
+    const date = isoDay(body.date), time = String(body.time || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !SLOT.test(time)) throw new L.HttpError(400, 'Pick a new date and time', 'bad_request');
+    const now = Date.now();
+    const oldStart = L.serviceStart(b), newStart = L.istTime(date, time);
+    if (!oldStart || oldStart.getTime() <= now) throw new L.HttpError(409, 'This booking has already started', 'bad_state');
+    if (!newStart || newStart.getTime() <= now || newStart.getTime() - now > RESCHEDULE_AHEAD_DAYS * 24 * L.HOUR) throw new L.HttpError(400, 'Pick a time in the next ' + RESCHEDULE_AHEAD_DAYS + ' days', 'bad_date');
+    if (newStart.getTime() === oldStart.getTime()) throw new L.HttpError(400, 'That is the time it already has', 'same_time');
+    if (by === 'parent' && oldStart.getTime() - now < PARENT_NOTICE_HOURS * L.HOUR) throw new L.HttpError(409, 'Changes need at least ' + PARENT_NOTICE_HOURS + ' hours notice. Ask the host in chat, or cancel under the policy.', 'too_late');
+    const nights = NIGHT_SERVICES.includes(b.service_type) && b.end_date ? nightsBetween(b.booking_date, b.end_date) : 0;
+    const endDate = nights ? addDays(date, nights) : null;
+    const problem = await moveProblem(b, date, endDate);
+    if (problem) throw new L.HttpError(409, MOVE_TEXT[problem], problem);
+    const reason = String(body.reason || '').trim().slice(0, 300);
+    try {
+      await L.updateBooking(b.id, { reschedule_requested_at: new Date(now).toISOString(), reschedule_requested_by: by, reschedule_new_date: date, reschedule_new_time: time, reschedule_new_end_date: endDate, reschedule_reason: reason || null });
+    } catch (e) {
+      if (/reschedule|column|schema cache/i.test(e.message)) throw new L.HttpError(503, 'Moving a booking needs database migration 059', 'needs_migration');
+      throw e;
+    }
+    await L.logEvent(b.id, 'reschedule_requested', null, null, 'The ' + by + ' asked to move it from ' + b.booking_date + ' ' + (b.time_slot || '') + ' to ' + date + ' ' + time + (reason ? ': ' + reason : ''));
+    const other = by === 'parent' ? await L.sitterUserId(b) : b.pet_parent_id;
+    await L.notify(other, 'reschedule_requested', 'Change of time asked: ' + (b.booking_ref || ''),
+      'The ' + (by === 'parent' ? 'pet parent' : 'host') + ' asked to move the ' + whatOf(b) + ' to ' + date + ' at ' + time + (reason ? ' (' + reason + ')' : '') + '. Open Fursday to accept or decline. If you do not answer it lapses in ' + RESCHEDULE_EXPIRY_HOURS + ' hours and the booking stays as it is.', b.id);
+    return { ...result(b), requested: true };
+  },
+
+  async 'decide-reschedule'(req, body) {
+    const b = await L.loadBooking(body.booking_id);
+    const caller = await L.callerFrom(req);
+    const party = await partyOf(b, caller);
+    if (!party) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
+    const asked = b.reschedule_requested_by;
+    if (!b.reschedule_requested_at || !asked) throw new L.HttpError(409, 'There is no change request on this booking', 'no_request');
+    const requester = asked === 'parent' ? b.pet_parent_id : await L.sitterUserId(b);
+    const other = asked === 'parent' ? await L.sitterUserId(b) : b.pet_parent_id;
+    const ref = b.booking_ref || '';
+    const now = Date.now();
+    if (body.withdraw) {
+      if (party !== asked) throw new L.HttpError(403, 'Only the person who asked can withdraw it', 'forbidden');
+      await L.updateBooking(b.id, CLEAR_RESCHEDULE);
+      await L.logEvent(b.id, 'reschedule_withdrawn', null, null, 'The ' + asked + ' withdrew the change request');
+      await L.notify(other, 'reschedule_declined', 'Change request withdrawn: ' + ref, 'The ' + (asked === 'parent' ? 'pet parent' : 'host') + ' withdrew the request to move ' + whatOf(b) + '. The booking stays as it is.', b.id);
+      return { ...result(await L.loadBooking(b.id)), withdrawn: true };
+    }
+    if (party === asked) throw new L.HttpError(403, 'The other side answers a change request', 'forbidden');
+    const oldStart = L.serviceStart(b);
+    const lapsed = !['pending', 'confirmed'].includes(b.status) || (oldStart && oldStart.getTime() <= now) || now - new Date(b.reschedule_requested_at).getTime() > RESCHEDULE_EXPIRY_HOURS * L.HOUR;
+    if (lapsed) { await L.updateBooking(b.id, CLEAR_RESCHEDULE); throw new L.HttpError(409, 'This request has lapsed', 'expired'); }
+    if (body.approve === false) {
+      await L.updateBooking(b.id, CLEAR_RESCHEDULE);
+      await L.logEvent(b.id, 'reschedule_declined', null, null, 'The ' + party + ' declined moving it to ' + b.reschedule_new_date + ' ' + (b.reschedule_new_time || ''));
+      await L.notify(requester, 'reschedule_declined', 'Change declined: ' + ref, 'The ' + (party === 'parent' ? 'pet parent' : 'host') + ' did not agree to move the ' + whatOf(b) + '. The booking stays as it is.', b.id);
+      return { ...result(await L.loadBooking(b.id)), declined: true };
+    }
+    const date = isoDay(b.reschedule_new_date), time = b.reschedule_new_time;
+    const endDate = b.reschedule_new_end_date ? isoDay(b.reschedule_new_end_date) : null;
+    const problem = await moveProblem(b, date, endDate);
+    if (problem) throw new L.HttpError(409, MOVE_TEXT[problem], problem);
+    const before = whatOf(b);
+    const fields = { ...CLEAR_RESCHEDULE, booking_date: date, time_slot: time, reschedule_count: (b.reschedule_count || 0) + 1, rescheduled_at: new Date(now).toISOString() };
+    if (endDate) fields.end_date = endDate;
+    // The host's payout is released 24 hours after the service, so it moves with the service.
+    if (b.payout_release_at) fields.payout_release_at = L.payoutReleaseAt({ ...b, booking_date: date, time_slot: time, end_date: endDate || b.end_date });
+    const updated = await L.updateBooking(b.id, fields);
+    await L.logEvent(b.id, 'rescheduled', null, null, 'Moved from ' + before.replace(/^.* on /, '') + ' to ' + date + ' at ' + time + ': asked by the ' + asked + ', agreed by the ' + party);
+    const after = (SVC[b.service_type] || 'booking') + ' on ' + date + ' at ' + time;
+    for (const id of [b.pet_parent_id, await L.sitterUserId(b)]) {
+      if (id) await L.notify(id, 'reschedule_accepted', 'New time confirmed: ' + ref, 'The ' + after + ' is confirmed. Your calendar entry and reminders follow the new time; add the new time to your calendar from Bookings.', b.id);
+    }
+    return { ...result(updated), approved: true };
+  },
+
+  // Nobody started a confirmed booking. The system settles it when the evidence is clear and asks an admin when it is not:
+  //   parent reports a host who never marked "arrived": full refund now, strike on the host.
+  //   parent reports a host who did mark "arrived": the admin decides (the two stories differ).
+  //   host reports a parent (a travelling host must have marked "arrived" 15 minutes earlier): closed now, the host keeps the fee.
+  async 'report-no-show'(req, body) {
+    const b = await L.loadBooking(body.booking_id);
+    const caller = await L.callerFrom(req);
+    const by = await partyOf(b, caller);
+    if (!by) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
+    if (b.no_show_reported_at) return { ...result(b), reported: true, already: true, outcome: b.no_show_outcome };
+    if (b.status !== 'confirmed' || b.start_verified_at || b.cancel_requested_at) throw new L.HttpError(409, 'This booking cannot be reported as a no-show', 'bad_state');
+    const start = L.serviceStart(b);
+    const late = start ? Date.now() - start.getTime() : -1;
+    if (late < NO_SHOW_WAIT_MIN * MIN) throw new L.HttpError(409, 'Wait ' + NO_SHOW_WAIT_MIN + ' minutes after the start time first', 'too_early');
+    if (late > NO_SHOW_WINDOW_HOURS * L.HOUR) throw new L.HttpError(409, 'This was too long ago to report here. Contact support@fursday.in.', 'too_old');
+    const arrived = await hostArrivedAt(b);
+    const note = String(body.note || '').trim().slice(0, 200);
+    const ref = b.booking_ref || '';
+    if (by === 'parent') {
+      if (!arrived) {
+        const out = await closeNoShow(b, 'host', { outcome: 'host_refunded', note });
+        return { ...result(await L.loadBooking(b.id)), reported: true, outcome: 'host_refunded', refund_amount_paise: out.refund_amount_paise };
+      }
+      const at = new Date().toISOString();
+      try { await L.updateBooking(b.id, { no_show_reported_at: at, no_show_by: 'host', no_show_outcome: 'review' }); }
+      catch (e) { if (/no_show|column|schema cache/i.test(e.message)) throw new L.HttpError(503, 'No-show reports need database migration 059', 'needs_migration'); throw e; }
+      await L.logEvent(b.id, 'no_show_reported', null, null, 'The parent says the host did not start it, but the host marked arrived. Needs an admin' + (note ? ': ' + note : ''));
+      await notifyAdmins('admin_no_show', 'No-show disputed: ' + ref, 'The parent says the host never started ' + whatOf(b) + ', but the host marked "arrived". Ask both, then press Host no-show, Parent no-show or Dismiss in Admin, Bookings.' + (note ? ' Parent note: ' + note : ''), b.id);
+      await L.notify(await L.sitterUserId(b), 'no_show_reported', 'The parent says you have not started ' + ref, 'The parent reported that ' + whatOf(b) + ' has not started. If you are there, start it with the parent\'s code now, or message them. Fursday is checking.', b.id);
+      await L.notify(caller.id, 'no_show_reported', 'We are looking into ' + ref, 'The host says they arrived, so Fursday will check with both of you shortly. You will get a decision in Bookings.', b.id);
+      return { ...result(await L.loadBooking(b.id)), reported: true, outcome: 'review' };
+    }
+    if (TRAVEL_SERVICES.includes(b.service_type) && (!arrived || Date.now() - arrived.getTime() < HOST_ARRIVED_WAIT_MIN * MIN)) {
+      throw new L.HttpError(409, arrived ? 'Wait ' + HOST_ARRIVED_WAIT_MIN + ' minutes after you marked arrived, and try calling the parent' : 'Mark that you have arrived first, then wait ' + HOST_ARRIVED_WAIT_MIN + ' minutes and try calling the parent', 'mark_arrived_first');
+    }
+    const out = await closeNoShow(b, 'parent', { outcome: 'parent_closed', note });
+    return { ...result(await L.loadBooking(b.id)), reported: true, outcome: 'parent_closed', refund_amount_paise: out.refund_amount_paise };
+  },
+
+  // The admin settles a no-show the two sides disagree about, or one the hourly check flagged.
+  async 'decide-no-show'(req, body) {
+    const caller = await L.callerFrom(req);
+    if (!(await L.isAdmin(caller))) throw new L.HttpError(403, 'Admins only', 'forbidden');
+    const b = await L.loadBooking(body.booking_id);
+    if (b.status !== 'confirmed') throw new L.HttpError(409, 'This booking can no longer be closed as a no-show', 'bad_state');
+    const note = String(body.note || '').trim().slice(0, 200);
+    if (body.outcome === 'dismiss') {
+      await L.updateBooking(b.id, { no_show_reported_at: null, no_show_by: null, no_show_outcome: 'dismissed' });
+      await L.logEvent(b.id, 'no_show_dismissed', null, null, 'Fursday checked and the booking stays on' + (note ? ': ' + note : '') + ' (by ' + (caller.email || 'admin') + ')');
+      for (const id of [b.pet_parent_id, await L.sitterUserId(b)]) {
+        if (id) await L.notify(id, 'no_show_reported', 'Booking stays on: ' + (b.booking_ref || ''), 'Fursday checked the no-show report and the booking stays on.' + (note ? ' ' + note : ''), b.id);
+      }
+      return { ...result(await L.loadBooking(b.id)), dismissed: true };
+    }
+    if (!['host', 'parent'].includes(body.outcome)) throw new L.HttpError(400, 'outcome must be host, parent or dismiss', 'bad_request');
+    const out = await closeNoShow(b, body.outcome, { outcome: body.outcome === 'host' ? 'host_confirmed' : 'parent_confirmed', note });
+    await L.logEvent(b.id, 'no_show_confirmed', null, null, 'An admin confirmed the ' + body.outcome + ' did not show (by ' + (caller.email || 'admin') + ')');
+    return { ...result(await L.loadBooking(b.id)), closed: true, refund_amount_paise: out.refund_amount_paise };
+  },
+
   async sweep(req) {
     const secret = process.env.CRON_SECRET;
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, rescheduleExpired: 0, lateNudged: 0, noShowAlerted: 0, errors: [] };
 
     // Checkouts opened but never paid within a day are cancelled; the host never saw them.
     try {
@@ -686,6 +938,46 @@ const actions = {
       }
     } catch (e) { if (!/cancel_requested_at|column/i.test(e.message)) out.errors.push('cancel request reminders: ' + e.message); }
 
+    // A change request nobody answered lapses a day after it was made, or when the old time arrives:
+    // the booking simply stays as it was, and the person who asked is told.
+    try {
+      const open = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || []).filter(b => b.reschedule_requested_at);
+      for (const b of open) {
+        const start = L.serviceStart(b);
+        const lapsed = (start && start.getTime() <= now) || now - new Date(b.reschedule_requested_at).getTime() > RESCHEDULE_EXPIRY_HOURS * L.HOUR;
+        if (!lapsed) continue;
+        await L.updateBooking(b.id, CLEAR_RESCHEDULE);
+        const requester = b.reschedule_requested_by === 'host' ? await L.sitterUserId(b) : b.pet_parent_id;
+        await L.logEvent(b.id, 'reschedule_expired', null, null, 'Nobody answered the change request, so the booking stays as it was');
+        await L.notify(requester, 'reschedule_expired', 'Change request lapsed: ' + (b.booking_ref || ''), 'Nobody answered your request to move ' + whatOf(b) + ', so it stays as booked. You can ask again or message them.', b.id);
+        out.rescheduleExpired++;
+      }
+    } catch (e) { if (!/reschedule_requested_at|column/i.test(e.message)) out.errors.push('change requests: ' + e.message); }
+
+    // Confirmed bookings nobody has started: nudge the host 15 minutes late, tell the parent at 30, and at 45
+    // ask an admin to look (unless someone already reported it). Within 48 hours of the start only.
+    try {
+      for (const b of await L.rest('bookings?select=*&status=eq.confirmed') || []) {
+        if (b.start_verified_at || b.no_show_reported_at || b.cancel_requested_at) continue;
+        const start = L.serviceStart(b);
+        const late = start ? now - start.getTime() : -1;
+        if (late < LATE_NUDGE_MIN * MIN || late > NO_SHOW_WINDOW_HOURS * L.HOUR) continue;
+        if (b.series_id && await L.seriesPaused(b)) continue;
+        const ref = b.booking_ref || '';
+        if (!(await sentSince('start_late', b))) {
+          await L.notify(await L.sitterUserId(b), 'start_late', 'Start ' + ref + ' now', 'Your ' + whatOf(b) + ' should have started. Ask the parent for their 4-digit code and enter it in Fursday. If you cannot make it, message the parent or ask Fursday to cancel.', b.id);
+          out.lateNudged++;
+        }
+        if (late >= NO_SHOW_WAIT_MIN * MIN && !(await sentSince('host_late', b))) {
+          await L.notify(b.pet_parent_id, 'host_late', 'Your host has not started yet: ' + ref, 'Your ' + whatOf(b) + ' has not started. Message or call the host. If they do not turn up, open Bookings and press Host has not arrived: if they never marked arrived you get a full refund straight away.', b.id);
+        }
+        if (late >= ADMIN_ALERT_MIN * MIN && !(await sentSince('admin_no_show', b))) {
+          await notifyAdmins('admin_no_show', 'Not started ' + Math.round(late / MIN) + ' min late: ' + ref, 'Booking ' + ref + ' (' + whatOf(b) + ') has not started. Contact the host and the parent. If the host did not show, press Host no-show in Admin, Bookings for a full refund.', b.id);
+          out.noShowAlerted++;
+        }
+      }
+    } catch (e) { out.errors.push('late starts: ' + e.message); }
+
     // Ask for a rating once, a few hours after a service ended, if the parent has not rated yet.
     try {
       const since = new Date(now - 10 * 24 * L.HOUR + 5.5 * L.HOUR).toISOString().slice(0, 10);
@@ -745,8 +1037,7 @@ const actions = {
         const left = start.getTime() - now;
         const type = left > 3 * L.HOUR && left <= 36 * L.HOUR ? 'booking_reminder' : left > 0 && left <= 3 * L.HOUR ? 'booking_reminder_soon' : null;
         if (!type) continue;
-        const sent = await L.rest('notifications?select=id&type=eq.' + type + '&booking_id=eq.' + encodeURIComponent(b.id) + '&limit=1');
-        if (sent?.length) continue;
+        if (await sentSince(type, b)) continue;
         const hours = Math.max(1, Math.round(left / L.HOUR));
         const when = type === 'booking_reminder_soon' ? 'in about ' + hours + (hours === 1 ? ' hour' : ' hours')
           : (istDay(start.getTime()) === istDay(now) ? 'today' : 'tomorrow') + (b.time_slot ? ' at ' + b.time_slot : '');

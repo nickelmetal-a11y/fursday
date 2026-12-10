@@ -47,6 +47,11 @@ export const releasePayout = (bookingId, reason) => call('release-payout', { boo
 export const cancelBooking = (bookingId, reason) => call('cancel', { booking_id: bookingId, reason });
 export const requestCancel = (bookingId, reason) => call('request-cancel', { booking_id: bookingId, reason });
 export const decideCancel = (bookingId, approve, note) => call('decide-cancel', { booking_id: bookingId, approve, note });
+export const requestReschedule = (bookingId, date, time, reason) => call('request-reschedule', { booking_id: bookingId, date, time, reason });
+// answer: true agrees, false declines, 'withdraw' is the person who asked taking it back
+export const decideReschedule = (bookingId, answer) => call('decide-reschedule', { booking_id: bookingId, ...(answer === 'withdraw' ? { withdraw: true } : { approve: answer !== false }) });
+export const reportNoShow = (bookingId, note) => call('report-no-show', { booking_id: bookingId, note });
+export const decideNoShow = (bookingId, outcome, note) => call('decide-no-show', { booking_id: bookingId, outcome, note });
 export const checkPayment = (bookingId) => call('check-payment', { booking_id: bookingId });
 export const runReleaseCheck = () => call('sweep', {});
 export const sendAdminMessage = (userId, title, body) => call('message-send', { user_id: userId, title, body });

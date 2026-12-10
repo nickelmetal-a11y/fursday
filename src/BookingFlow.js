@@ -509,7 +509,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
       const write = (r) => (single ? supabase.from('bookings').insert(r).select('id').single() : supabase.from('bookings').insert(r).select('id'));
       const { data: bookingData, error: bookingError } = await writeWithFallback(write, single ? rows[0] : rows, BOOKING_OPTIONAL_GROUPS);
       if (bookingError) {
-        const refused = /host_paused/.test(bookingError.message) ? 'bookingFlow_errHostPaused' : /host_busy/.test(bookingError.message) ? 'bookingFlow_errHostBusy' : null;
+        const refused = /host_paused/.test(bookingError.message) ? 'bookingFlow_errHostPaused' : /host_busy/.test(bookingError.message) ? 'bookingFlow_errHostBusy' : /host_full/.test(bookingError.message) ? 'bookingFlow_errHostFull' : null;
         alert(refused ? tr(refused) : tr('bookingFlow_alertCreateFailedPrefix') + bookingError.message);
         setProcessing(false);
         return;
