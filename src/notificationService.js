@@ -80,13 +80,15 @@ export const notifyScheduleProposed = async (userId, proposerName, date, time) =
   await createNotification(userId, 'schedule_proposed', `${proposerName} proposed a new time`, `${date} at ${time} — open the chat to confirm`);
 };
 
-export const notifySitterArriving = async (petParentId, sitterName, status) => {
+export const notifySitterArriving = async (petParentId, sitterName, status, bookingId = null) => {
   const isArrived = status === 'arrived';
   await createNotification(
     petParentId,
     isArrived ? 'sitter_arrived' : 'sitter_on_way',
     isArrived ? `${sitterName} has arrived` : `${sitterName} is on the way`,
-    isArrived ? 'Your host is at the location now.' : 'Your host is heading over for the booking.'
+    isArrived ? 'Your host is at the location now.' : 'Your host is heading over for the booking.',
+    null,
+    bookingId
   );
 };
 

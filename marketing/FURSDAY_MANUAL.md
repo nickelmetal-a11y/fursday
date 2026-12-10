@@ -11,7 +11,7 @@ Last updated: 2026-12-08. Update this file after every major change, together wi
 ## 1. What Fursday is
 Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book independent **hosts** for walks, boarding (home stays), daycare and drop-in visits. The app is a web app (React) wrapped for iOS and Android with Capacitor, backed by Supabase and hosted on Vercel.
 
-- **Wording rule (owner, 2026-11-28):** users never see "sitter". Say **host** (Hindi à¤¹à¥‹à¤¸à¥à¤Ÿ) for anyone offering care, **walker** (à¤µà¥‰à¤•à¤°) only for walk-specific copy, and "Fursday Friends" in marketing only. Code names such as `sitter_profiles` stay as they are.
+- **Wording rule (owner, 2026-11-28):** users never see "sitter". Say **host** (Hindi होस्ट) for anyone offering care, **walker** (वॉकर) only for walk-specific copy, and "Fursday Friends" in marketing only. Code names such as `sitter_profiles` stay as they are.
 - **Operator:** the business is run as a sole proprietorship in the name of Leela Mathur. The payment and tax accounts are hers.
 - **Registration:** Udyam Registration **UDYAM-HR-05-0219448**, enterprise name Fursday, type **Micro**, major activity **Services**, NIC 63121 (web portals), registered **2026-12-09**, official address in Gurugram, Haryana. It is shown on every public legal page (Terms, Privacy, Refund, About, Contact) as the operator line. The certificate PDF is kept in the project folder `Govt Certificate/`, which is git-ignored and excluded from Vercel uploads because it carries a home address and phone number. The street address is not published anywhere; only "Gurugram, Haryana" is.
 - **Cities:** Delhi NCR (key `Gurgaon` in code) and Pune. GPS picks the city; a city chosen by hand wins.
@@ -53,7 +53,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 | Admin site | Vercel project `fursday-admin` | https://fursday-admin.vercel.app | Admin-only build of the same code |
 | Marketing website | Vercel project `fursday-website` | https://fursday.in and www | Separate site, not in this repo |
 | Database, logins, file storage | Supabase | https://supabase.com/dashboard | All data, user accounts, photo buckets, sign-in codes |
-| Sign-in code emails (OTP) | Supabase Auth, sent through Resend SMTP | Supabase â†’ Authentication â†’ Emails | The email carrying the 6-digit code |
+| Sign-in code emails (OTP) | Supabase Auth, sent through Resend SMTP | Supabase → Authentication → Emails | The email carrying the 6-digit code |
 | App emails (bookings, reminders, welcome) | Resend, called from `api/notify.js` | https://resend.com | Booking, reminder, welcome and payout emails from `hello@fursday.in` |
 | Mailboxes (receive mail) | Zoho Mail | https://mail.zoho.in | `admin@`, `support@`, `hello@`, `grievance@` fursday.in |
 | Domain and DNS | GoDaddy | https://dcc.godaddy.com | `fursday.in` records. Auto-renew is OFF, turn it on |
@@ -61,7 +61,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 | Source code | GitHub (public repo) | `origin/master` | Code, and the hourly GitHub Action backup |
 | Hourly money job | Supabase pg_cron (main), GitHub Action (backup) | | Calls `/api/payments/sweep` |
 | Push notifications | Firebase (not set up yet) | | Needs `FIREBASE_SERVICE_ACCOUNT` |
-| Phone number OTP | Twilio Verify via Supabase (not set up yet) | | Needs Twilio in Supabase â†’ Auth â†’ Phone |
+| Phone number OTP | Twilio Verify via Supabase (not set up yet) | | Needs Twilio in Supabase → Auth → Phone |
 | Instagram growth | Instagram `fursday4u` (support@fursday.in) | | Records in `instagram-growth/` |
 
 ## 5. Sign-in code (OTP) in detail
@@ -76,11 +76,11 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 |---|---|
 | Supabase login | https://supabase.com/dashboard (owner account) |
 | Supabase URL and public (publishable) key | `src/supabase.js`. The public key is meant to be in the browser |
-| Supabase service-role key | Supabase â†’ Project Settings â†’ API. Server only. Used as `SUPABASE_SERVICE_ROLE_KEY` in Vercel. **Never put in chat or code** |
+| Supabase service-role key | Supabase → Project Settings → API. Server only. Used as `SUPABASE_SERVICE_ROLE_KEY` in Vercel. **Never put in chat or code** |
 | Vercel login | https://vercel.com, account `nikhilmathur-4671`, email nikhilmathur@mac.com |
-| Vercel env vars | Vercel â†’ project `fursday` â†’ Settings â†’ Environment Variables (Production) |
+| Vercel env vars | Vercel → project `fursday` → Settings → Environment Variables (Production) |
 | Resend login | https://resend.com (team name `nickelmetal`). API keys at https://resend.com/api-keys |
-| Razorpay login | https://dashboard.razorpay.com. Keys at Account & Settings â†’ API Keys |
+| Razorpay login | https://dashboard.razorpay.com. Keys at Account & Settings → API Keys |
 | Zoho mailbox logins | Listed in `marketing/PRIVATE_LOGINS.md` (kept out of git because the repo is public). Reset in the Zoho admin console. `admin@fursday.in` is the super administrator |
 | GoDaddy login | https://godaddy.com (owner account) |
 | GitHub | The account that owns the Fursday repo |
@@ -123,7 +123,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
 ## 8. Database and migrations
-Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase â†’ SQL Editor. **Latest is 057 (cancel requests, run 2026-12-10); the next number is 058.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
+Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest run is 057 (cancel requests, 2026-12-10). 058 (paused host / blocked day guard) is written and waits for the owner; the next free number is 059.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
 
 | Migration | What it does | Run on prod? |
 |---|---|---|
@@ -162,7 +162,7 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 3. Pick a service and host from Home or Explore (filters, map, nearest, top rated, lowest price). With dates chosen under Filters, each host shows "Free on your dates" or "Busy on your dates"; busy hosts and hosts who paused bookings ("Not taking bookings right now") stay in the list but greyed and last, and a paused host cannot be booked. A host's profile shows a read-only 60-day calendar (free or busy).
 4. Choose pets, date and time (60-day calendar), address, notes; confirm the dog-behaviour disclosure and heat advisory.
 5. Pay (online when available, otherwise directly to the host; see section 17).
-6. The host accepts. The parent gets a **4-digit start code** to give the host at the door. The code card shows the booked service in its own words (walk, visit, drop-off, stay at home) and the host's photo, name and "ID reviewed by Fursday" (or "ID not reviewed yet"), so the parent can check it is the right person before sharing the code. The host types the code to start a walk, visit or drop-off, and also to check a stay in (boarding, house sitting). **The same code is used again at the finish:** the host enters it when the dog is handed back (walk, visit, daycare pick-up, stay check-out). If the parent is not there the host can finish without it, and that is recorded as skipped. **Admin â†’ Bookings** shows both checks (a Codes column and, in the booking drawer, "Start code" and "Finish code": matched with the time, skipped, or not checked). The Terms say the code must be given before the service begins and that Fursday is not responsible for what happens when it is not given, not checked or shared.
+6. The host accepts. The parent gets a **4-digit start code** to give the host at the door. The code card shows the booked service in its own words (walk, visit, drop-off, stay at home) and the host's photo, name and "ID reviewed by Fursday" (or "ID not reviewed yet"), so the parent can check it is the right person before sharing the code. The host types the code to start a walk, visit or drop-off, and also to check a stay in (boarding, house sitting). **The same code is used again at the finish:** the host enters it when the dog is handed back (walk, visit, daycare pick-up, stay check-out). If the parent is not there the host can finish without it, and that is recorded as skipped. **Admin → Bookings** shows both checks (a Codes column and, in the booking drawer, "Start code" and "Finish code": matched with the time, skipped, or not checked). The Terms say the code must be given before the service begins and that Fursday is not responsible for what happens when it is not given, not checked or shared.
 7. Walk report with photos, tip, review. Repeat booking and favourites bring them back.
 
 ## 10. The host journey
@@ -171,10 +171,10 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 3. Once active, the host sees Jobs, Earnings, Messages, Profile and Account.
 4. Accepts a request, enters the parent's 4-digit code to start, sends photos and a report after the service.
 5. Is paid (section 15), earns badges and bonuses (section 21), and can pause their profile.
-6. Controls when they can work: Profile â†’ Edit profile â†’ Availability â†’ **Open calendar** blocks or limits one day at a time, or **Block several days at once** (from and to dates). **Pause bookings** on the Jobs screen stops new bookings and nearby requests until the host takes bookings again. All of this needs migration 055 on the database.
+6. Controls when they can work: Profile → Edit profile → Availability → **Open calendar** blocks or limits one day at a time, or **Block several days at once** (from and to dates). **Pause bookings** on the Jobs screen stops new bookings and nearby requests until the host takes bookings again. All of this needs migration 055 on the database.
 
 ## 11. Nearby requests
-A parent can broadcast a request. Matching (`broadcastMatching.js`) considers service, calendar, dog size and radius, and invites hosts in waves of 5, 8 and 12 km every 15 minutes (top 8). Requests starting more than 24 hours away stay open until the service starts (maximum 7 days) and widen one wave a day. Hosts see requests under Jobs â†’ Nearby; the parent compares offers and chooses one, which opens booking with the agreed time and price.
+A parent can broadcast a request. Matching (`broadcastMatching.js`) considers service, calendar, dog size and radius, and invites hosts in waves of 5, 8 and 12 km every 15 minutes (top 8). Requests starting more than 24 hours away stay open until the service starts (maximum 7 days) and widen one wave a day. Hosts see requests under Jobs → Nearby; the parent compares offers and chooses one, which opens booking with the agreed time and price.
 
 ## 12. Trust and safety
 - Every host is **reviewed** by the team before going live. Fursday keeps only the ID type and last four characters, so approval is a presence-and-review check, not verification against the issuer.
@@ -193,7 +193,7 @@ A global English / Hindi toggle works on every screen. Dropdowns store English v
 ### Care level, tour and Refer & earn (2026-12-08)
 Three quiet touches on the two home screens (parent Home, host Jobs). No migration needed.
 - **Care level.** A thin five-step strip and the level name under the greeting (parent) or in the green header (host). Tap it to see all five levels and what is left to the next one. Parents climb with completed bookings (Pup 0, 1, 3, 8, 15 completed). Hosts climb with completed jobs (Bronze 0, then 25, 75, 150, 300). It is recognition only and never changes commission. Code: `src/careLevel.js`, `src/ui/CareLevel.js`.
-- **Tour.** A six-step walkthrough, one set for parents and one for hosts. A one-time card on Home or Jobs offers "Start tour" or "Not now" (remembered per person on that device in `fursday_tour_<role>_<userId>`). It can be reopened any time from Account â†’ Take a tour. Code: `src/ui/Tour.js`.
+- **Tour.** A six-step walkthrough, one set for parents and one for hosts. A one-time card on Home or Jobs offers "Start tour" or "Not now" (remembered per person on that device in `fursday_tour_<role>_<userId>`). It can be reopened any time from Account → Take a tour. Code: `src/ui/Tour.js`.
 - **Refer & earn.** A card on Home and on Jobs, and the existing Account row, all open the same referral screen (section 19). Note that the referral reward is a promo code used on a booking as a parent, so a host earns it only when someone they referred completes a first booking.
 - The old Bronze/Silver "Pro" bar in the host header was replaced by the care level. The host badge and bonus ladder (section 21) is separate and unchanged.
 
@@ -210,7 +210,7 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
 6. Server checks: the price must match the host's price list less promo; unsafe admin corrections are refused; every money change writes a ledger entry.
 
 ## 16. Admin money tools
-- **Ledger** (Admin â†’ Ledger): per booking, charged, refunded, refund owed, host share, paid to host and what Fursday keeps. Rows that do not add up are flagged. Two CSV downloads. The drawer shows the full payment history.
+- **Ledger** (Admin → Ledger): per booking, charged, refunded, refund owed, host share, paid to host and what Fursday keeps. Rows that do not add up are flagged. Two CSV downloads. The drawer shows the full payment history.
 - **Corrections** go through `/api/payments/adjust` with a reason of at least 5 characters. A correction changes the record only; no money moves at the gateway.
 - **Payouts**: grouped by host. "Release now" pays early. **Not collected** lists completed jobs without a charged payment; **Record payment** marks them paid with a UPI or cash reference. **Tips to pay** and **Bonuses to pay** are separate lists.
 - **Money job**: runs hourly (Supabase pg_cron at minute 37, GitHub Action as backup). Overview shows "job status" and warns after 26 hours. Admins are told if it fails.
@@ -218,18 +218,27 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
 ### 16b. After payment: what each person sees and how a paid booking ends (2026-12-10)
 1. **Paid.** The parent is told the money is held; the host is told "paid, accept to confirm the time" (or "paid and confirmed" if already accepted) and how much they earn. The host card shows a green notice; the parent card shows a progress strip (Requested, Paid and held, Accepted, Started, Done). If the parent's page still says "payment due" after a UPI payment, the app re-checks Razorpay by itself on load and the **I already paid: check again** button does the same.
 2. **Start and finish.** The parent's 4-digit code starts the job and is given again at hand-back. A "happening now" banner and the Active tab show anything in progress.
-3. **Cancel.** Once a booking is paid and accepted, the parent or host presses **Request cancellation** (not an instant cancel). Admins get `admin_cancel_request`; Admin â†’ Bookings â†’ filter **Cancellation requests** â†’ **Confirm cancellation** (refund by policy for a parent, in full for a host) or **Decline**. Both people are told the result. Bookings that are unpaid, or paid but not yet accepted, still cancel at once.
+3. **Cancel.** Once a booking is paid and accepted, the parent or host presses **Request cancellation** (not an instant cancel). Admins get `admin_cancel_request`; Admin → Bookings → filter **Cancellation requests** → **Confirm cancellation** (refund by policy for a parent, in full for a host) or **Decline**. Both people are told the result. Bookings that are unpaid, or paid but not yet accepted, still cancel at once.
 4. **Not finished by the end time.** The hourly job sends one reminder once the end time passes; two hours after the end it marks an `active` booking completed (finish code recorded as skipped) and tells host and parent. The 24-hour payout hold then starts.
-5. **Admin pays the host.** When the hold ends the payout is `ready` and every admin gets `admin_payout_due` ("Pay {host} Rs.N"). Transfer by UPI (Admin â†’ Payouts), then **Mark paid**, which tells the host.
+5. **Admin pays the host.** When the hold ends the payout is `ready` and every admin gets `admin_payout_due` ("Pay {host} Rs.N"). Transfer by UPI (Admin → Payouts), then **Mark paid**, which tells the host.
 6. **owner checks:** confirm the Razorpay webhook secret equals `RAZORPAY_WEBHOOK_SECRET` in Vercel and look at Razorpay's webhook delivery log; keep the Online payment switch OFF until a real card and a real UPI booking pass accept, cancel, refund and Ledger reconcile.
+7. **Extras a parent expects after paying (2026-12-10).**
+   - **Add to calendar** on every accepted booking (parent and host): a Google Calendar link, and an .ics file on the web with a 1-hour reminder. The entry never contains the start code.
+   - **Receipt as soon as it is paid:** the booking card has a **Receipt** button once money is held; it shows when it was paid, the payment reference and "Fursday is holding this payment". After the service it says the service is complete.
+   - **Refund status:** a cancelled booking shows Cancelled, then "Refund sent" (or "being sent") and the date a bank usually shows it (7 working days after cancelling).
+   - **Host on the way:** when the host taps **On my way** or **Arrived**, the parent's card shows it with the time.
+   - **Need help?** on every booking opens WhatsApp support with the booking reference already typed.
+   - **Rating prompt:** a finished, unrated booking shows "How did it go?" for 14 days; the hourly job also sends a one-time notification 6 to 48 hours after the end. Completed bookings say a dispute can be raised within 24 hours.
+   - **Admin nudge:** a cancellation request nobody answers gets an admin reminder after 4 hours and another after 24 hours (emailed).
+   - **Paused or busy host (migration 058, owner runs it):** the database itself refuses a new booking for a paused host or on a day the host blocked. Until it is run only the app stops it.
 
 ## 17. Pilot payment mode: pay the host directly (use this until a gateway says yes)
 Today real parents never reach checkout. The booking is saved, nothing is charged, and the screen says *"Your host will confirm how to pay."*
 1. Parent books; host accepts; the host tells the parent how to pay (UPI or cash). The host's UPI ID is on their profile.
-2. After the job, an admin records the payment: Admin â†’ Payouts â†’ **Not collected** â†’ **Record payment**.
+2. After the job, an admin records the payment: Admin → Payouts → **Not collected** → **Record payment**.
 3. The host's Earnings screen shows **"Not paid through Fursday"** for that job.
 4. Terms, Help and the Refund page say that Fursday does not hold or refund a payment made directly to a host, and helps mediate (updated 2026-12-08).
-- **The Pay button is switched by Admin â†’ Settings â†’ Online payment** (default off). Off: the parent's accepted booking says "Pay Rs.X to the host directly (UPI or cash) when you meet. Nothing is charged in the app" and shows no Pay button. On: the Pay button shows. Turn it on only after a gateway is live, or to test checkout with a test account; the server still decides who gets a real checkout.
+- **The Pay button is switched by Admin → Settings → Online payment** (default off). Off: the parent's accepted booking says "Pay Rs.X to the host directly (UPI or cash) when you meet. Nothing is charged in the app" and shows no Pay button. On: the Pay button shows. Turn it on only after a gateway is live, or to test checkout with a test account; the server still decides who gets a real checkout.
 - **What is lost:** no hold, no automatic refund, no enforced cancellation tiers. Reviews, the start code and photo reports carry the trust.
 - **Open owner decision:** how Fursday gets its commission on directly paid bookings. For the pilot the Founding rates (0% for the first 10 hosts, 5% for the next 10, for 3 months) make this small. The Terms say Fursday will tell hosts beforehand how it is settled.
 - **Launch gate G2** ("a real Rs.10 booking") becomes "one real booking paid host-direct and recorded in Payouts" while there is no gateway.
@@ -241,18 +250,18 @@ Today real parents never reach checkout. The booking is saved, nothing is charge
 Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners with hosts" is outside its supported categories. The decision (full detail in `marketing/PAYMENT_GATEWAY_PLAN.md`):
 - Fursday is the **merchant of record**: parents pay Fursday, Fursday pays hosts from its own account. So we need a **plain payment gateway account, not a split or marketplace product** (split products need Rs.40 lakh turnover).
 - Order: **Cashfree** first, then **Zoho Payments**, **PayU**, **Easebuzz**, plus the **Razorpay appeal** as a plain-gateway request. First written yes wins (category, sole-proprietor entity, authorise then capture, fees, test keys); 7-day limit. Never reword the business to slip past a review.
-- **The razorpay.me link:** it works today, but until Razorpay answers in writing (the appeal asks), take no real parent money through it. It is receive-only: no API or webhook, so the app cannot match a payment to a booking, and there is no hold, capture or automatic refund. Host payouts would be manual, parents see Leela's personal name, and Razorpay could hold or freeze the account given the category rejection. A "Pay via link" mode (parent pays, taps "I've paid" with the payment ID or UTR, admin confirms in Payouts â†’ Record payment) is possible but **not built**.
+- **The razorpay.me link:** it works today, but until Razorpay answers in writing (the appeal asks), take no real parent money through it. It is receive-only: no API or webhook, so the app cannot match a payment to a booking, and there is no hold, capture or automatic refund. Host payouts would be manual, parents see Leela's personal name, and Razorpay could hold or freeze the account given the category rejection. A "Pay via link" mode (parent pays, taps "I've paid" with the payment ID or UTR, admin confirms in Payouts → Record payment) is possible but **not built**.
 - **Razorpay's reply (2026-12-09, ticket #22305290):** this category is not supported for Individual accounts; switch to a registered account or create a new one. Not an approval. For a Sole Proprietorship Razorpay asks for any two of Udyam certificate, GST, Shop and Establishment, IEC or a postpaid mobile bill, plus the proprietor's PAN, address proof of the same person, and a bank account. Next step: reply on the ticket asking whether the existing account can be converted and whether the category is approved for a proprietorship, before opening a new account.
 - **Razorpay's second reply (2026-12-09, ticket #22308646):** the existing account can be converted to Sole Proprietorship with the same Merchant ID, and the razorpay.me page may keep being used for bookings during this period. They need Udyam (we have it) plus one utility bill (electricity, internet or postpaid mobile). They did not say the category will be approved after the conversion: ask for that in writing.
 
 | # | Step | Who |
 |---|---|---|
 | 1 | **Udyam registration done 2026-12-09** for Leela Mathur (Micro, Services; number in section 1). Still to do: a bank account in her name, and a second business proof (ask Cashfree whether Udyam alone is enough) | Owner |
-| 2 | Send the Razorpay appeal (Dashboard â†’ Help and Support â†’ Contact Us; text ready in the plan, section 5a, with your Merchant ID and submission date filled in); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
+| 2 | Send the Razorpay appeal (Dashboard → Help and Support → Contact Us; text ready in the plan, section 5a, with your Merchant ID and submission date filled in); open Cashfree and Zoho accounts; send the eligibility email to PayU and Easebuzz (texts in the plan, sections 5a and 5b) | Owner |
 | 3 | Ask Neha the GST, TDS and money-holding questions | Owner |
 | 4 | Pick the first gateway that says yes in writing | Owner and Claude |
 | 5 | Build the gateway behind one setting: create order, verify, capture, void or refund, webhook. If it cannot hold then capture, charge at booking and refund in full on decline | Claude |
-| 6 | One real Rs.10 booking end to end, webhook secret in Vercel, reconcile in Admin â†’ Ledger | Both |
+| 6 | One real Rs.10 booking end to end, webhook secret in Vercel, reconcile in Admin → Ledger | Both |
 | 7 | If every gateway refuses: UPI collection by Fursday with an admin check of the UTR, or Fursday collects only its own fee | Owner and Claude |
 
 Nothing is built until a gateway says yes.
@@ -262,7 +271,7 @@ Nothing is built until a gateway says yes.
 # Part E. People, growth and rewards
 
 ## 19. Referrals (Rs.100 each)
-A member shares their code (Account â†’ Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin â†’ Settings. Only people with no booking yet can use a code. Needs migration 049. Known gap: a second email address can still claim a welcome credit.
+A member shares their code (Account → Refer and earn). A new member enters it and gets a Rs.100 single-use code that checkout applies by itself. When that new member's first booking is completed, the friend gets their own Rs.100 code. Amounts are `referral_signup_rs` and `referral_reward_rs` in Admin → Settings. Only people with no booking yet can use a code. Needs migration 049. Known gap: a second email address can still claim a welcome credit.
 
 ## 20. Onboarding reminder emails
 Three emails, about a day apart, from hello@fursday.in to anyone who started signing up and stopped (parents who never added a name, hosts left on draft). Sent by the hourly job. Stops when they finish, switch emails off, or after the third. Skips test accounts and admins.
@@ -277,16 +286,16 @@ Shown on the host's Earnings screen ("Your journey") and as badges on host cards
 | Regular host | Rs.2,000 | Badge, Rs.50 |
 | Trusted host | Rs.7,000, no open dispute, rating 4.3 or more once reviewed | Badge, Rs.100 |
 | Star host | Rs.15,000 | Badge, Rs.150; you are told to feature them on Instagram |
-"Bookings" means the host's own price before commission, tips excluded, for completed jobs whose payout is ready or paid. Bonuses expire after 120 days if not unlocked. Change the Rs.500 and 120 days in Admin â†’ Settings â†’ Host bonuses. Pay unlocked bonuses in Admin â†’ Payouts â†’ Bonuses to pay, then press Mark bonus paid. A bonus is a promotional credit, not a wallet: it cannot be withdrawn on its own. Needs migration 051.
+"Bookings" means the host's own price before commission, tips excluded, for completed jobs whose payout is ready or paid. Bonuses expire after 120 days if not unlocked. Change the Rs.500 and 120 days in Admin → Settings → Host bonuses. Pay unlocked bonuses in Admin → Payouts → Bonuses to pay, then press Mark bonus paid. A bonus is a promotional credit, not a wallet: it cannot be withdrawn on its own. Needs migration 051.
 
 ## 22. Founding Hosts (timed commission)
-Batch 1 is the first 10 hosts at 0%, batch 2 the next 10 at 5%, each for 3 months from the day an admin presses **Make Founding Host** (Admin â†’ Hosts â†’ open a host). The host's Earnings screen shows the rate and end date, then a note that the standard 15% applies. A host whose period ended still uses up their slot; **Remove Founding** frees it. Change slots, rates and months in Admin â†’ Settings â†’ Founding Hosts (applies to later grants). Each booking keeps the rate it was made with. Needs migration 052.
+Batch 1 is the first 10 hosts at 0%, batch 2 the next 10 at 5%, each for 3 months from the day an admin presses **Make Founding Host** (Admin → Hosts → open a host). The host's Earnings screen shows the rate and end date, then a note that the standard 15% applies. A host whose period ended still uses up their slot; **Remove Founding** frees it. Change slots, rates and months in Admin → Settings → Founding Hosts (applies to later grants). Each booking keeps the rate it was made with. Needs migration 052.
 
 ## 23. One phone number per account
 No two accounts can share a phone number, however it is written. Settings, host signup and phone verification say "already used" before saving. Needs migration 050; it stops with a list if two accounts already share a number, so clear one first.
 
 ## 24. Promotions
-Admin â†’ Promotions creates codes (flat Rs. or percent, minimum amount, expiry, usage cap), shows one on the home banner, and warns when a discount exceeds the 15% commission. Codes are redeemed on the server, once per person. The launch promo script is `supabase/setup/2026-12-07_launch_promo.sql` (WELCOME100: Rs.40 off, minimum Rs.300, 100 uses, 60 days).
+Admin → Promotions creates codes (flat Rs. or percent, minimum amount, expiry, usage cap), shows one on the home banner, and warns when a discount exceeds the 15% commission. Codes are redeemed on the server, once per person. The launch promo script is `supabase/setup/2026-12-07_launch_promo.sql` (WELCOME100: Rs.40 off, minimum Rs.300, 100 uses, 60 days).
 
 ---
 
@@ -308,14 +317,14 @@ Admin â†’ Promotions creates codes (flat Rs. or percent, minimum amount, ex
 | Messages | Group, one person, sent messages with read receipts |
 | Reports | GMV, revenue, refunds, cancellations, weekly table, CSV |
 | People | Role filter, deletion requests (30-day deadline), make or remove admin, delete test accounts |
-| Insights â†’ Feedback | Triage the feedback tab |
+| Insights → Feedback | Triage the feedback tab |
 | Settings | Support phone, Founding tiers, bonuses, referral amounts, **Email check** |
 | Audit logs | Everything admins did |
 
 ## 26. Making admins and recovering access
-There is no in-app way to make the first admin: set `is_admin` for the email in the SQL Editor. After that, People â†’ Make admin. Lost authenticator: `supabase/setup/admin_2fa_recovery.sql`. The admin site asks for the code only on a new browser, after Sign out, or after 14 days away.
+There is no in-app way to make the first admin: set `is_admin` for the email in the SQL Editor. After that, People → Make admin. Lost authenticator: `supabase/setup/admin_2fa_recovery.sql`. The admin site asks for the code only on a new browser, after Sign out, or after 14 days away.
 
-## 27. Host approval checklist (Admin â†’ Pending or Hosts)
+## 27. Host approval checklist (Admin → Pending or Hosts)
 1. A new host signs up and lands in **Pending**.
 2. Open their card. The **Checklist** shows each item as done or missing. Required: profile photo, bio of 20+ characters, ID document (PAN, driving licence or voter ID; only the type and last four characters are kept), UPI ID, a priced service, base area. Optional: phone verified, headline, experience, languages, home details and photos (boarding hosts).
 3. **Approve** stays disabled until all required items are done.
@@ -327,7 +336,7 @@ No ID photo is collected. Real verification would need a licensed KYC provider (
 ## 28. Hosts and Parents tables
 **Hosts** shows type and area, status, checks (phone, ID, UPI), services and prices, earned (host share after commission), commission now, open requests, last job, joined, Done, Rating, Accepts, Cancels and Flags. **Parents** shows phone verified, pets, bookings, completed, cancelled, booked value, open bookings, last booking and joined. Open a row for contact details, pets, recent bookings and admin history. Buttons: **Message**, **Block / Unblock** (needs a reason; migration 044) and **Delete account** (migration 042; refuses admins, yourself and accounts with live charged bookings). Booking numbers use the latest 500 bookings.
 
-## 29. Messages (Admin â†’ Messages)
+## 29. Messages (Admin → Messages)
 **Group message** to all hosts, all parents or everyone (optionally one city). **One person** finds someone and sends a message that lands in their bell and banner and, by their settings, as an email and phone alert; you see what was delivered. **Sent messages** lists receipts: In app, Email, Phone alert, and Not read yet or Read (time).
 
 ---
@@ -337,7 +346,7 @@ No ID photo is collected. Real verification would need a licensed KYC provider (
 ## 30. Mobile apps (iOS and Android)
 - **App icon (locked):** a glossy navy paw on a saffron, white and green wash. Source `design/app-icon/fursday-icon-navy-confirmed.svg`; flattened `design/app-icon/fursday-icon-FINAL-1024.png`. iOS has it; Android launcher icons are still to do (decide on an adaptive icon split).
 - **Rebuild for a device:** `npm run build`, then `npx cap sync ios`, then `cd ios/App && LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install`, then open `App.xcworkspace` (not `.xcodeproj`) in Xcode and Run. Always re-sync after any change the owner will test natively, or the phone shows an old build.
-- **Xcode sandbox error** (`Sandbox: bash deny(1) file-read-data`): set **User Script Sandboxing** to **No** (App target â†’ Build Settings), for Debug and Release. It has reverted once; check it first.
+- **Xcode sandbox error** (`Sandbox: bash deny(1) file-read-data`): set **User Script Sandboxing** to **No** (App target → Build Settings), for Debug and Release. It has reverted once; check it first.
 - **Android:** needs JDK 21 and the Android SDK. `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; cd android; .\gradlew.bat assembleDebug`. The release keystore is in `android/keystore/`: back it up outside the folder.
 - Camera uses `@capacitor/camera`; Android back button, share and push are wired. Pushes need Firebase files and an APNs key (not done).
 - A web deploy does **not** update installed phone apps; native builds bundle their own copy of the web app.
@@ -400,13 +409,13 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 |---|---|
 | Deploy the customer app | `git push origin master`, then `npx vercel deploy --prod --yes`. If `vercel --prod` says "Not authorized", use `vercel deploy --prod --yes`; `vercel whoami` should say `nikhilmathur-4671` |
 | Deploy the admin site | `npm run deploy:admin` |
-| Run a migration | Supabase â†’ SQL Editor, paste the file, Run |
+| Run a migration | Supabase → SQL Editor, paste the file, Run |
 | Run the tests | `CI=true npx react-scripts test --watchAll=false` (about 160 seconds, 806 tests). Never run two Jest runs at once on this drive |
 | Check the build before committing | `npm run build` (tests passing does not mean the build passes) |
-| Check a sign-in email | Resend â†’ Emails (Delivered or Bounced) |
-| Check the money job | Admin â†’ Overview â†’ job status |
-| Make someone an admin | People â†’ Make admin (needs an existing admin) |
-| Delete test accounts | Admin â†’ People â†’ Delete all test accounts |
+| Check a sign-in email | Resend → Emails (Delivered or Bounced) |
+| Check the money job | Admin → Overview → job status |
+| Make someone an admin | People → Make admin (needs an existing admin) |
+| Delete test accounts | Admin → People → Delete all test accounts |
 | Rebuild the public legal pages | `node scripts/build-legal-pages.js`, then deploy |
 | Refresh this manual's designed version | `node scripts/build-manual.js` |
 | Mac session after code changes | `npm run build`, `npx cap sync ios`, `pod install`, run in Xcode |
@@ -499,7 +508,7 @@ Researched on 2026-12-10 from the official Google and Apple pages (links at the 
 | User-generated content | Accept terms before posting. Define and ban objectionable content. Ongoing moderation. An **in-app way to report and to block** users, especially where there is one-to-one messaging. | **1.2:** filter objectionable content, a report button with timely replies, **block abusive users**, and published contact details. |
 | Payments | Play Billing is **not** required for physical services or person-to-person payments. | **3.1.3(e):** services used outside the app can use other payment methods. No in-app purchase needed. |
 | Permissions | Photo and video access (`READ_MEDIA_IMAGES`) is for gallery-style apps only. Others use the system photo picker. Ask for the least location needed, foreground only. | Clear purpose strings. Offer another way if location is refused (5.1.1(iv)). Push must not be required, and promotional push needs an opt-in (4.5.4). |
-| Reviewer sign-in | App content â†’ **App access**: give working credentials (up to 5 sets) and an "Any other instructions" box for OTP or MFA. | **2.1(a):** a working demo account. If sign-in needs a code, put it in the Review Notes. Otherwise a call may be needed, usually 3 to 5 business days. A fixed code being accepted is not stated. A built-in demo mode needs Apple's approval first. |
+| Reviewer sign-in | App content → **App access**: give working credentials (up to 5 sets) and an "Any other instructions" box for OTP or MFA. | **2.1(a):** a working demo account. If sign-in needs a code, put it in the Review Notes. Otherwise a call may be needed, usually 3 to 5 business days. A fixed code being accepted is not stated. A built-in demo mode needs Apple's approval first. |
 | Sign in with Apple | Not applicable. | Required only if you offer Google, Facebook or similar login. Email-code login on your own backend is exempt. Adding Google login later would trigger it. |
 | Website wrappers | Apps whose main purpose is a webview of a website are not allowed. "Limited functionality" apps are refused. | **4.2:** must be more than a repackaged website. Real native features and explanatory review notes help. |
 | Listing | Icon 512x512 PNG. Feature graphic 1024x500. 2 to 8 phone screenshots. Name 30, short description 80, full description 4,000 characters. Content rating questionnaire. **Financial features declaration** is mandatory (even to say "none"). Trader status declaration. | Name 30, subtitle 30, description 4,000, keywords 100 bytes. Screenshots for the 6.1" and 6.9" iPhone classes, plus iPad if the app runs on iPad. Support URL with real contact details. Age rating questions (new in 2026). Export compliance. Privacy manifest. EU trader status declaration. |

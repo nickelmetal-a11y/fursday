@@ -2,9 +2,11 @@ import React from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { useLanguage } from './i18n';
-import { moneyCaptured, moneyLine } from './paymentsClient';
-import { color, font, radius, ui } from './theme';
+import { moneyInHand, moneyLine } from './paymentsClient';
+import { color, font, radius, ui, statusTone } from './theme';
 import Icon from './ui/Icon';
+
+const STATUS_KEYS = { pending: 'bookings_statusPending', confirmed: 'bookings_statusConfirmed', active: 'bookings_statusActive', cancelled: 'bookings_statusCancelled' };
 
 const SERVICE_NAMES = {
   walk30: 'receiptModal_svcWalk30',
@@ -16,14 +18,17 @@ const SERVICE_NAMES = {
 
 export default function ReceiptModal({ booking, sitter, pet, onClose }) {
   const { t: tr, lang } = useLanguage();
-  if (!booking || !sitter || !pet) return null;
+  if (!booking || !sitter) return null;
 
   const locale = lang === 'hi' ? 'hi-IN' : undefined;
   const bookingDate = new Date(booking.booking_date);
-  const completedDate = new Date(booking.completed_at || booking.created_at);
+  const completedDate = new Date(booking.completed_at || booking.paid_at || booking.created_at);
+  const isCompleted = booking.status === 'completed';
+  const petName = pet?.name || tr('receiptModal_petFallback');
   const serviceName = SERVICE_NAMES[booking.service_type] ? tr(SERVICE_NAMES[booking.service_type]) : booking.service_type;
   const amount = Math.round((booking.gross_amount_paise || 0) / 100);
-  const paid = moneyCaptured(booking);
+  // A card hold counts as paid: the parent has paid, Fursday holds it until the host accepts.
+  const paid = moneyInHand(booking);
   const sitterName = sitter.name || sitter.users?.name || tr('receiptModal_sitterFallback');
   const money = moneyLine(booking, tr, sitterName);
   const isNative = Capacitor.isNativePlatform();
@@ -34,7 +39,7 @@ export default function ReceiptModal({ booking, sitter, pet, onClose }) {
     text: [
       tr('receiptModal_shareRef', { ref: booking.booking_ref }),
       tr('receiptModal_shareService', { service: serviceName, date: bookingDate.toLocaleDateString(locale) }),
-      tr('receiptModal_sharePet', { name: pet.name }),
+      tr('receiptModal_sharePet', { name: petName }),
       tr('receiptModal_shareSitter', { name: sitterName }),
       tr(paid ? 'receiptModal_shareTotalPaid' : 'receiptModal_shareTotalUnpaid', { amount }),
     ].join('\n'),
@@ -105,7 +110,7 @@ export default function ReceiptModal({ booking, sitter, pet, onClose }) {
             </div>
             <div style={row}>
               <span>{tr('receiptModal_pet')}</span>
-              <span style={value}>{pet.name} ({pet.breed || tr('receiptModal_dogFallback')})</span>
+              <span style={value}>{pet ? petName + ' (' + (pet.breed || tr('receiptModal_dogFallback')) + ')' : petName}</span>
             </div>
             <div style={{ ...row, marginBottom: 0 }}>
               <span>{tr('receiptModal_sitter')}</span>
@@ -135,17 +140,30 @@ export default function ReceiptModal({ booking, sitter, pet, onClose }) {
               <span style={{ color: color.muted }}>{tr('receiptModal_paymentStatus')}</span>
               <span style={ui.badge(paid ? 'success' : 'warning')}>{paid ? tr('receiptModal_paid') : tr('receiptModal_unpaid')}</span>
             </div>
-            <div style={{ ...row, alignItems: 'center', marginBottom: 0 }}>
+            <div style={{ ...row, alignItems: 'center', marginBottom: booking.paid_at || booking.payment_id ? 8 : 0 }}>
               <span style={{ color: color.muted }}>{tr('receiptModal_bookingStatus')}</span>
-              <span style={ui.badge('success')}>{tr('receiptModal_completed')}</span>
+              <span style={ui.badge(isCompleted ? 'success' : (statusTone[booking.status] || 'info'))}>{isCompleted ? tr('receiptModal_completed') : tr(STATUS_KEYS[booking.status] || STATUS_KEYS.pending)}</span>
             </div>
+            {booking.paid_at && (
+              <div style={{ ...row, marginBottom: booking.payment_id ? 8 : 0 }}>
+                <span style={{ color: color.muted }}>{tr('receiptModal_paidOn')}</span>
+                <span style={value}>{new Date(booking.paid_at).toLocaleDateString(locale)}</span>
+              </div>
+            )}
+            {booking.payment_id && (
+              <div style={{ ...row, marginBottom: 0 }}>
+                <span style={{ color: color.muted }}>{tr('receiptModal_paymentRef')}</span>
+                <span style={{ ...value, fontSize: font.sm, overflowWrap: 'anywhere' }}>{booking.payment_id}</span>
+              </div>
+            )}
             {money && <div style={{ marginTop: 8, fontSize: font.sm, color: color[money.tone], fontWeight: 600 }}>{money.text}</div>}
           </div>
 
           {/* Footer */}
           <div style={{ textAlign: 'center', color: color.muted, fontSize: font.xs, borderTop: divider, paddingTop: 16 }}>
             <div>{tr('receiptModal_thanks')}</div>
-            <div style={{ marginTop: 6 }}>{tr('receiptModal_confirmsCompleted')}</div>
+            {isCompleted && <div style={{ marginTop: 6 }}>{tr('receiptModal_confirmsCompleted')}</div>}
+            {!isCompleted && moneyInHand(booking) && <div style={{ marginTop: 6 }}>{tr('receiptModal_heldNote')}</div>}
             <div style={{ marginTop: 10, color: color.faint }}>support@fursday.in | www.fursday.in</div>
           </div>
         </div>

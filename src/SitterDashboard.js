@@ -7,6 +7,7 @@ import SosSheet from './SosSheet';
 import DisputeForm from './DisputeForm';
 import { color, font, radius, ui, statusTone, navPadding } from './theme';
 import Icon from './ui/Icon';
+import { AddToCalendar } from './ui/BookingExtras';
 import CareLevel from './ui/CareLevel';
 import ReferCard from './ui/ReferCard';
 import { TourEntry } from './ui/Tour';
@@ -174,8 +175,9 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     if (!b.pet_parent_id) return;
     try {
       const { notifySitterArriving } = await import('./notificationService');
-      await notifySitterArriving(b.pet_parent_id, sitterProfile?.users?.name || 'Your host', status);
+      await notifySitterArriving(b.pet_parent_id, sitterProfile?.users?.name || 'Your host', status, b.id);
       setArrivalStatus(prev => ({ ...prev, [b.id]: status }));
+      try { localStorage.setItem('fursday_arrival_' + b.id, status); } catch (e) { /* private mode */ }
     } catch (err) { alert(tr('sitter_errSendUpdate') + (err.message || err)); }
   };
 
@@ -342,7 +344,9 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     const isOpen = expanded === b.id;
     const toggle = () => setExpanded(isOpen ? null : b.id);
     const borderColor = b.status === 'pending' ? color.navy : b.status === 'active' ? color.success : color.line;
-    const arrival = arrivalStatus[b.id];
+    let savedArrival = null;
+    try { savedArrival = localStorage.getItem('fursday_arrival_' + b.id); } catch (e) { /* private mode */ }
+    const arrival = arrivalStatus[b.id] || savedArrival;
     const otpLabel = isDropOff(b) ? tr('enterOtpTitleDrop') : tr(b.service_type === 'dropin' ? 'enterOtpTitleVisit' : 'enterOtpTitleWalk');
     const planPaused = !!b.series_id && pausedSeries.has(b.series_id) && ['pending', 'confirmed'].includes(b.status);
     const paid = moneyInHand(b);
@@ -458,6 +462,11 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                   {cancelJobButton}
                 </div>
               )
+            )}
+            {b.status === 'confirmed' && !planPaused && (
+              <div style={{ marginTop: 12 }}>
+                <AddToCalendar forHost booking={b} otherName={b.users?.name || tr('sitter_thePetParent')} />
+              </div>
             )}
             {b.status === 'confirmed' && !planPaused && !isStay(b) && (
               <div style={{ marginTop: 12, background: color.bg, border: `1px solid ${color.line}`, borderRadius: radius.md, padding: 14 }}>

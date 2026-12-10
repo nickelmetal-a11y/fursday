@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabase';
-import { useSupportContact, callSupport } from './supportContact';
+import { useSupportContact, callSupport, openWhatsAppSupport } from './supportContact';
 import { useLanguage } from './i18n';
 import { color, font, radius, shadow, ui, statusTone, navPadding } from './theme';
 import Icon from './ui/Icon';
@@ -11,10 +11,18 @@ import DisputeForm from './DisputeForm';
 import TipSheet from './TipSheet';
 import StayTimeline from './StayTimeline';
 import BookingProgress from './ui/BookingProgress';
+import { AddToCalendar, RefundTimeline } from './ui/BookingExtras';
 import { moneyLine, moneyInHand, moneyCaptured, needsAdminConfirm, requestCancel, checkPayment, cancelBooking as cancelOnServer, serverUnavailable } from './paymentsClient';
 import { useOnlinePayments } from './onlinePayments';
 
 const NIGHT_SERVICES = ['boarding', 'housesit'];
+
+const RATE_PROMPT_DAYS = 14;
+// A finished job is worth asking about only while the parent still remembers it.
+const recentlyCompleted = (b) => {
+  const at = new Date(b.completed_at || b.updated_at || b.end_date || b.booking_date || 0).getTime();
+  return !!at && Date.now() - at < RATE_PROMPT_DAYS * 86400000;
+};
 
 // The code card must describe the booked service: a walk, a drop-in visit, a drop-off, or a stay at home.
 const CODE_COPY = {
@@ -58,7 +66,7 @@ const PAYMENT_STATUS_KEYS = {
 
 export default function BookingsDashboard({ onBack, city, onViewReport, onReview, onPayNow, onMessage, onNav }) {
   const { t: tr, lang } = useLanguage();
-  const { phone: supportPhone } = useSupportContact();
+  const { phone: supportPhone, whatsapp: supportWa } = useSupportContact();
   const onlinePayments = useOnlinePayments();
   const [tab, setTab] = useState('upcoming');
   const [expanded, setExpanded] = useState(null);
@@ -82,6 +90,8 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
   const [tipping, setTipping] = useState(null);
   const [checking, setChecking] = useState(() => new Set());
   const [notRecorded, setNotRecorded] = useState(() => new Set());
+  // The host's last "on my way" / "arrived" per booking, read from the parent's own notifications.
+  const [arrivals, setArrivals] = useState({});
   const pickedTab = useRef(false);
   const checkedOnce = useRef(new Set());
 
@@ -128,6 +138,12 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
     loadBookings();
   };
 
+  // WhatsApp when Fursday has a number for it, else a phone call; the booking reference travels with the message.
+  const needHelp = (booking) => {
+    if (supportWa) openWhatsAppSupport(supportWa, tr('bookings_helpPrefill', { ref: booking.booking_ref || '' }));
+    else callSupport(supportPhone);
+  };
+
   const viewReceipt = async (booking) => {
     const sitterData = booking.sitter_profiles;
     const { data: petData } = await supabase.from('pet_profiles').select('*').eq('id', booking.pet_id).single();
@@ -163,6 +179,16 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
       }
       const { data: myReviews } = await supabase.from('reviews').select('booking_id').eq('reviewer_id', user.id);
       setReviewedIds(new Set((myReviews || []).map(r => r.booking_id)));
+      try {
+        const liveIds = (data || []).filter(b => ['confirmed', 'active'].includes(b.status)).map(b => b.id);
+        if (liveIds.length) {
+          const { data: notes } = await supabase.from('notifications').select('booking_id,type,created_at')
+            .eq('user_id', user.id).in('type', ['sitter_on_way', 'sitter_arrived']).in('booking_id', liveIds);
+          const latest = {};
+          (notes || []).forEach(n => { if (!latest[n.booking_id] || String(n.created_at) > String(latest[n.booking_id].at)) latest[n.booking_id] = { type: n.type, at: n.created_at }; });
+          setArrivals(latest);
+        }
+      } catch (e) { /* the status chip is a nicety */ }
 
       // TIER 3: Check for no-shows (confirmed booking past scheduled time, still active)
       if (data) {
@@ -418,6 +444,23 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                   )}
                 </div>
                 <BookingProgress booking={b} />
+                {['confirmed', 'active'].includes(b.status) && arrivals[b.id] && (
+                  <div role="status" style={{ marginTop:10, background:color.successSoft, borderRadius:radius.md, padding:'9px 12px', display:'flex', alignItems:'center', gap:8 }}>
+                    <span style={{ width:8, height:8, borderRadius:radius.pill, background:color.success, flexShrink:0 }} />
+                    <span style={{ fontSize:font.sm, color:color.success, fontWeight:600 }}>
+                      {tr(arrivals[b.id].type === 'sitter_arrived' ? 'bookings_hostArrived' : 'bookings_hostOnWay', { name: sitterName, time: new Date(arrivals[b.id].at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })}
+                    </span>
+                  </div>
+                )}
+                {b.status === 'completed' && !reviewedIds.has(b.id) && recentlyCompleted(b) && (
+                  <div onClick={(e) => e.stopPropagation()} style={{ marginTop:10, background:color.infoSoft, borderRadius:radius.md, padding:'10px 12px' }}>
+                    <div style={{ fontSize:font.sm, fontWeight:700, color:color.navy, marginBottom:2 }}>{tr('bookings_ratePromptTitle', { name: sitterName })}</div>
+                    <div style={{ fontSize:font.sm, color:color.text, lineHeight:1.5, marginBottom:8 }}>{tr('bookings_ratePromptBody')}</div>
+                    <button type="button" onClick={() => setReviewingBooking(b)} style={{ ...ui.primaryButton, ...smallButton, width:'100%' }}>
+                      {tr('bookings_ratePromptCta')}
+                    </button>
+                  </div>
+                )}
                 {b.status === 'pending' && (
                   <div style={{ marginTop:12, background:color.warningSoft, borderRadius:radius.md, padding:'9px 12px', display:'flex', alignItems:'center', gap:8 }}>
                     <Icon name="clock" size={15} color={color.warning} />
@@ -430,6 +473,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     <span style={{ fontSize:font.sm, color:color[money.tone], fontWeight:600, lineHeight:1.4 }}>{money.text}</span>
                   </div>
                 )}
+                {b.status === 'cancelled' && <RefundTimeline booking={b} />}
                 {['pending','confirmed'].includes(b.status) && b.cancel_requested_at && (
                   <div role="status" style={{ marginTop:10, background:color.warningSoft, borderRadius:radius.md, padding:'9px 12px', display:'flex', alignItems:'center', gap:8 }}>
                     <Icon name="info" size={15} color={color.warning} />
@@ -508,6 +552,16 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     <div style={{ fontSize:font.sm, color:color.muted, marginTop:10, lineHeight:1.5 }}>{tr('bookings_howToEnd', { name: sitterName })}</div>
                   </div>
                 )}
+                {(b.status === 'confirmed' || (b.status !== 'completed' && moneyInHand(b))) && (
+                  <div onClick={(e) => e.stopPropagation()} style={{ display:'flex', flexWrap:'wrap', gap:8, marginTop:10 }}>
+                    {b.status === 'confirmed' && <AddToCalendar booking={b} otherName={sitterName} />}
+                    {moneyInHand(b) && (
+                      <button type="button" onClick={() => viewReceipt(b)} style={{ ...rowButton, flex:'1 1 120px' }}>
+                        {tr('bookings_receiptBtn')}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div style={{ display:'flex', gap:8, marginTop:10 }}>
                   <button type="button" onClick={(e) => { e.stopPropagation(); onMessage && onMessage(b, sitterName, sitterPhone, b.sitter_profiles?.user_id); }}
                     style={{ ...rowButton, color:color.navy }}>
@@ -518,6 +572,9 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                       <Icon name="phone" size={16} /> {tr('bookings_call')}
                     </a>
                   )}
+                  <button type="button" onClick={(e) => { e.stopPropagation(); needHelp(b); }} style={{ ...rowButton, color:color.muted }}>
+                    <Icon name="info" size={16} /> {tr('bookings_needHelp')}
+                  </button>
                 </div>
               </div>
 
@@ -576,6 +633,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                             </button>
                           )}
                         </div>
+                        <div style={{ fontSize:font.xs, color:color.muted, lineHeight:1.5 }}>{tr('bookings_disputeWindowNote')}</div>
                         <div style={{ display:'flex', gap:8 }}>
                           <button type="button" onClick={() => onNav && onNav('book', { repeatBooking: b })} style={{ ...rowButton, color:color.navy, borderColor:color.navy }}>
                             {tr('bookings_bookAgain')}

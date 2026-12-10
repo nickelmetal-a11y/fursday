@@ -62,7 +62,8 @@ export const cityForCoords = (lat, lng) => Object.keys(CITY_CONFIG).find(key => 
 
 const BOOKING_NOTIFICATIONS = ['booking_request', 'booking_accepted', 'booking_confirmed', 'booking_cancelled', 'booking_completed', 'booking_reminder', 'booking_reminder_soon', 'broadcast_chosen',
   'walk_started', 'walk_completed', 'walk_proof', 'sitter_on_way', 'sitter_arrived', 'stay_update', 'series_update', 'schedule_proposed', 'schedule_accepted',
-  'payment_failed', 'cancellation_reminder', 'message_received', 'response_timeout'];
+  'payment_failed', 'cancellation_reminder', 'message_received', 'response_timeout',
+  'review_prompt', 'booking_paid', 'service_end_reminder', 'cancel_requested', 'cancel_declined', 'payment_refunded'];
 const SITTER_NOTIFICATIONS = ['booking_request', 'broadcast_chosen'];
 
 export default function App() {

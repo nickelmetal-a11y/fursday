@@ -20,6 +20,7 @@ const NOTIFICATION_TYPES = {
   walk_completed: { icon: 'check', tone: 'success' },
   booking_reminder: { icon: 'clock', tone: 'warning' },
   booking_reminder_soon: { icon: 'clock', tone: 'warning' },
+  review_prompt: { icon: 'star', tone: 'warning' },
 };
 
 export default function NotificationCenter({ onClose, linkFor }) {

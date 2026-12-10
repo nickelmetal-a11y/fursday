@@ -179,7 +179,7 @@ describe('SitterDashboard', () => {
     fireEvent.click(await screen.findByText('Upcoming'));
     fireEvent.click(screen.getByRole('button', { name: /On my way/ }));
 
-    await waitFor(() => expect(notifySitterArrivingMock).toHaveBeenCalledWith('parent-1', 'Priya', 'on_way'));
+    await waitFor(() => expect(notifySitterArrivingMock).toHaveBeenCalledWith('parent-1', 'Priya', 'on_way', 'booking-1'));
   });
 
   test('accepting a new booking marks it confirmed', async () => {

@@ -593,7 +593,7 @@ const actions = {
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, errors: [] };
 
     // Checkouts opened but never paid within a day are cancelled; the host never saw them.
     try {
@@ -668,6 +668,43 @@ const actions = {
         }
       }
     } catch (e) { out.errors.push('finishing services: ' + e.message); }
+
+    // A cancellation request waits for an admin: nudge the admins after 4 hours and once more after a day,
+    // so a parent or host is not left hanging. Each nudge goes out once per booking.
+    try {
+      const waitingCancels = (await L.rest('bookings?select=*&cancel_requested_at=not.is.null&status=in.(pending,confirmed)') || []).filter(b => b.cancel_requested_at);
+      for (const b of waitingCancels) {
+        const age = now - new Date(b.cancel_requested_at).getTime();
+        const type = age > 24 * L.HOUR ? 'admin_cancel_reminder_late' : age > 4 * L.HOUR ? 'admin_cancel_reminder' : null;
+        if (!type) continue;
+        const sent = await L.rest('notifications?select=id&type=eq.' + type + '&booking_id=eq.' + enc(b.id) + '&limit=1');
+        if (sent?.length) continue;
+        const hours = Math.floor(age / L.HOUR);
+        await notifyAdmins(type, 'Cancellation request still waiting: ' + (b.booking_ref || ''),
+          'A ' + (b.cancel_requested_by === 'host' ? 'host' : 'parent') + ' asked to cancel booking ' + (b.booking_ref || '') + ' ' + hours + ' hours ago and nobody has answered. Open Admin, Bookings, Cancellation requests, then confirm or decline.', b.id);
+        out.cancelReminded++;
+      }
+    } catch (e) { if (!/cancel_requested_at|column/i.test(e.message)) out.errors.push('cancel request reminders: ' + e.message); }
+
+    // Ask for a rating once, a few hours after a service ended, if the parent has not rated yet.
+    try {
+      const since = new Date(now - 10 * 24 * L.HOUR + 5.5 * L.HOUR).toISOString().slice(0, 10);
+      for (const b of await L.rest('bookings?select=*&status=eq.completed&booking_date=gte.' + since) || []) {
+        if (b.service_type === 'meet_greet' || !b.pet_parent_id) continue;
+        const ends = L.scheduledEnd(b);
+        const age = ends ? now - ends.getTime() : -1;
+        if (age < 6 * L.HOUR || age > 48 * L.HOUR) continue;
+        const rated = await L.rest('reviews?select=id&booking_id=eq.' + enc(b.id) + '&limit=1');
+        if (rated?.length) continue;
+        const asked = await L.rest('notifications?select=id&type=eq.review_prompt&booking_id=eq.' + enc(b.id) + '&limit=1');
+        if (asked?.length) continue;
+        const hostId = await L.sitterUserId(b);
+        const host = hostId && (await L.rest('users?select=name&id=eq.' + enc(hostId)))?.[0]?.name || 'your host';
+        await L.notify(b.pet_parent_id, 'review_prompt', 'How was your ' + (SVC[b.service_type] || 'booking') + ' with ' + host + '?',
+          'A quick rating in Bookings helps other pet parents and rewards good hosts.', b.id);
+        out.ratingAsked++;
+      }
+    } catch (e) { out.errors.push('rating prompts: ' + e.message); }
 
     const waiting = await L.rest('bookings?select=*&payout_status=in.(on_hold,disputed)');
     const ids = (waiting || []).map(b => b.id);
