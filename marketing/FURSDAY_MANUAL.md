@@ -139,9 +139,9 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 047 | Hosts read their own profile | Yes |
 | 048 | Chat history readable by both sides | Yes |
 | 049 | Referral credits become real promo codes | **Run 2026-12-10** |
-| 050 | One phone number per account | **Owner item: confirm** |
-| 051 | Host milestones, badges, bonuses | **Owner item: confirm** |
-| 052 | Founding Host tiers | **Owner item: confirm** |
+| 050 | One phone number per account | **Run 2026-12-10** |
+| 051 | Host milestones, badges, bonuses | **Run 2026-12-10** |
+| 052 | Founding Host tiers | **Run 2026-12-10** (its settings rows are in place) |
 | 053 | Host ID: type and last four only; erases stored Aadhaar numbers | Yes (2026-12-08) |
 | 054 | `bookings.end_verified_at`, `end_code_skipped_at`: the finish-code check shown to admins | **Run 2026-12-10** |
 | 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Run 2026-12-10** (owner confirmed the four rules: read, add, change, delete; a check beforehand had found none) |
