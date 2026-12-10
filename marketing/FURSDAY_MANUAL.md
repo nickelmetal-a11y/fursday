@@ -123,7 +123,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
 ## 8. Database and migrations
-Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest run is 057 (cancel requests, 2026-12-10). 058 (paused host / blocked day guard) is written and waits for the owner; the next free number is 059.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
+Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest run is 058 (paused host / blocked day guard, 2026-12-10); the next free number is 059.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
 
 | Migration | What it does | Run on prod? |
 |---|---|---|
@@ -230,7 +230,7 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
    - **Need help?** on every booking opens WhatsApp support with the booking reference already typed.
    - **Rating prompt:** a finished, unrated booking shows "How did it go?" for 14 days; the hourly job also sends a one-time notification 6 to 48 hours after the end. Completed bookings say a dispute can be raised within 24 hours.
    - **Admin nudge:** a cancellation request nobody answers gets an admin reminder after 4 hours and another after 24 hours (emailed).
-   - **Paused or busy host (migration 058, owner runs it):** the database itself refuses a new booking for a paused host or on a day the host blocked. Until it is run only the app stops it.
+   - **Paused or busy host (migration 058, run 2026-12-10):** the database itself refuses a new booking for a paused host or on a day the host blocked, as well as the app.
 
 ## 17. Pilot payment mode: pay the host directly (use this until a gateway says yes)
 Today real parents never reach checkout. The booking is saved, nothing is charged, and the screen says *"Your host will confirm how to pay."*
