@@ -21,7 +21,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 |---|---|
 | Customer app | **Live** at https://app.fursday.in. Phase 0 (preparation): no real customers yet |
 | Admin site | **Live**, with email code plus authenticator 2FA |
-| Online card payments | **Blocked.** Razorpay rejected the website category on 2026-12-08. Test keys still sit in Vercel and serve only test accounts and admins |
+| Online card payments | **Keys granted 2026-12-10.** Razorpay approved app.fursday.in. Live keys and webhook still to be added in Vercel, then a real Rs.10 test (card and UPI) before the Online payment switch is turned on. Test keys still sit in Vercel until then |
 | Pilot payment mode | **Pay the host directly** (UPI or cash). The app already supports it; see section 17 |
 | Emails (app and sign-in) | Working through Resend. Welcome-email delivery not yet confirmed |
 | Push notifications | Not set up (needs Firebase) |
@@ -57,7 +57,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 | App emails (bookings, reminders, welcome) | Resend, called from `api/notify.js` | https://resend.com | Booking, reminder, welcome and payout emails from `hello@fursday.in` |
 | Mailboxes (receive mail) | Zoho Mail | https://mail.zoho.in | `admin@`, `support@`, `hello@`, `grievance@` fursday.in |
 | Domain and DNS | GoDaddy | https://dcc.godaddy.com | `fursday.in` records. Auto-renew is OFF, turn it on |
-| Payments | Razorpay (rejected for live use) | https://dashboard.razorpay.com | Account in the name of Leela Mathur, Individual. Test keys only |
+| Payments | Razorpay (website approved 2026-12-10, live keys not yet in Vercel) | https://dashboard.razorpay.com | Account in the name of Leela Mathur. Test keys in Vercel; live keys to be generated |
 | Source code | GitHub (public repo) | `origin/master` | Code, and the hourly GitHub Action backup |
 | Hourly money job | Supabase pg_cron (main), GitHub Action (backup) | | Calls `/api/payments/sweep` |
 | Push notifications | Firebase (not set up yet) | | Needs `FIREBASE_SERVICE_ACCOUNT` |
@@ -223,6 +223,7 @@ Today real parents never reach checkout. The booking is saved, nothing is charge
 - **Launch gate G2** ("a real Rs.10 booking") becomes "one real booking paid host-direct and recorded in Payouts" while there is no gateway.
 
 ## 18. Payment gateway plan and next steps
+**Update 2026-12-10: Razorpay granted API keys for app.fursday.in** (the dashboard shows the website step done and the payment gateway step Live). Next: generate the live key, add `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in Vercel, create the live webhook (`https://app.fursday.in/api/razorpay-webhook`, six events, new `RAZORPAY_WEBHOOK_SECRET`), set Payment Capture to Manual, redeploy, then one real Rs.10 booking by card and by UPI. Keep the Online payment switch OFF until that passes, because live keys serve every parent. The history below is why we planned alternatives and stays as the fallback.
 Razorpay rejected the website on 2026-12-08: a "platform connecting dog owners with hosts" is outside its supported categories. The decision (full detail in `marketing/PAYMENT_GATEWAY_PLAN.md`):
 - Fursday is the **merchant of record**: parents pay Fursday, Fursday pays hosts from its own account. So we need a **plain payment gateway account, not a split or marketplace product** (split products need Rs.40 lakh turnover).
 - Order: **Cashfree** first, then **Zoho Payments**, **PayU**, **Easebuzz**, plus the **Razorpay appeal** as a plain-gateway request. First written yes wins (category, sole-proprietor entity, authorise then capture, fees, test keys); 7-day limit. Never reword the business to slip past a review.
@@ -326,6 +327,7 @@ No ID photo is collected. Real verification would need a licensed KYC provider (
 - **Android:** needs JDK 21 and the Android SDK. `$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; cd android; .\gradlew.bat assembleDebug`. The release keystore is in `android/keystore/`: back it up outside the folder.
 - Camera uses `@capacitor/camera`; Android back button, share and push are wired. Pushes need Firebase files and an APNs key (not done).
 - A web deploy does **not** update installed phone apps; native builds bundle their own copy of the web app.
+- **Store rules and the places Fursday can fail** (reviewer sign-in, report and block, deletion page, web-wrapper risk, account owner): section 45.
 
 ## 31. Domain, DNS and the three sites
 `fursday.in` is registered at GoDaddy (auto-renew OFF; turn it on). `fursday.in` and `www` point to the marketing project. `app` is a CNAME to Vercel for the customer app. `admin.fursday.in` is parked; the admin site lives at `fursday-admin.vercel.app`. Records for Resend (sending) and Zoho (receiving) sit on the root and subdomains: if DNS ever moves, recreate every record or mail breaks. The customer app redirects `fursday.vercel.app` pages to `app.fursday.in`; `/api/*` answers on both.
@@ -466,7 +468,69 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 
 ---
 
-# Part K. Mind map
+# Part K. App stores
+
+## 45. Google Play and Apple App Store: the rules, and where Fursday can fail
+Researched on 2026-12-10 from the official Google and Apple pages (links at the end). Stores change their rules often: re-read the linked pages the week you submit. Anything marked "unverified" could not be confirmed on an official page.
+
+### What each store asks for
+| Topic | Google Play | Apple App Store |
+|---|---|---|
+| Developer account | US$25 once. 18 or older. A government ID and a credit card in the legal name. A personal account must also verify a real Android device with the Play Console app. | US$99 a year (about Rs.8,700 by forum reports; Apple shows the rupee price only at enrollment). In India, enrollment is only through the Apple Developer app. A sole proprietor enrolls as an **individual**, and their personal legal name shows as the seller. An organization needs a D-U-N-S number and a legal entity: trade names are refused. |
+| Testing before launch | A personal account created after 13 Nov 2023 must run a **closed test with at least 12 testers opted in for 14 days in a row** before it can ask for production. Production review usually takes 7 days or less. Organization accounts appear exempt by the wording (not stated outright) but need a D-U-N-S number (up to 30 days). | No required test period. TestFlight external testing sends the first build to Beta App Review. |
+| Build rules | New apps and updates must target **Android 16 (API 36)** from 31 Aug 2026. Fursday is already on 36. Upload an Android App Bundle (.aab) and accept Play App Signing. From 1 Feb 2027, updates must support 16 KB memory pages (matters for native plugins). | Uploads need **Xcode 26 / iOS 26 SDK** since 28 Apr 2026. The next step is the iOS 27 SDK in April 2027. Capacitor 8 targets iOS 15. |
+| Privacy policy | Required, in the Console and inside the app. Public URL, not a PDF. Names the developer, the data collected, who it is shared with, how long it is kept and how to delete it. | Required in App Store Connect and inside the app, covering the same points. |
+| Data forms | **Data safety form** (also asks how users can request deletion). A mismatch with real behaviour can block updates or remove the app. | **App Privacy details** ("nutrition label"). Include what third-party tools collect (Supabase, Resend, Razorpay, Firebase, Twilio). |
+| Account deletion | An in-app way to request deletion **and a public web page** where a person can request it without opening the app. The page loads without error and shows the app or developer name. | Deletion must be possible **in the app** (5.1.1(v)). Deactivating is not enough. A manual process is fine if you say how long it takes and confirm when done. Do not make people phone or email. |
+| User-generated content | Accept terms before posting. Define and ban objectionable content. Ongoing moderation. An **in-app way to report and to block** users, especially where there is one-to-one messaging. | **1.2:** filter objectionable content, a report button with timely replies, **block abusive users**, and published contact details. |
+| Payments | Play Billing is **not** required for physical services or person-to-person payments. | **3.1.3(e):** services used outside the app can use other payment methods. No in-app purchase needed. |
+| Permissions | Photo and video access (`READ_MEDIA_IMAGES`) is for gallery-style apps only. Others use the system photo picker. Ask for the least location needed, foreground only. | Clear purpose strings. Offer another way if location is refused (5.1.1(iv)). Push must not be required, and promotional push needs an opt-in (4.5.4). |
+| Reviewer sign-in | App content → **App access**: give working credentials (up to 5 sets) and an "Any other instructions" box for OTP or MFA. | **2.1(a):** a working demo account. If sign-in needs a code, put it in the Review Notes. Otherwise a call may be needed, usually 3 to 5 business days. A fixed code being accepted is not stated. A built-in demo mode needs Apple's approval first. |
+| Sign in with Apple | Not applicable. | Required only if you offer Google, Facebook or similar login. Email-code login on your own backend is exempt. Adding Google login later would trigger it. |
+| Website wrappers | Apps whose main purpose is a webview of a website are not allowed. "Limited functionality" apps are refused. | **4.2:** must be more than a repackaged website. Real native features and explanatory review notes help. |
+| Listing | Icon 512x512 PNG. Feature graphic 1024x500. 2 to 8 phone screenshots. Name 30, short description 80, full description 4,000 characters. Content rating questionnaire. **Financial features declaration** is mandatory (even to say "none"). Trader status declaration. | Name 30, subtitle 30, description 4,000, keywords 100 bytes. Screenshots for the 6.1" and 6.9" iPhone classes, plus iPad if the app runs on iPad. Support URL with real contact details. Age rating questions (new in 2026). Export compliance. Privacy manifest. EU trader status declaration. |
+| Review time | Production access review: usually 7 days or less. | Half of reviews in under 24 hours, 90% in under 48. New or sensitive apps can take longer. |
+
+### Where Fursday can fail
+**Critical (likely rejection or a blocked launch)**
+- **1. Reviewers cannot sign in.** Sign-in is an emailed code only, and neither store's reviewer can read our inbox. Both stores need a working demo login. *Not built.* Fix: one or two reviewer accounts (a parent and a host) that sign in without an emailed code (for example a password sign-in checked on the server for a short allowlist of demo emails), a demo pet and booking in each, and the details in each store's notes.
+- **2. No report or block between people, and no content filter.** Today a parent can report a host and a host can file a complaint, and admins can block people, but chat, reviews and profiles have no in-app **Report** or **Block** for users, no filter for abusive text, and no "I accept the terms" step before posting. Both stores require report and block for apps with chat and reviews (Apple 1.2, Google UGC policy). *Not built.* Fix: Report and Block on chat, reviews and profiles, a blocked-users list honoured by chat and booking, a basic word filter, and terms acceptance at sign-up.
+- **3. No public web page for account deletion.** Google needs a URL; the in-app request (30 days, email when done) already exists and meets Apple. *Not built.* Fix: a public `app.fursday.in/delete-account` page that says "Fursday" as on the listing, explains the 30-day process and what is kept for law, and lets someone ask by email without opening the app.
+- **4. Thin web wrapper (Apple 4.2, Google webview policy).** The app is the website inside a native shell. Native parts today: camera and photo picker, location, share. Push is **not** working (no Firebase key, no iOS push entitlement). Fix: finish push, keep the native features, and explain in the review notes what the app does that the website does not.
+- **5. Account owner.** Fursday is Leela Mathur's sole proprietorship. Apple enrolls a sole proprietor as an individual and shows the legal name; Google personal accounts need that person's ID, card and a real Android device. The owner must decide whose name goes on both stores (consistent with Razorpay, Udyam and the Terms: Leela Mathur). Google also adds **at least two weeks** for the 12-tester closed test.
+
+**High (fix before submitting)**
+- **6. Android launcher icon is still the Capacitor default** (CLAUDE.md lists this as not done). The 512 px Play listing icon is a separate file.
+- **7. `READ_MEDIA_IMAGES` is in the Android manifest.** Remove it and use the photo picker, or Google will ask you to justify it.
+- **8. No public phone number.** Apple's support URL should show real contact details, including a phone number if local law needs one. Our Contact page has an email and city only.
+- **9. iPad.** The iOS project supports iPad, so iPad screenshots are needed and the layouts must look right. Either switch iPad off or test it.
+- **10. Privacy manifest and export answers.** There is no app-level `PrivacyInfo.xcprivacy`. Check the Capacitor pods' manifests at the first upload, and set `ITSAppUsesNonExemptEncryption` to NO (HTTPS only).
+- **11. Privacy answers must match the real app:** name, email, phone, address area, precise location, photos, chat messages, push token, payment records; sent to Supabase, Resend, Razorpay, Firebase and Twilio. A mismatch can remove the app.
+- **12. Trust claims.** "Reviewed", "ID checked", "held safely" must be true as written (Google's misleading-claims rule, Apple 2.3). We already softened "verified" to "ID reviewed".
+- **13. Financial features declaration (Google).** Referral credits and host bonuses may count as "Rewards/points/incentives", and held payments need an honest answer. Ask Neha Pathak to review.
+- **14. Push promises.** Do not say push works in the listing until it does (Apple 4.5.4).
+- **15. Age rating (Apple).** New questions apply in 2026. The SOS "send my GPS on WhatsApp" feature probably counts as "Shared Location" (answer by 12 Jan 2027).
+
+**Not a problem**
+- Target API: already 36. No in-app purchase or Play Billing is needed for walks and stays. Sign in with Apple is not needed. App Tracking Transparency is not needed (no ad tracking). Visitors can browse without logging in.
+
+### Suggested order
+1. Decide whose name goes on both accounts, then create the accounts (Google first, because of the 14-day test).
+2. Build fixes 1 to 3 and 6 to 8; add Firebase and the iOS push entitlement (4, 14).
+3. Start the Google closed test with 12 real testers (hosts and parents you already know).
+4. Upload to TestFlight, test on a real iPhone, then submit to Apple with the reviewer logins in the notes.
+5. After 14 days, apply for Google production access.
+
+### Unverified (could not be confirmed on an official page)
+Apple's rupee fee. Whether Google exempts organization accounts in words. Whether Apple accepts a fixed code for reviewers. How strict 4.2 is for Capacitor apps in practice. The next Google target-API deadline after API 36. Whether Google's fine-location declaration applies to apps on API 36. Whether Google's tablet-screenshot minimum blocks publishing.
+
+### Sources
+Google: [closed testing](https://support.google.com/googleplay/android-developer/answer/14151465), [create a developer account](https://support.google.com/googleplay/android-developer/answer/6112435), [target API level](https://support.google.com/googleplay/android-developer/answer/11926878), [data safety](https://support.google.com/googleplay/android-developer/answer/10787469), [app content and app access](https://support.google.com/googleplay/android-developer/answer/9859455), [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111), [user-generated content](https://support.google.com/googleplay/android-developer/answer/9876937), [payments](https://support.google.com/googleplay/android-developer/answer/10281818), [photo and video permissions](https://support.google.com/googleplay/android-developer/answer/14115180), [store listing assets](https://support.google.com/googleplay/android-developer/answer/9866151), [webviews and spam](https://support.google.com/googleplay/android-developer/answer/9899034).
+Apple: [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/), [upcoming requirements](https://developer.apple.com/news/upcoming-requirements/), [enrollment in India](https://developer.apple.com/support/enrollment/), [account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app/), [app privacy details](https://developer.apple.com/app-store/app-privacy-details/), [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/), [review status and times](https://developer.apple.com/help/app-review/after-submitting-for-review/review-status), [age ratings](https://developer.apple.com/help/app-store-connect/reference/age-ratings), [complete review (demo account and codes)](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review).
+
+---
+
+# Part L. Mind map
 The same map as a picture is `marketing/mindmap/fursday-system-mindmap.html`. As text:
 
 ```mermaid
@@ -484,6 +548,7 @@ mindmap
         Messages to one person
       Marketing site fursday.in
       Native iOS and Android via Capacitor
+        Store rules and risks, section 45
     Backend
       Supabase
         Postgres and RLS
