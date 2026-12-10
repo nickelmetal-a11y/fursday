@@ -143,7 +143,7 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 052 | Founding Host tiers | **Owner item: confirm** |
 | 053 | Host ID: type and last four only; erases stored Aadhaar numbers | Yes (2026-12-08) |
 | 054 | `bookings.end_verified_at`, `end_code_skipped_at`: the finish-code check shown to admins | **Owner to run** (the app works before it, but the finish check is not saved until it runs) |
-| 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Owner to run** (a check on 2026-12-10 found no access rules at all, so until it runs hosts cannot save blocked days; it ends with a query that should list four rules) |
+| 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Run 2026-12-10** (owner confirmed the four rules: read, add, change, delete; a check beforehand had found none) |
 
 Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-12-03_hourly_money_job.sql` (pg_cron job), `admin_2fa_recovery.sql`. In `supabase/cleanup/`: delete test accounts, delete all bookings.
 
