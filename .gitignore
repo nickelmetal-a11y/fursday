@@ -36,3 +36,7 @@ ios/App/App.xcworkspace/xcuserdata/
 marketing/PRIVATE_LOGINS.md
 
 Govt Certificate/
+
+# Razorpay key downloads: never commit or upload
+rzp-key*.csv
+rzp_*.csv

@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import { checkText } from './contentFilter';
 
 export const DOG_BEHAVIOURS = ['calm', 'playful', 'anxious', 'reactive'];
 export const NOTE_MAX = 500;
@@ -68,6 +69,7 @@ export function RateBookingCard({ booking, sitterId, existing, onSaved }) {
 
   const save = async () => {
     if (!rating) { setMsg({ tone: 'danger', text: tr('prev_needStars') }); return; }
+    if (!checkText(note).ok) { setMsg({ tone: 'danger', text: tr('filter_blocked') }); return; }
     setSaving(true);
     const row = { booking_id: booking.id, sitter_id: sitterId, pet_parent_id: booking.pet_parent_id, pet_id: booking.pet_id || null, rating, dog_behaviour: behaviour, note: note.trim() || null };
     const { data, error } = await supabase.from('parent_reviews').insert(row).select().single();

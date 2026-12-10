@@ -10,6 +10,7 @@ import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import HostBadges from './HostBadges';
 import AvailabilityView from './AvailabilityView';
+import ReportBlockSheet from './ReportBlockSheet';
 
 const REVIEWS_SHOWN = 5;
 
@@ -44,7 +45,17 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
   const [reviews, setReviews] = useState(null);
   const [showAllReviews, setShowAllReviews] = useState(false);
   const [shareSheet, setShareSheet] = useState(null);
+  const [meId, setMeId] = useState(null);
+  const [reportSheet, setReportSheet] = useState(null);
   const s = sitter || {};
+
+  useEffect(() => {
+    let off = false;
+    try {
+      Promise.resolve(supabase.auth.getUser()).then((res) => { if (!off) setMeId(res?.data?.user?.id || null); }).catch(() => {});
+    } catch { /* signed-out view: no report or block buttons */ }
+    return () => { off = true; };
+  }, []);
   const name = s.name || s.users?.name || tr('sitterProfile_nameFallback');
   const firstName = name.trim().split(/\s+/)[0];
   const price = s.price || tr('sitterProfile_priceFallback');
@@ -310,6 +321,12 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
                       </div>
                       <span style={{ display: 'flex', gap: 1, margin: '4px 0' }} role="img" aria-label={tr('sitterProfile_reviewStarsAria', { n: r.rating })}><Stars n={Number(r.rating) || 0} /></span>
                       {r.review_text && <div style={{ fontSize: font.md, color: color.text, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{r.review_text}</div>}
+                      {meId && r.reviewer_id && r.reviewer_id !== meId && (
+                        <button type="button" onClick={() => setReportSheet({ target: { id: r.reviewer_id, name: (r.users?.name || '').trim().split(/\s+/)[0] }, kind: 'review', refId: r.id })}
+                          style={{ background: 'none', border: 'none', padding: '8px 0 0', minHeight: 32, font: 'inherit', fontSize: font.xs, color: color.muted, textDecoration: 'underline', cursor: 'pointer' }}>
+                          {tr('report_reviewLink')}
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -322,6 +339,13 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
               </>
             )}
           </section>
+        )}
+
+        {meId && s.user_id && s.user_id !== meId && (
+          <button type="button" onClick={() => setReportSheet({ target: { id: s.user_id, name: firstName }, kind: 'profile', refId: s.id })}
+            style={{ ...ui.secondaryButton, width: '100%', marginBottom: 90 }}>
+            <Icon name="shield" size={18} />{tr('report_menuTitle')}
+          </button>
         )}
       </div>
 
@@ -336,6 +360,10 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
           </button>
         </div>
       </div>
+      {reportSheet && meId && (
+        <ReportBlockSheet myId={meId} target={reportSheet.target} kind={reportSheet.kind} refId={reportSheet.refId}
+          start={reportSheet.kind === 'review' ? 'report' : 'menu'} canBlock={reportSheet.kind !== 'review'} onClose={() => setReportSheet(null)} />
+      )}
       {shareSheet && <ShareSheet url={shareSheet.url} text={shareSheet.text} onClose={() => setShareSheet(null)} />}
     </div>
   );

@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import { checkText } from './contentFilter';
 
 export default function ReviewModal({ booking, onClose, onSubmitted }) {
   const { t: tr } = useLanguage();
@@ -22,6 +23,7 @@ export default function ReviewModal({ booking, onClose, onSubmitted }) {
   const submitReview = async () => {
     if (rating === 0) { setError(tr('review_selectRatingError')); return; }
     if (reviewText.trim().length < 10) { setError(tr('review_minLengthError')); return; }
+    if (!checkText(reviewText).ok) { setError(tr('filter_blocked')); return; }
 
     setSubmitting(true);
     try {

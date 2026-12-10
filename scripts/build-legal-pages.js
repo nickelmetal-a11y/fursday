@@ -50,6 +50,7 @@ ${body}
   <a href="/refund">Refund and Cancellation</a>
   <a href="/contact">Contact</a>
   <a href="/about">About</a>
+  <a href="/delete-account">Delete account</a>
 </nav>
 </main>
 </body>
@@ -73,6 +74,17 @@ const pages = {
 <p>Fursday charges hosts a service commission on each booking (15%, lower for early hosts for a limited time).</p>
 <h2>Contact</h2>
 <p>Email <a href="mailto:support@fursday.in">support@fursday.in</a>. See the <a href="/contact">Contact</a> page for the Grievance Officer.</p>`),
+  'delete-account.html': page('Delete your Fursday account', `<p>This page explains how to delete your Fursday account and what happens to your data. The app is called Fursday, and it is operated by ${OPERATOR}, India.</p>
+<h2>Delete it in the app</h2>
+<p>Open the Fursday app, go to <strong>Account</strong>, choose <strong>Delete my account</strong> and confirm. Your request goes to our team, who confirm it and finish the deletion within 30 days.</p>
+<h2>Cannot open the app?</h2>
+<p>Email <a href="mailto:support@fursday.in">support@fursday.in</a> from the email address you use on Fursday, with the subject line "Delete my account". We will confirm it is you and start the deletion.</p>
+<h2>What we delete</h2>
+<p>Within 30 days we delete your profile, pet profiles, photos, saved addresses, chat messages and notification settings. Hosts' ID details (document type and last four characters) and bank or UPI details are deleted too.</p>
+<h2>What we keep, and why</h2>
+<p>Payment, refund and payout records are kept for the period the tax and accounting laws require. Records of reports about unsafe behaviour are kept so that a banned person cannot simply return. We keep these only for those purposes.</p>
+<h2>Before you delete</h2>
+<p>Open bookings must be finished or cancelled first. Deleting your account cannot be undone.</p>`),
   'terms.html': page('Terms and Conditions', terms.map(sectionHtml).join('\n')),
   'privacy.html': page('Privacy Policy', privacy.map(sectionHtml).join('\n')),
   'refund.html': page('Refund and Cancellation Policy', [cancellation, payments].map(sectionHtml).join('\n')),

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { loadBlockedIds } from './blocks';
 import { supabase } from './supabase';
 import { useLanguage, translate } from './i18n';
 import { color, font, radius, ui, navPadding } from './theme';
@@ -59,6 +60,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   const [activeService, setActiveService] = useState(SERVICES.some(s => s.id === initialService) ? initialService : 'all');
   const [sortBy, setSortBy] = useState(null);
   const [favorites, setFavorites] = useState([]);
+  const [blockedHosts, setBlockedHosts] = useState(() => new Set());
   const [addresses, setAddresses] = useState([]);
   const [cityId, setCityId] = useState(null);
   const [onlyMyArea, setOnlyMyArea] = useState(true);
@@ -93,6 +95,13 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
     } catch (e) { /* no favourites */ }
   };
 
+  const loadBlocked = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) setBlockedHosts(await loadBlockedIds(user.id));
+    } catch (e) { /* nobody hidden */ }
+  };
+
   const toggleFavorite = async (sitter) => {
     if (isGuest) { onRequireSignIn && onRequireSignIn({ type: 'favorite', sitter, from: 'explore' }); return; }
     const { data: { user } } = await supabase.auth.getUser();
@@ -111,6 +120,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
     const load = async () => {
       setLoading(true);
       await loadFavorites();
+      await loadBlocked();
       const { data: cityRow } = await supabase.from('cities').select('id').eq('name', city).single();
       setCityId(cityRow?.id || null);
       if (cityRow) {
@@ -186,6 +196,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   else if (activeService !== 'all') filtered = filtered.filter(s => s.services.some(sv => sv.service_type === activeService));
   if (refPoint && onlyMyArea) filtered = filtered.filter(s => s.covers);
   filtered = filtered.filter(passesFilters);
+  if (blockedHosts.size) filtered = filtered.filter(s => !blockedHosts.has(s.user_id));
   // Hosts who can't take the booking stay in the list (greyed, at the end) so a parent can tell "busy" from "not here".
   filtered = filtered.map(s => ({
     ...s,

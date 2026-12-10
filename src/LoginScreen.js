@@ -11,6 +11,7 @@ import Icon from './ui/Icon';
 export default function LoginScreen({ onLogin, onBrowse, reason }) {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [password, setPassword] = useState('');
   const [step, setStep] = useState('email');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -57,6 +58,19 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
     setLoading(false);
   };
 
+  // For app store reviewers and test accounts that have a password in Supabase. Everyone else signs in with the emailed code.
+  const signInWithPassword = async () => {
+    const address = email.trim();
+    if (!isValidEmail(address) || !password) { setError(tr('login_passwordBad')); return; }
+    setLoading(true);
+    setError('');
+    const { data, error } = await supabase.auth.signInWithPassword({ email: address, password });
+    if (error || !data?.user) { setError(tr('login_passwordBad')); setLoading(false); return; }
+    await saveMyProfile(data.user.id, { terms_agreed_at: new Date().toISOString() }, data.user.email);
+    onLogin(data.user);
+    setLoading(false);
+  };
+
   const defaultCity = 'Gurgaon';
   const linkBtn = { background: 'none', border: 'none', padding: 0, font: 'inherit', color: color.navy, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2, cursor: 'pointer' };
   const emailReady = isValidEmail(email.trim()) && termsAccepted;
@@ -84,7 +98,7 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: color.surface, borderRadius: `${radius.xl}px ${radius.xl}px 0 0`, marginTop: -24, padding: '28px 20px 0' }}>
         <h1 style={{ fontSize: font.xl, fontWeight: 700, color: color.ink, margin: '0 0 6px', letterSpacing: -0.2 }}>{tr('welcome')}</h1>
         <div style={{ fontSize: font.md, color: color.muted, lineHeight: 1.5, marginBottom: 20 }}>
-          {step === 'email' ? tr('taglineEmail') : tr('taglineOtp')}
+          {step === 'email' ? tr('taglineEmail') : step === 'password' ? tr('login_passwordHint') : tr('taglineOtp')}
         </div>
         {reason && step === 'email' && (
           <div role="status" style={{ display: 'flex', gap: 10, alignItems: 'center', background: color.navySoft, borderRadius: radius.md, padding: '10px 12px', marginBottom: 18, fontSize: 13, color: color.navy, fontWeight: 600, lineHeight: 1.5 }}>
@@ -162,11 +176,38 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
               <Icon name="lock" size={13} color={color.faint} />
               <span style={{ fontSize: font.xs, color: color.muted }}>{tr('noPasswordNeeded')}</span>
             </div>
+            <div style={{ textAlign: 'center', marginTop: 10 }}>
+              <button type="button" onClick={() => { setStep('password'); setError(''); setSuggestion(''); }} style={{ ...linkBtn, fontSize: font.xs, fontWeight: 500, minHeight: 36 }}>{tr('login_passwordLink')}</button>
+            </div>
             {onBrowse && (
               <button type="button" onClick={onBrowse} style={{ ...ui.secondaryButton, width: '100%', marginTop: 16 }}>
                 <Icon name="search" size={18} />{tr('login_lookAround')}
               </button>
             )}
+          </div>
+        )}
+
+        {step === 'password' && (
+          <div>
+            <label htmlFor="login-pw-email" style={ui.label}>{tr('yourEmail')}</label>
+            <input id="login-pw-email" value={email} onChange={e => setEmail(e.target.value)} placeholder="your@email.com" type="email" autoComplete="email"
+              style={{ ...ui.input, minHeight: 50, marginBottom: 12 }} />
+            <label htmlFor="login-pw" style={ui.label}>{tr('login_passwordLabel')}</label>
+            <input id="login-pw" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && signInWithPassword()}
+              type="password" autoComplete="current-password" style={{ ...ui.input, minHeight: 50, marginBottom: 12 }} />
+            <div style={{ fontSize: font.sm, color: color.muted, lineHeight: 1.6, marginBottom: 14 }}>
+              {tr('login_agreePrefix')}{' '}
+              <button type="button" onClick={() => setShowTermsLocal(true)} style={linkBtn}>{tr('login_termsOfService')}</button>
+              {' '}{tr('login_and')}{' '}
+              <button type="button" onClick={() => setShowPrivacyLocal(true)} style={linkBtn}>{tr('login_privacyPolicy')}</button>
+              {tr('login_agreeSuffix')}
+            </div>
+            <button type="button" onClick={signInWithPassword} disabled={loading} style={{ ...ui.primaryButton, width: '100%', minHeight: 50, marginBottom: 10 }}>
+              {loading ? tr('verifying') : tr('login_passwordSignIn')}
+            </button>
+            <button type="button" onClick={() => { setStep('email'); setPassword(''); setError(''); }} style={{ ...ui.secondaryButton, width: '100%' }}>
+              {tr('login_passwordBack')}
+            </button>
           </div>
         )}
 

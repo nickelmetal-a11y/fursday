@@ -4,6 +4,9 @@ import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { createNotification } from './notificationService';
+import { checkText } from './contentFilter';
+import { loadBlockedIds, unblockUser } from './blocks';
+import ReportBlockSheet, { ReportButton } from './ReportBlockSheet';
 
 // Missing table (migration 038 not run yet) rather than an ordinary error.
 const tableMissing = (err) => !!err && (err.code === '42P01' || err.code === 'PGRST205' || /conversation|schema cache|does not exist/i.test(err.message || ''));
@@ -20,6 +23,9 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
   const [me, setMe] = useState(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [otherUserId, setOtherUserId] = useState(null);
+  const [iBlocked, setIBlocked] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const bottomRef = useRef(null);
 
   const otherName = isSitter
@@ -69,6 +75,24 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 
+  useEffect(() => {
+    if (!me) return undefined;
+    let live = true;
+    (async () => {
+      try {
+        let id = isSitter ? conversation?.pet_parent_id : sitter?.user_id;
+        if (!id && !isSitter && sitter?.id) {
+          const { data } = await supabase.from('sitter_profiles').select('user_id').eq('id', sitter.id).maybeSingle();
+          id = data?.user_id;
+        }
+        if (!live || !id) return;
+        setOtherUserId(id);
+        setIBlocked((await loadBlockedIds(me.id)).has(id));
+      } catch { /* report and block simply stay hidden */ }
+    })();
+    return () => { live = false; };
+  }, [me?.id, conversation?.pet_parent_id, sitter?.id, sitter?.user_id, isSitter]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const recipientId = async (conv) => {
     if (isSitter) return conv.pet_parent_id;
     if (sitter?.user_id) return sitter.user_id;
@@ -79,6 +103,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
   const send = async () => {
     const body = text.trim().slice(0, 2000);
     if (!body || !me || sending) return;
+    if (!checkText(body).ok) { alert(tr('filter_blocked')); return; }
     setSending(true);
     try {
       let conv = conversation;
@@ -133,6 +158,7 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
             {tr('convo_bookNow')}
           </button>
         )}
+        {me && otherUserId && <ReportButton onClick={() => setShowReport(true)} label={tr('report_moreAria')} />}
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 8px' }}>
@@ -169,7 +195,15 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
         <div ref={bottomRef} />
       </div>
 
-      {!unavailable && (
+      {!unavailable && iBlocked && (
+        <div style={{ padding: '14px 16px calc(14px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', gap: 12, background: color.surface, borderTop: `1px solid ${color.line}`, flexShrink: 0 }}>
+          <div style={{ flex: 1, fontSize: 13, color: color.muted, lineHeight: 1.5, minWidth: 0, overflowWrap: 'anywhere' }}>{tr('report_youBlocked', { name: otherName })}</div>
+          <button type="button" onClick={async () => { const { error: unblockError } = await unblockUser(me.id, otherUserId); if (!unblockError) setIBlocked(false); }}
+            style={{ ...ui.secondaryButton, minHeight: 44, flexShrink: 0 }}>{tr('report_unblockShort')}</button>
+        </div>
+      )}
+
+      {!unavailable && !iBlocked && (
         <div style={{ padding: '10px 12px calc(10px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', gap: 8, background: color.surface, borderTop: `1px solid ${color.line}`, flexShrink: 0 }}>
           <input value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send(); }}
             placeholder={tr('convo_placeholder')} aria-label={tr('convo_placeholder')} maxLength={2000} disabled={loading}
@@ -179,6 +213,11 @@ export default function ConversationScreen({ sitter, onBack, city, conversation:
             <Icon name="send" size={18} />
           </button>
         </div>
+      )}
+
+      {showReport && me && otherUserId && (
+        <ReportBlockSheet myId={me.id} target={{ id: otherUserId, name: otherName }} kind="chat" refId={conversation?.id}
+          onClose={() => setShowReport(false)} onBlockChange={setIBlocked} />
       )}
     </div>
   );

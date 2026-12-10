@@ -155,6 +155,19 @@ describe('ChatScreen - sitter <-> parent interaction', () => {
     expect(insertedRows).toHaveLength(0); // filling the box must not auto-send
   });
 
+  test('a message with abusive words is stopped before it is sent', async () => {
+    window.alert = jest.fn();
+    render(<ChatScreen booking={booking} userType="parent" onBack={() => {}} />);
+    await waitFor(() => screen.getByPlaceholderText(/Type a message/i));
+
+    fireEvent.change(screen.getByPlaceholderText(/Type a message/i), { target: { value: 'you are a motherfucker' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
+
+    await new Promise((r) => setTimeout(r, 0));
+    expect(insertedRows).toHaveLength(0);
+    expect(window.alert).toHaveBeenCalledWith(expect.stringMatching(/keep it respectful/i));
+  });
+
   test('blank or whitespace-only input is never sent', async () => {
     render(<ChatScreen booking={booking} userType="parent" onBack={() => {}} />);
     await waitFor(() => screen.getByPlaceholderText(/Type a message/i));

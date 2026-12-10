@@ -37,15 +37,19 @@ const SECTIONS = [
     content: "Report a problem from the booking itself in the app, or contact support, within 24 hours of the incident. Fursday will investigate and decide within 72 hours, and may refund, withhold or redistribute payments in cases of dispute or fraud. Disputes not resolved through Fursday mediation are subject to the courts of Gurugram, Haryana, India.",
   },
   {
-    title: "9. Grievance Officer",
+    title: "9. Community rules and reporting",
+    content: "Everyone on Fursday must treat other people with respect. You must not send or post anything abusive, threatening, harassing, sexually explicit, hateful, discriminatory or illegal, or anything that is false, misleading or spam. You must not use Fursday to pressure, scam or harm another person or their pet.\n\nTo report a chat message, a review or a profile, use the Report button on that screen. To stop another person contacting you or booking you, block them from the same button; you can undo this in Account, Blocked people. Fursday reviews every report within 24 hours. We may remove content, warn, suspend or close the account of anyone who breaks these rules, and we may share information with the police where the law requires.",
+  },
+  {
+    title: "10. Grievance Officer",
     content: "In line with the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021:\n\nGrievance Officer: Neha\nEmail: support@fursday.in\n\nWe acknowledge complaints within 24 hours and resolve them within 15 days.",
   },
   {
-    title: "10. Account deletion and termination",
+    title: "11. Account deletion and termination",
     content: "You can ask to delete your account at any time from Settings in the app. Fursday may suspend or close any account that breaks these Terms, commits fraud or harms other users. Pending payouts may be withheld where an account is closed for fraud or serious misconduct.",
   },
   {
-    title: "11. Changes to these Terms",
+    title: "12. Changes to these Terms",
     content: "Fursday may update these Terms. We will tell you about significant changes by email or in the app. Continuing to use Fursday after a change means you accept the updated Terms. This version is effective from 8 December 2026.",
   },
 ];

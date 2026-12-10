@@ -17,6 +17,7 @@ import AdminLedger from './AdminLedger';
 import AdminZones from './AdminZones';
 import AdminReferrals from './AdminReferrals';
 import AdminFeedback from './AdminFeedback';
+import AdminAbuse from './AdminAbuse';
 import SitterDirectory, { PendingQueue, makeSitterActions } from './AdminSitters';
 import { unpaidPayouts } from './adminInsights';
 import { AdminStyles, Skeleton, Toast, A } from './AdminUI';
@@ -36,6 +37,7 @@ const SUBTITLES = {
   users: 'Everyone on Fursday, test logins and account deletion requests.',
   reports: 'Revenue, refunds and weekly trends.',
   feedback: 'Ideas, problems and praise from the feedback tab.',
+  safety: 'Chats, reviews and profiles that people reported.',
   audit: 'Every admin action, newest first.',
   settings: 'Support contacts and referral amounts.',
 };
@@ -62,6 +64,7 @@ export default function AdminPanel({ onSignOut }) {
   const [bookings, setBookings] = useState([]);
   const [users, setUsers] = useState([]);
   const [cities, setCities] = useState([]);
+  const [safetyOpen, setSafetyOpen] = useState(0);
   const [messageTo, setMessageTo] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -111,6 +114,10 @@ export default function AdminPanel({ onSignOut }) {
       const { data: c } = await supabase.from('cities').select('id, name');
       setCities(c || []);
     } catch { /* the Parents tab shows empty until the next refresh */ }
+    try {
+      const { count } = await supabase.from('content_reports').select('id', { count: 'exact', head: true }).eq('status', 'open');
+      setSafetyOpen(count || 0);
+    } catch { /* before migration 056 there is no table */ }
     setLoaded(true);
     setRefreshing(false);
   }, []);
@@ -170,6 +177,7 @@ export default function AdminPanel({ onSignOut }) {
     { title: 'Insights', items: [
       { id: 'users', icon: 'user', label: 'People' },
       { id: 'feedback', icon: 'bulb', label: 'Feedback' },
+      { id: 'safety', icon: 'shield', label: 'Safety reports' + (safetyOpen ? ' (' + safetyOpen + ')' : '') },
       { id: 'reports', icon: 'trendUp', label: 'Reports' },
       { id: 'audit', icon: 'history', label: 'Audit' },
     ] },
@@ -255,6 +263,7 @@ export default function AdminPanel({ onSignOut }) {
               {tab === 'messages' && <AdminBroadcast to={messageTo} />}
               {tab === 'users' && <AdminUsers />}
               {tab === 'feedback' && <AdminFeedback showMsg={showMsg} />}
+              {tab === 'safety' && <AdminAbuse showMsg={showMsg} onChanged={loadData} />}
               {tab === 'reports' && <AdminReports />}
               {tab === 'audit' && <AdminAuditLogs />}
               {tab === 'settings' && <AdminSettings />}

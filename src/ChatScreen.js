@@ -4,6 +4,9 @@ import { choosePhoto } from './photoPicker';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import { checkText } from './contentFilter';
+import { loadBlockedIds, unblockUser } from './blocks';
+import ReportBlockSheet, { ReportButton } from './ReportBlockSheet';
 
 // Maps a schedule-card service code to its i18n key (the map itself can't
 // call the translation hook — it's module scope, not component scope).
@@ -66,6 +69,9 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
   const [showScheduleForm, setShowScheduleForm] = useState(false);
   const [proposedDate, setProposedDate] = useState('');
   const [proposedTime, setProposedTime] = useState('');
+  const [otherUserId, setOtherUserId] = useState(booking?.recipientUserId || null);
+  const [iBlocked, setIBlocked] = useState(false);
+  const [showReport, setShowReport] = useState(false);
 
   const otherPartyName = userType === 'sitter'
     ? (booking?.parentName || tr('chat_defaultParentName'))
@@ -88,6 +94,21 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
     setMessages(data || []);
     if (user) import('./notificationService').then(n => n.markChatRead(user.id, { bookingId: booking.id })).catch(() => {});
     setLoading(false);
+    if (user) {
+      try {
+        let otherId = booking?.recipientUserId || null;
+        if (!otherId) {
+          const { data: bk } = await supabase.from('bookings').select('pet_parent_id, sitter_id').eq('id', booking.id).maybeSingle();
+          if (bk && userType === 'sitter') otherId = bk.pet_parent_id;
+          else if (bk) {
+            const { data: sp } = await supabase.from('sitter_profiles').select('user_id').eq('id', bk.sitter_id).maybeSingle();
+            otherId = sp?.user_id || null;
+          }
+        }
+        setOtherUserId(otherId);
+        if (otherId) setIBlocked((await loadBlockedIds(user.id)).has(otherId));
+      } catch (e) { console.error('Could not work out who is on the other side of this chat:', e?.message || e); }
+    }
   };
 
   useEffect(() => {
@@ -109,6 +130,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
 
   const sendMessage = async () => {
     if (!text.trim() || !booking?.id) return;
+    if (!checkText(text).ok) { alert(tr('filter_blocked')); return; }
     const messageText = text;
     setText('');
     try {
@@ -255,6 +277,7 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
             <Icon name="phone" size={19} />
           </a>
         )}
+        {currentUserId && otherUserId && <ReportButton onClick={() => setShowReport(true)} label={tr('report_moreAria')} />}
       </div>
 
       <div style={{ flex:1, overflowY:'auto', padding:'16px 16px 8px' }}>
@@ -350,6 +373,13 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
         </div>
       )}
 
+      {iBlocked ? (
+        <div style={{ padding:'14px 16px calc(14px + env(safe-area-inset-bottom))', display:'flex', alignItems:'center', gap:12, background:color.surface, borderTop:`1px solid ${color.line}`, flexShrink:0 }}>
+          <div style={{ flex:1, fontSize:13, color:color.muted, lineHeight:1.5, minWidth:0, overflowWrap:'anywhere' }}>{tr('report_youBlocked', { name: otherPartyName })}</div>
+          <button type="button" onClick={async () => { const { error: unblockError } = await unblockUser(currentUserId, otherUserId); if (!unblockError) setIBlocked(false); }}
+            style={{ ...ui.secondaryButton, minHeight:44, flexShrink:0 }}>{tr('report_unblockShort')}</button>
+        </div>
+      ) : (<>
       <div style={{ padding:'8px 16px', display:'flex', gap:8, overflowX:'auto', flexShrink:0, background:color.bg }}>
         {quickReplies.map((q, i) => (
           <button key={i} onClick={() => setText(q)} style={{ ...ui.chip(false), flexShrink:0, whiteSpace:'nowrap', fontWeight:500 }}>
@@ -378,6 +408,12 @@ export default function ChatScreen({ onBack, city, booking, userType }) {
           <Icon name="send" size={18} />
         </button>
       </div>
+      </>)}
+
+      {showReport && currentUserId && otherUserId && (
+        <ReportBlockSheet myId={currentUserId} target={{ id: otherUserId, name: otherPartyName }} kind="chat" refId={booking?.id}
+          onClose={() => setShowReport(false)} onBlockChange={setIBlocked} />
+      )}
     </div>
   );
 }

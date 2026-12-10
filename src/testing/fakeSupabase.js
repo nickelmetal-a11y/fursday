@@ -214,6 +214,12 @@ const defaultRpcs = {
     return u ? [{ phone: u.phone || null, email: u.email || null }] : [];
   },
   phone_available: ({ p }) => !db.table('users').some(u => u.id !== currentUser?.id && normalizePhone(u.phone) && normalizePhone(u.phone) === normalizePhone(p)),
+  admin_set_blocked: ({ target, blocked, reason }) => {
+    const u = db.one('users', { id: target });
+    if (!u) throw new Error('no such user');
+    Object.assign(u, { is_blocked: blocked, blocked_reason: blocked ? reason : null });
+    return null;
+  },
   is_admin_user: () => !!(currentUser && db.one('users', { id: currentUser.id })?.is_admin),
   preview_promo: ({ p_code, p_amount_rupees }) => {
     const p = db.table('promo_codes').find(x => x.code.toUpperCase() === String(p_code).toUpperCase() && x.status === 'active');
@@ -268,6 +274,13 @@ export const supabase = {
     signOut: () => { db.signInAs(null); return Promise.resolve({ error: null }); },
     signInWithOtp: () => Promise.resolve({ error: null }),
     verifyOtp: () => Promise.resolve({ data: { user: currentUser }, error: null }),
+    // The only accepted password is "right-password"; the account is found by its email.
+    signInWithPassword: ({ email, password }) => {
+      const u = db.table('users').find(x => (x.email || '').toLowerCase() === (email || '').toLowerCase());
+      if (!u || password !== 'right-password') return Promise.resolve({ data: { user: null }, error: { message: 'Invalid login credentials' } });
+      db.signInAs(u.id);
+      return Promise.resolve({ data: { user: currentUser }, error: null });
+    },
     mfa: {
       getAuthenticatorAssuranceLevel: () => Promise.resolve({ data: { currentLevel: 'aal1', nextLevel: 'aal1' } }),
       listFactors: () => Promise.resolve({ data: { totp: [], all: [] } }),
