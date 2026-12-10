@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { db } from '../testing/fakeSupabase';
+import { decideCancel } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
 import BookingsDashboard from '../BookingsDashboard';
 import BookingFlow from '../BookingFlow';
@@ -54,7 +55,16 @@ async function expandCard(sitterName) {
 
 // Drives BookingsDashboard -> "Cancel this booking" -> CancellationPolicyModal
 // through all three steps, returning the text the parent saw on each step.
-async function cancelViaPolicy(sitterName, reason = 'Change of plans') {
+// A paid and accepted booking is cancelled by request: the parent asks, an admin confirms.
+async function adminConfirms(bookingId) {
+  await waitFor(() => expect(db.one('bookings', { id: bookingId }).cancel_requested_by).toBe('parent'));
+  const was = db.user && db.user.id;
+  db.signInAs(IDS.admin);
+  await decideCancel(bookingId, true);
+  if (was) db.signInAs(was);
+}
+
+async function cancelViaPolicy(sitterName, reason = 'Change of plans', bookingId) {
   await expandCard(sitterName);
   fireEvent.click(screen.getByText('✕ Cancel this booking'));
   const card = screen.getByText('Cancellation Policy').parentElement.parentElement;
@@ -62,7 +72,9 @@ async function cancelViaPolicy(sitterName, reason = 'Change of plans') {
   fireEvent.click(within(card).getByText('Cancel booking'));
   fireEvent.click(screen.getByText(reason));
   const confirmText = screen.getByText('Confirm cancellation').parentElement.textContent;
-  fireEvent.click(screen.getByText('Yes, cancel this booking'));
+  const asRequest = !!screen.queryByText('Send cancellation request');
+  fireEvent.click(screen.getByText(asRequest ? 'Send cancellation request' : 'Yes, cancel this booking'));
+  if (asRequest && bookingId) await adminConfirms(bookingId);
   return { policyText, confirmText };
 }
 
@@ -101,7 +113,7 @@ async function applyPromo(code) {
 describe('Parent money scenarios', () => {
   test('S1: cancel a paid booking 5 days out (Priya) gives a 100% refund of Rs.400', async () => {
     await openDashboard(IDS.ananya);
-    const { policyText, confirmText } = await cancelViaPolicy('Priya Kapoor');
+    const { policyText, confirmText } = await cancelViaPolicy('Priya Kapoor', 'Change of plans', 'bk-far');
 
     await waitFor(() => expect(db.one('bookings', { id: 'bk-far' }).status).toBe('cancelled'));
     const row = db.one('bookings', { id: 'bk-far' });
@@ -121,13 +133,14 @@ describe('Parent money scenarios', () => {
   test('S1: the quick "Cancel booking" button on the card applies the same refund policy', async () => {
     await openDashboard(IDS.ananya);
     let card = await screen.findByText('with Priya Kapoor');
-    while (!within(card).queryByText('Cancel booking')) card = card.parentElement;
-    fireEvent.click(within(card).getByText('Cancel booking'));
+    while (!within(card).queryByText('Request cancellation')) card = card.parentElement;
+    fireEvent.click(within(card).getByText('Request cancellation'));
     // The quick button now opens the same policy sheet as the detailed one.
     const sheet = (await screen.findByText('Keep booking', { exact: false })).closest('div[style*="border-radius: 24px"]');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel booking' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change of plans' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel this booking' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send cancellation request' }));
+    await adminConfirms('bk-far');
 
     await waitFor(() => expect(db.one('bookings', { id: 'bk-far' }).status).toBe('cancelled'));
     const row = db.one('bookings', { id: 'bk-far' });
@@ -183,7 +196,7 @@ describe('Parent money scenarios', () => {
 
   test('S10: cancelling under 24h before (bk-soon) gives 0% refund and says so', async () => {
     await openDashboard(IDS.rohit);
-    const { policyText, confirmText } = await cancelViaPolicy('राम सिंह');
+    const { policyText, confirmText } = await cancelViaPolicy('राम सिंह', 'Change of plans', 'bk-soon');
 
     await waitFor(() => expect(db.one('bookings', { id: 'bk-soon' }).status).toBe('cancelled'));
     const row = db.one('bookings', { id: 'bk-soon' });
@@ -195,7 +208,7 @@ describe('Parent money scenarios', () => {
 
   test('S11: cancelling 24-72h before (bk-mid) gives 75% = Rs.300', async () => {
     await openDashboard(IDS.ananya);
-    const { policyText, confirmText } = await cancelViaPolicy('सुनीता देवी');
+    const { policyText, confirmText } = await cancelViaPolicy('सुनीता देवी', 'Change of plans', 'bk-mid');
 
     await waitFor(() => expect(db.one('bookings', { id: 'bk-mid' }).status).toBe('cancelled'));
     const row = db.one('bookings', { id: 'bk-mid' });
@@ -216,7 +229,7 @@ describe('Parent money scenarios', () => {
     db.one('bookings', { id: 'bk-far' }).status = 'completed';
     db.one('bookings', { id: 'bk-mid' }).status = 'completed';
     await openDashboard(IDS.ananya);
-    const { policyText } = await cancelViaPolicy('राम सिंह');
+    const { policyText } = await cancelViaPolicy('राम सिंह', 'Change of plans', 'bk-edge');
 
     await waitFor(() => expect(db.one('bookings', { id: 'bk-edge' }).status).toBe('cancelled'));
     expect(policyText).toContain('Full refund (100%)');

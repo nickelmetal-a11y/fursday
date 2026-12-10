@@ -8,7 +8,7 @@ import crypto from 'crypto';
 import { db } from '../testing/fakeSupabase';
 import { payments } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
-import { createOrder, verifyPayment, capturePayment, releaseHold, releasePayout, cancelBooking, runReleaseCheck, startTip, verifyTip, adjustMoney } from '../paymentsClient';
+import { createOrder, verifyPayment, capturePayment, releaseHold, releasePayout, cancelBooking, requestCancel, decideCancel, runReleaseCheck, startTip, verifyTip, adjustMoney } from '../paymentsClient';
 import { markPayoutsPaid } from '../AdminPayouts';
 import { invokeServer } from '../testing/fakePayments';
 import webhook from '../../api/razorpay-webhook';
@@ -84,6 +84,12 @@ async function pay(ids) {
 const complete = (id) => { Object.assign(row(id), { status: 'completed', completed_at: new Date().toISOString() }); return { outcome: 'walk done' }; };
 const markPaid = (id) => markPayoutsPaid([{ id, amount: ledger(id).hostShare / 100, tipPaise: row(id).tip_paise || 0 }]);
 const rupees = (r) => Math.round(r * 100);
+// A paid, accepted booking is cancelled in two steps: the parent asks, an admin confirms (refund by the policy).
+async function parentCancel(id, reason) {
+  await requestCancel(id, reason);
+  db.signInAs(IDS.admin);
+  try { return await decideCancel(id, true); } finally { db.signInAs(IDS.ananya); }
+}
 
 // Paid, accepted: the usual start for the cancellation scenarios.
 async function paidAndAccepted(extra) {
@@ -238,7 +244,7 @@ describe('Refunds by timing and policy', () => {
     const id = newBooking({ cancellation_policy: policy });
     at(before(250)); await step(IDS.ananya, 'Books a Rs.400 walk and pays', () => pay([id]));
     await step(IDS.priyaUser, 'Accepts (money is charged now)', () => capturePayment(id));
-    at(before(hours)); await step(IDS.ananya, 'Cancels ' + hours + 'h before the walk', () => cancelBooking(id, 'Plans changed'));
+    at(before(hours)); await step(IDS.ananya, 'Asks to cancel ' + hours + 'h before the walk; Fursday confirms', () => parentCancel(id, 'Plans changed'));
     if (fee) { at(after(25)); await step('system', 'Daily sweep: the fee becomes payable', () => runReleaseCheck()); }
     finish();
     expect(row(id)).toMatchObject({ status: 'cancelled', refund_percentage: pct, refunded_amount_paise: rupees(back), refund_amount_paise: rupees(back) });
@@ -250,7 +256,11 @@ describe('Refunds by timing and policy', () => {
   test('M18: the host cancels after accepting: full refund, nothing for the host', async () => {
     scenario('M18', 'Host cancels after accepting', 'Full Rs.400 refund to the parent. Host gets nothing. Fursday keeps nothing.');
     const id = await paidAndAccepted();
-    at(before(5)); await step(IDS.priyaUser, 'Cancels the job 5h before', () => releaseHold(id, 'Host: Family emergency'));
+    at(before(5)); await step(IDS.priyaUser, 'Asks to cancel the job 5h before; Fursday confirms', async () => {
+      await requestCancel(id, 'Family emergency');
+      db.signInAs(IDS.admin);
+      return decideCancel(id, true);
+    });
     finish();
     expect(ledger(id)).toMatchObject({ stage: 'Refunded in full', charged: rupees(400), refunded: rupees(400), hostShare: 0, fursday: 0, checks: [] });
   });
@@ -280,7 +290,7 @@ describe('Disputes, refunds by hand and admin corrections', () => {
   test('M21: an old payment without online refunds: refund owed until the admin records it', async () => {
     scenario('M21', 'Refund sent by hand', 'Old payment (before online checkout). Cancel 100h before → Rs.400 owed by hand; the Ledger flags it until the admin records the refund with a reason.');
     const id = newBooking({ status: 'confirmed', payment_status: 'paid', payment_id: 'pay_old' });
-    at(before(100)); await step(IDS.ananya, 'Cancels 100h before the walk', () => cancelBooking(id, 'Plans changed'));
+    at(before(100)); await step(IDS.ananya, 'Asks to cancel 100h before the walk; Fursday confirms', () => parentCancel(id, 'Plans changed'));
     expect(ledger(id)).toMatchObject({ refundOwed: rupees(400) });
     expect(ledger(id).checks).toEqual([expect.stringMatching(/Refund of Rs\.400 still to send/)]);
     await step(IDS.admin, 'Sends Rs.400 by UPI, then records it in the Ledger', () => adjustMoney(id, { refunded_amount_paise: 40000, payment_status: 'refunded' }, 'Refund sent by UPI, ref 4412'));
@@ -426,7 +436,7 @@ describe('Razorpay readiness', () => {
   test('M30: a refund Razorpay could not complete is owed again', async () => {
     scenario('M30', 'Refund failed at Razorpay', 'Ananya cancels 100h before: Rs.400 refund sent. Razorpay later reports the refund failed, so Rs.400 is owed again and the Ledger flags it.');
     const id = await paidAndAccepted();
-    at(before(100)); await step(IDS.ananya, 'Cancels 100h before the walk', () => cancelBooking(id, 'Plans changed'));
+    at(before(100)); await step(IDS.ananya, 'Asks to cancel 100h before the walk; Fursday confirms', () => parentCancel(id, 'Plans changed'));
     const refund = db.rows('payment_events', { booking_id: id, kind: 'refunded' })[0];
     const failed = { refund: { entity: { id: refund.gateway_ref, payment_id: row(id).payment_id, amount: 40000 } } };
     await step('system', 'Razorpay webhook: refund.failed', () => hook('refund.failed', failed));

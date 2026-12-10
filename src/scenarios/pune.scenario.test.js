@@ -15,7 +15,10 @@ import AdminBroadcast from '../AdminBroadcast';
 import BroadcastRequest from '../BroadcastRequest';
 import InboxScreen from '../InboxScreen';
 
+import { decideCancel } from '../paymentsClient';
+
 jest.mock('../supabase', () => require('../testing/fakeSupabase'));
+jest.mock('../paymentsClient', () => require('../testing/partialPayments'));
 
 beforeEach(() => {
   localStorage.clear();
@@ -88,8 +91,12 @@ describe('Pune: booking and money', () => {
     const sheet = screen.getByText('Cancellation Policy').parentElement.parentElement;
     fireEvent.click(within(sheet).getByText('Cancel booking'));
     fireEvent.click(screen.getByText('Change of plans'));
-    fireEvent.click(screen.getByText('Yes, cancel this booking'));
-    await waitFor(() => expect(db.one('bookings', { id: bookingId }).status).toBe('cancelled'));
+    // A paid, accepted booking is only asked to cancel; Fursday (an admin) confirms it.
+    fireEvent.click(screen.getByText('Send cancellation request'));
+    await waitFor(() => expect(db.one('bookings', { id: bookingId }).cancel_requested_at).toBeTruthy());
+    expect(db.one('bookings', { id: bookingId }).status).toBe('confirmed');
+    db.signInAs(IDS.admin);
+    await decideCancel(bookingId, true);
     return db.one('bookings', { id: bookingId });
   }
 

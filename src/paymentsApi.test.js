@@ -81,6 +81,13 @@ async function call(action, token, body = {}, method = 'POST') {
   return res;
 }
 
+// A paid, accepted booking is cancelled in two steps: the parent asks, an admin confirms (by the policy).
+async function parentCancelConfirmed(id, reason = 'Change of plans') {
+  const asked = await call('request-cancel', 'tok-parent', { booking_id: id, reason });
+  expect(asked.statusCode).toBe(200);
+  return call('decide-cancel', 'tok-admin', { booking_id: id, approve: true });
+}
+
 beforeEach(() => {
   jest.resetModules();
   withRealParent();
@@ -305,7 +312,12 @@ describe('release-hold', () => {
   test('a sitter cancelling an accepted job refunds the captured money in full', async () => {
     withKeys();
     db.bookings.push(booking('b1', { status: 'confirmed', payment_status: 'held', payment_id: 'pay_1', payment_mode: 'test', payout_status: 'on_hold' }));
-    await call('release-hold', 'tok-sitter', { booking_id: 'b1', reason: 'Sitter unwell' });
+    const direct = await call('release-hold', 'tok-sitter', { booking_id: 'b1', reason: 'Sitter unwell' });
+    expect(direct.body.code).toBe('needs_request');
+    expect(row('b1').status).toBe('confirmed');
+    await call('request-cancel', 'tok-sitter', { booking_id: 'b1', reason: 'Sitter unwell' });
+    expect(row('b1').status).toBe('confirmed');
+    await call('decide-cancel', 'tok-admin', { booking_id: 'b1', approve: true });
     expect(rzCalls.find(c => c.path === '/payments/pay_1/refund').body.amount).toBe(40000);
     expect(row('b1')).toMatchObject({ payment_status: 'refunded', refunded_amount_paise: 40000, payout_status: null });
   });
@@ -315,7 +327,11 @@ describe('cancel', () => {
   test('the refund % is recomputed on the server from the booking time; the app cannot ask for more', async () => {
     withKeys();
     db.bookings.push(booking('b1', { status: 'confirmed', payment_status: 'held', payment_id: 'pay_1', payment_mode: 'test', payout_status: 'on_hold', ...istSlot(48) }));
-    const res = await call('cancel', 'tok-parent', { booking_id: 'b1', reason: 'Change of plans', refund_percentage: 100, refund_amount_paise: 40000 });
+    const direct = await call('cancel', 'tok-parent', { booking_id: 'b1', reason: 'Change of plans', refund_percentage: 100, refund_amount_paise: 40000 });
+    expect(direct.statusCode).toBe(409);
+    expect(direct.body.code).toBe('needs_request');
+    expect(row('b1').status).toBe('confirmed');
+    const res = await parentCancelConfirmed('b1');
     expect(res.body).toMatchObject({ ok: true, refund_percentage: 75, refund_amount_paise: 30000 });
     expect(rzCalls.find(c => c.path === '/payments/pay_1/refund').body.amount).toBe(30000);
     expect(row('b1')).toMatchObject({ status: 'cancelled', payment_status: 'partially_refunded', refunded_amount_paise: 30000, refund_percentage: 75, payout_status: 'on_hold', sitter_payout_paise: 10000 });
@@ -325,7 +341,7 @@ describe('cancel', () => {
   test('under 24h before: no refund and Razorpay is not called', async () => {
     withKeys();
     db.bookings.push(booking('b1', { status: 'confirmed', payment_status: 'held', payment_id: 'pay_1', payment_mode: 'test', ...istSlot(5) }));
-    const res = await call('cancel', 'tok-parent', { booking_id: 'b1', reason: 'Change of plans' });
+    const res = await parentCancelConfirmed('b1');
     expect(res.body).toMatchObject({ refund_percentage: 0, refund_amount_paise: 0 });
     expect(rzCalls).toHaveLength(0);
     expect(row('b1')).toMatchObject({ status: 'cancelled', payment_status: 'held', refunded_amount_paise: 0 });
@@ -351,7 +367,7 @@ describe('cancel', () => {
   test('a payment from before order-based checkout is recorded for a refund by hand', async () => {
     withKeys();
     db.bookings.push(booking('b1', { status: 'confirmed', payment_status: 'paid', payment_id: 'pay_old', payment_mode: null }));
-    const res = await call('cancel', 'tok-parent', { booking_id: 'b1', reason: 'Change of plans' });
+    const res = await parentCancelConfirmed('b1');
     expect(res.body.outcome).toBe('refund_manual');
     expect(rzCalls).toHaveLength(0);
     expect(events('b1', 'refund_due')[0].note).toMatch(/^Refund by hand/);
@@ -416,7 +432,11 @@ describe('sweep', () => {
 
 describe('host cancellation policies', () => {
   const paid = (id, h, extra) => booking(id, { status: 'confirmed', payment_status: 'held', payment_id: 'pay_' + id, payment_mode: 'test', payout_status: 'on_hold', ...istSlot(h), ...extra });
-  const cancel = async (id) => (await call('cancel', 'tok-parent', { booking_id: id, reason: 'Change of plans' })).body;
+  const cancel = async (id) => {
+    const b = db.bookings.find(x => x.id === id);
+    // An unaccepted hold is cancelled by the parent at once; an accepted, paid booking needs the admin's confirmation.
+    return (b.status === 'confirmed' ? await parentCancelConfirmed(id) : await call('cancel', 'tok-parent', { booking_id: id, reason: 'Change of plans' })).body;
+  };
 
   test('flexible: 100% from 24h before, nothing later', async () => {
     withKeys();
@@ -447,7 +467,8 @@ describe('host cancellation policies', () => {
   test('the policy never touches what the sitter cancels or an unaccepted hold: always 100%', async () => {
     withKeys();
     db.bookings.push(paid('x1', 5, { cancellation_policy: 'strict' }), booking('x2', { payment_status: 'authorized', payment_id: 'pay_x2', payment_mode: 'test', cancellation_policy: 'strict', ...istSlot(5) }));
-    await call('release-hold', 'tok-sitter', { booking_id: 'x1', reason: 'Sitter unwell' });
+    await call('request-cancel', 'tok-sitter', { booking_id: 'x1', reason: 'Sitter unwell' });
+    await call('decide-cancel', 'tok-admin', { booking_id: 'x1', approve: true });
     expect(row('x1')).toMatchObject({ payment_status: 'refunded', refunded_amount_paise: 40000 });
     expect(await cancel('x2')).toMatchObject({ refund_percentage: 100, outcome: 'voided' });
   });
@@ -486,7 +507,7 @@ describe('several bookings in one order (repeat plans)', () => {
     expect(row('w1')).toMatchObject({ payment_status: 'authorized', payment_id: 'pay_1' });
     expect(row('w2')).toMatchObject({ payment_status: 'authorized', payment_id: 'pay_1' });
     expect(db.notifications.filter(n => n.type === 'booking_request')).toHaveLength(1);
-    expect(db.notifications[0].body).toContain('Rs.800 for 2 bookings');
+    expect(db.notifications[0].body).toContain('Rs.800 for 2 visits');
   });
 
   test('a payment that only covers part of the plan is refused', async () => {
@@ -524,7 +545,7 @@ describe('several bookings in one order (repeat plans)', () => {
     withKeys(); plan();
     await payPlan();
     await call('capture', 'tok-sitter', { booking_id: 'w1' });
-    const res = await call('cancel', 'tok-parent', { booking_id: 'w2', reason: 'Away that week' });
+    const res = await parentCancelConfirmed('w2', 'Away that week');
     expect(res.body).toMatchObject({ refund_percentage: 100, refund_amount_paise: 40000 });
     expect(rzCalls.find(c => c.path === '/payments/pay_1/refund').body.amount).toBe(40000);
     expect(row('w1')).toMatchObject({ status: 'confirmed', payment_status: 'held' });

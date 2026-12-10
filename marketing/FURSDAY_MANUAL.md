@@ -112,7 +112,10 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/payments/simulate` | POST | Test accounts and admins | Simulated payment while keys are test keys |
 | `/api/payments/capture` | POST | Host accepting | Captures the held card payment. Refuses paused plans and suspended hosts |
 | `/api/payments/release-hold` | POST | System | Voids an uncaptured payment |
-| `/api/payments/cancel` | POST | Parent, host, admin | Cancels and recomputes the refund on the server |
+| `/api/payments/cancel` | POST | Parent, host, admin | Cancels and recomputes the refund on the server. A paid, accepted booking is refused (409 `needs_request`) for parent and host: they use `request-cancel` |
+| `/api/payments/request-cancel` | POST | Parent or host of the booking | Asks Fursday to cancel a paid, accepted booking. Admins are told; the booking stays on |
+| `/api/payments/decide-cancel` | POST | Admin only | Confirms (refund by policy for a parent, in full for a host) or declines a cancellation request |
+| `/api/payments/check-payment` | POST | Parent | Asks Razorpay whether the order was paid (UPI can finish after the checkout window closes) and records it |
 | `/api/payments/adjust` | POST | Admin only | Corrects money fields. Needs a reason. Writes a ledger entry and an audit row |
 | `/api/payments/release-payout` | POST | Admin only | Releases a held payout early |
 | `/api/payments/message-send`, `message-list` | POST | Admin only | One-person messages with delivery and read receipts |
@@ -120,7 +123,7 @@ All are Vercel functions on https://app.fursday.in. `/api/*` also answers on fur
 | `/api/razorpay-webhook` | POST | Razorpay | Payment and refund events. HMAC-checked with the webhook secret |
 
 ## 8. Database and migrations
-Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest is 056; the next number is 057.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
+Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each new one once in Supabase → SQL Editor. **Latest written is 057 (cancel requests, to run); the next number is 058.** Every table has row-level security (RLS) from the day it is created. `DATABASE_MIGRATIONS.md` has the older history.
 
 | Migration | What it does | Run on prod? |
 |---|---|---|
@@ -211,6 +214,14 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
 - **Corrections** go through `/api/payments/adjust` with a reason of at least 5 characters. A correction changes the record only; no money moves at the gateway.
 - **Payouts**: grouped by host. "Release now" pays early. **Not collected** lists completed jobs without a charged payment; **Record payment** marks them paid with a UPI or cash reference. **Tips to pay** and **Bonuses to pay** are separate lists.
 - **Money job**: runs hourly (Supabase pg_cron at minute 37, GitHub Action as backup). Overview shows "job status" and warns after 26 hours. Admins are told if it fails.
+
+### 16b. After payment: what each person sees and how a paid booking ends (2026-12-10)
+1. **Paid.** The parent is told the money is held; the host is told "paid, accept to confirm the time" (or "paid and confirmed" if already accepted) and how much they earn. The host card shows a green notice; the parent card shows a progress strip (Requested, Paid and held, Accepted, Started, Done). If the parent's page still says "payment due" after a UPI payment, the app re-checks Razorpay by itself on load and the **I already paid: check again** button does the same.
+2. **Start and finish.** The parent's 4-digit code starts the job and is given again at hand-back. A "happening now" banner and the Active tab show anything in progress.
+3. **Cancel.** Once a booking is paid and accepted, the parent or host presses **Request cancellation** (not an instant cancel). Admins get `admin_cancel_request`; Admin → Bookings → filter **Cancellation requests** → **Confirm cancellation** (refund by policy for a parent, in full for a host) or **Decline**. Both people are told the result. Bookings that are unpaid, or paid but not yet accepted, still cancel at once.
+4. **Not finished by the end time.** The hourly job sends one reminder once the end time passes; two hours after the end it marks an `active` booking completed (finish code recorded as skipped) and tells host and parent. The 24-hour payout hold then starts.
+5. **Admin pays the host.** When the hold ends the payout is `ready` and every admin gets `admin_payout_due` ("Pay {host} Rs.N"). Transfer by UPI (Admin → Payouts), then **Mark paid**, which tells the host.
+6. **Owner checks:** run migration 057; confirm the Razorpay webhook secret equals `RAZORPAY_WEBHOOK_SECRET` in Vercel and look at Razorpay's webhook delivery log; keep the Online payment switch OFF until a real card and a real UPI booking pass accept, cancel, refund and Ledger reconcile.
 
 ## 17. Pilot payment mode: pay the host directly (use this until a gateway says yes)
 Today real parents never reach checkout. The booking is saved, nothing is charged, and the screen says *"Your host will confirm how to pay."*
@@ -561,7 +572,7 @@ mindmap
         pg_cron hourly job
       Vercel functions api
         notify
-        payments actions
+        payments actions incl. request-cancel, decide-cancel, check-payment
         razorpay-webhook
     Email
       Sign-in code
@@ -580,6 +591,10 @@ mindmap
         Pay the host directly
         Record payment in Payouts
       Ledger and payouts
+      Paid booking lifecycle 10 Dec
+        Paid: host and parent told, progress strip, re-check payment
+        Cancel by request, admin confirms or declines
+        Auto-complete 2h after end, admin told to pay host
       Commission 15 percent
         Founding hosts 0 or 5 percent for 3 months
     Advisers

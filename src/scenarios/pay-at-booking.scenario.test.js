@@ -5,7 +5,7 @@ import React from 'react';
 import crypto from 'crypto';
 import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { db } from '../testing/fakeSupabase';
-import { payments } from '../testing/fakePayments';
+import { payments, decideCancel } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
 import BookingFlow from '../BookingFlow';
 import BookingsDashboard from '../BookingsDashboard';
@@ -85,7 +85,7 @@ describe('Paying at booking', () => {
     expect(row.captured_at).toBeFalsy();
     expect(events(row.id, 'authorized')).toHaveLength(1);
     expect(notes(IDS.priyaUser, 'booking_request')).toHaveLength(1);
-    expect(notes(IDS.priyaUser, 'booking_request')[0].body).toMatch(/paid Rs\.400 .* held safely/);
+    expect(notes(IDS.priyaUser, 'booking_request')[0].body).toMatch(/paid Rs\.400 .*Fursday is holding it: accept to confirm the time \(you earn Rs\.340\)/);
   });
 
   test('a real customer while online payments are off books as before: request sent, pay after the sitter accepts', async () => {
@@ -203,17 +203,24 @@ describe('Sitter answers a paid request', () => {
 });
 
 describe('Sitter or Fursday cancels an accepted paid job', () => {
-  test('Priya cancels: Ananya gets the whole amount back', async () => {
+  test('Priya asks to cancel; once Fursday confirms, Ananya gets the whole amount back', async () => {
     const b = addBooking('bk-sc', { status: 'confirmed', payment_status: 'held', payout_status: 'on_hold', booking_date: isoDate(7 * DAY) });
     db.signInAs(IDS.priyaUser);
     const dash = await settle(render(<SitterDashboard city="Gurgaon" onBack={() => {}} />));
     fireEvent.click(within(dash.container).getByRole('button', { name: /^Upcoming/ }));
     fireEvent.click(within(cardFor(dash, b)).getByText(b.booking_date));
-    fireEvent.click(within(cardFor(dash, b)).getByRole('button', { name: 'Cancel this job' }));
+    fireEvent.click(within(cardFor(dash, b)).getByRole('button', { name: 'Request cancellation' }));
+
+    await waitFor(() => expect(db.one('bookings', { id: 'bk-sc' }).cancel_requested_by).toBe('host'));
+    expect(db.one('bookings', { id: 'bk-sc' })).toMatchObject({ status: 'confirmed', payment_status: 'held' });
+    expect(notes(IDS.admin, 'admin_cancel_request').length).toBeGreaterThanOrEqual(1);
+    db.signInAs(IDS.admin);
+    await decideCancel('bk-sc', true);
 
     await waitFor(() => expect(db.one('bookings', { id: 'bk-sc' }).payment_status).toBe('refunded'));
     expect(db.one('bookings', { id: 'bk-sc' })).toMatchObject({ status: 'cancelled', refunded_amount_paise: 40000, payout_status: null });
-    expect(notes(IDS.ananya, 'payment_refunded')).toHaveLength(1);
+    expect(notes(IDS.ananya, 'booking_cancelled')).toHaveLength(1);
+    expect(notes(IDS.ananya, 'booking_cancelled')[0].body).toMatch(/Rs\.400 \(100%\) goes back to the original payment method/);
   });
 
   test('an admin cancels a held booking: the server refunds it in full', async () => {
@@ -233,7 +240,7 @@ describe('Sitter or Fursday cancels an accepted paid job', () => {
 });
 
 describe('Parent cancels a paid booking', () => {
-  test('48h before: the server applies the 75% tier and Ananya sees the refund', async () => {
+  test('48h before: Ananya asks, Fursday confirms, the server applies the 75% tier and she sees the refund', async () => {
     const start = new Date(Date.now() + 48 * 3600 * 1000 + 5.5 * 3600 * 1000).toISOString();
     const b = addBooking('bk-can', {
       status: 'confirmed', payment_status: 'held', payout_status: 'on_hold', captured_at: new Date().toISOString(),
@@ -241,18 +248,22 @@ describe('Parent cancels a paid booking', () => {
     });
     db.signInAs(IDS.ananya);
     const parent = await settle(render(<BookingsDashboard city="Gurgaon" onBack={() => {}} onNav={() => {}} onPayNow={jest.fn()} />));
-    fireEvent.click(within(cardByTime(parent, b)).getByRole('button', { name: 'Cancel booking' }));
+    fireEvent.click(within(cardByTime(parent, b)).getByRole('button', { name: 'Request cancellation' }));
     expect(screen.getByText('Your refund').parentElement.textContent).toMatch(/₹300/);
     fireEvent.click(within(screen.getByText('Keep booking').closest('div[style*="border-radius: 24px"]')).getByRole('button', { name: 'Cancel booking' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change of plans' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel this booking' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send cancellation request' }));
 
-    await waitFor(() => expect(db.one('bookings', { id: 'bk-can' }).status).toBe('cancelled'));
+    expect(await screen.findByText('Cancellation requested')).toBeInTheDocument();
+    expect(db.one('bookings', { id: 'bk-can' })).toMatchObject({ status: 'confirmed', cancel_requested_by: 'parent' });
+    expect(payments.calls.find(c => c.action === 'request-cancel')).toEqual({ action: 'request-cancel', booking_id: 'bk-can', reason: 'Change of plans' });
+
+    db.signInAs(IDS.admin);
+    await decideCancel('bk-can', true);
+    db.signInAs(IDS.ananya);
+    expect(db.one('bookings', { id: 'bk-can' }).status).toBe('cancelled');
     // The 25% the policy keeps is Priya's cancellation fee.
     expect(db.one('bookings', { id: 'bk-can' })).toMatchObject({ payment_status: 'partially_refunded', refunded_amount_paise: 30000, refund_percentage: 75, payout_status: 'on_hold', sitter_payout_paise: 10000 });
-    expect(payments.calls.find(c => c.action === 'cancel')).toEqual({ action: 'cancel', booking_id: 'bk-can', reason: 'Change of plans' });
-    // The sheet confirms the refund the server made before closing.
-    expect(await screen.findByText(/₹300 \(75%\) is on its way back/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(within(parent.container).getByRole('button', { name: /^Past/ })).toBeInTheDocument());
     fireEvent.click(within(parent.container).getByRole('button', { name: /^Past/ }));

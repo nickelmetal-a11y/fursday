@@ -11,7 +11,7 @@ import CareLevel from './ui/CareLevel';
 import ReferCard from './ui/ReferCard';
 import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
-import { capturePayment, releaseHold, moneyInHand, moneyCaptured, serverUnavailable } from './paymentsClient';
+import { capturePayment, releaseHold, requestCancel, needsAdminConfirm, moneyInHand, moneyCaptured, serverUnavailable } from './paymentsClient';
 import { sitterNetPaise } from './adminInsights';
 import LanguageToggle from './LanguageToggle';
 import SitterRequestsFeed, { loadInvitedRequests, openInvites } from './SitterRequestsFeed';
@@ -222,6 +222,15 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
 
   // A sitter cancelling an accepted job always refunds the parent in full (Terms section 3).
   const sitterCancel = async (b) => {
+    // A paid, accepted job is cancelled only after Fursday confirms the request.
+    if (needsAdminConfirm(b)) {
+      const why = window.prompt(tr('sitter_cancelRequestPrompt'));
+      if (!why) return;
+      try { await requestCancel(b.id, why); alert(tr('sitter_cancelRequestSent')); }
+      catch (e) { alert(tr('sitter_errCancel') + e.message); }
+      loadData();
+      return;
+    }
     const reason = window.prompt(tr('sitter_cancelPrompt'));
     if (!reason) return;
     const paid = moneyInHand(b);
@@ -336,9 +345,13 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     const arrival = arrivalStatus[b.id];
     const otpLabel = isDropOff(b) ? tr('enterOtpTitleDrop') : tr(b.service_type === 'dropin' ? 'enterOtpTitleVisit' : 'enterOtpTitleWalk');
     const planPaused = !!b.series_id && pausedSeries.has(b.series_id) && ['pending', 'confirmed'].includes(b.status);
-    const cancelJobButton = (
+    const paid = moneyInHand(b);
+    const requested = !!b.cancel_requested_at;
+    const money = { amount: Math.round((b.gross_amount_paise || 0) / 100), net: Math.round(sitterNetPaise(b, sitterProfile) / 100), date: b.booking_date || '', time: b.time_slot || '' };
+    const cancelLabel = needsAdminConfirm(b) ? tr('sitter_cancelRequestJob') : tr('sitter_cancelJob');
+    const cancelJobButton = requested ? null : (
       <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }} style={{ ...ui.dangerButton, width: '100%', marginTop: 10 }}>
-        {tr('sitter_cancelJob')}
+        {cancelLabel}
       </button>
     );
     return (
@@ -373,10 +386,28 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
               <Icon name="pause" size={16} />
               <span>{tr('sitter_planPaused', { name: b.users?.name || tr('sitter_thePetParent') })}</span>
             </div>
-          ) : b.status === 'pending' && (
+          ) : b.status === 'pending' && !paid ? (
             <div style={notice('warning')}>
               <Icon name="clock" size={16} />
               <span>{tr('newBookingBanner')}</span>
+            </div>
+          ) : ['pending', 'confirmed'].includes(b.status) && (
+            paid ? (
+              <div role="status" style={notice('success')}>
+                <Icon name="check" size={16} />
+                <span>{tr(b.status === 'confirmed' ? 'sitter_paidConfirmed' : 'sitter_paidAccept', money)}</span>
+              </div>
+            ) : (
+              <div role="status" style={notice('warning')}>
+                <Icon name="clock" size={16} />
+                <span>{tr('sitter_confirmedUnpaid', money)}</span>
+              </div>
+            )
+          )}
+          {requested && ['pending', 'confirmed'].includes(b.status) && (
+            <div role="status" style={notice('warning')}>
+              <Icon name="info" size={16} />
+              <span>{tr(b.cancel_requested_by === 'host' ? 'sitter_cancelRequestedByYou' : 'sitter_cancelRequestedByParent')}</span>
             </div>
           )}
           {b.status === 'active' && (
@@ -453,10 +484,12 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                     style={{ ...ui.primaryButton, minHeight: 48, padding: '0 22px', flexShrink: 0 }}>{tr('start')}</button>
                 </div>
                 {otpError[b.id] && <div role="alert" style={{ fontSize: font.sm, color: color.danger, marginTop: 8 }}>{otpError[b.id]}</div>}
-                <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }}
-                  style={{ ...ui.dangerButton, width: '100%', marginTop: 14 }}>
-                  {tr('sitter_cancelJob')}
-                </button>
+                {!requested && (
+                  <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }}
+                    style={{ ...ui.dangerButton, width: '100%', marginTop: 14 }}>
+                    {cancelLabel}
+                  </button>
+                )}
               </div>
             )}
             {b.status === 'active' && (
@@ -489,7 +522,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                           <span>{tr('finishCodeTitle')}</span>
                         </div>
                         <div style={{ fontSize: font.sm, color: color.text, marginBottom: 10, lineHeight: 1.5 }}>{tr('finishCodeHint', { name: b.users?.name || tr('sitter_thePetParent') })}</div>
-                        <input value={otpEntry['end-' + b.id] || ''} onChange={e => setOtpEntry({ ...otpEntry, ['end-' + b.id]: e.target.value.replace(/D/g,'').slice(0,4) })}
+                        <input value={otpEntry['end-' + b.id] || ''} onChange={e => setOtpEntry({ ...otpEntry, ['end-' + b.id]: e.target.value.replace(/\D/g,'').slice(0,4) })}
                           placeholder="0000" inputMode="numeric" maxLength={4} aria-label={tr('finishCodeTitle')}
                           style={{ ...ui.input, width: '100%', boxSizing: 'border-box', fontSize: font.xl, fontWeight: 600, letterSpacing: 8, textAlign: 'center', marginBottom: 10, ...money }} />
                         {otpError['end-' + b.id] && <div role="alert" style={{ fontSize: font.sm, color: color.danger, marginBottom: 10 }}>{otpError['end-' + b.id]}</div>}
@@ -505,6 +538,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
                         {tr('finishWithoutCode')}
                       </button>
                     )}
+                    <div style={{ fontSize: font.xs, color: color.muted, marginTop: 10, lineHeight: 1.5 }}>{tr('sitter_autoCompleteNote')}</div>
                   </div>
                 )}
               </div>

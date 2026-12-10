@@ -6,7 +6,7 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import { db, supabase } from '../testing/fakeSupabase';
 import { payments } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
-import { cancelBooking, capturePayment, simulateTip } from '../paymentsClient';
+import { cancelBooking, capturePayment, simulateTip, requestCancel, decideCancel } from '../paymentsClient';
 import AdminPanel from '../AdminPanel';
 import AdminReports, { toCsv } from '../AdminReports';
 import BookingsDashboard from '../BookingsDashboard';
@@ -115,7 +115,10 @@ describe('1. Reports count what late cancellations kept, once', () => {
     addBooking('r-void', { booking_date: '2026-12-03', payment_status: 'authorized', payment_mode: 'simulated', payment_id: 'sim_void', paid_at: new Date().toISOString() });
     addBooking('r-unpaid', { booking_date: '2026-12-03', status: 'confirmed' });
     db.signInAs(IDS.ananya);
-    for (const id of ['r-late', 'r-promo', 'r-found', 'r-full', 'r-void', 'r-unpaid']) await cancelBooking(id, 'Change of plans');
+    for (const id of ['r-late', 'r-promo', 'r-found', 'r-full']) await requestCancel(id, 'Change of plans');
+    for (const id of ['r-void', 'r-unpaid']) await cancelBooking(id, 'Change of plans');
+    db.signInAs(IDS.admin);
+    for (const id of ['r-late', 'r-promo', 'r-found', 'r-full']) await decideCancel(id, true);
   }
 
   test('the server keeps the policy fee for the sitter; a void, a full refund and an unpaid cancel keep nothing', async () => {

@@ -45,6 +45,9 @@ export const capturePayment = (bookingId) => call('capture', { booking_id: booki
 export const releaseHold = (bookingId, reason) => call('release-hold', { booking_id: bookingId, reason });
 export const releasePayout = (bookingId, reason) => call('release-payout', { booking_id: bookingId, reason });
 export const cancelBooking = (bookingId, reason) => call('cancel', { booking_id: bookingId, reason });
+export const requestCancel = (bookingId, reason) => call('request-cancel', { booking_id: bookingId, reason });
+export const decideCancel = (bookingId, approve, note) => call('decide-cancel', { booking_id: bookingId, approve, note });
+export const checkPayment = (bookingId) => call('check-payment', { booking_id: bookingId });
 export const runReleaseCheck = () => call('sweep', {});
 export const sendAdminMessage = (userId, title, body) => call('message-send', { user_id: userId, title, body });
 export const listAdminMessages = () => call('message-list', {});
@@ -72,6 +75,8 @@ export const refundPercentFor = (policy, hoursBefore) => {
 };
 export const moneyInHand = (b) => ['authorized', 'held', 'paid'].includes(b?.payment_status);
 export const moneyCaptured = (b) => ['held', 'paid'].includes(b?.payment_status);
+// An accepted booking whose money Fursday holds is cancelled only after an admin confirms the request.
+export const needsAdminConfirm = (b) => b?.status === 'confirmed' && moneyInHand(b);
 
 const SVC_KEYS = { walk30: 'pay_svcWalk', walk60: 'pay_svcWalk', boarding: 'pay_svcBoarding', daycare: 'pay_svcDaycare' };
 

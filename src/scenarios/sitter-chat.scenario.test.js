@@ -2,6 +2,8 @@ import React from 'react';
 import { render, fireEvent, waitFor, within } from '@testing-library/react';
 
 jest.mock('../supabase', () => require('../testing/fakeSupabase'));
+jest.mock('../paymentsClient', () => require('../testing/partialPayments'));
+import { decideCancel } from '../paymentsClient';
 
 import { db, supabase } from '../testing/fakeSupabase';
 import { buildSeed, IDS } from '../testing/seed';
@@ -333,18 +335,25 @@ test('S6: English proposal and Devanagari reply round-trip byte-perfect between 
 });
 
 // ─── S9 ───────────────────────────────────────────────────────────────────
-test('S9: sitter can cancel a confirmed booking and the parent is notified', async () => {
+test('S9: sitter asks to cancel a paid, confirmed booking; Fursday confirms; the parent is notified and refunded', async () => {
   const far = db.one('bookings', { id: 'bk-far' });
   window.prompt = jest.fn(() => 'Family emergency');
+  window.alert = jest.fn();
   const dash = await renderSitterDashboard(IDS.priyaUser);
   clickTab(dash, 'Upcoming');
   const card = cardFor(dash, far);
   fireEvent.click(within(card).getByText(far.booking_date));
-  const cancelBtn = within(cardFor(dash, far)).queryByRole('button', { name: 'Cancel this job' });
+  const cancelBtn = within(cardFor(dash, far)).queryByRole('button', { name: 'Request cancellation' });
   expect(cancelBtn).not.toBeNull();
   fireEvent.click(cancelBtn);
-  await waitFor(() => expect(db.one('bookings', { id: 'bk-far' }).status).toBe('cancelled'));
-  await waitFor(() => expect(db.rows('notifications', { user_id: IDS.ananya, type: 'booking_cancelled' })).toHaveLength(1));
+  await waitFor(() => expect(db.one('bookings', { id: 'bk-far' }).cancel_requested_by).toBe('host'));
+  expect(db.one('bookings', { id: 'bk-far' }).status).toBe('confirmed');
+  expect(db.rows('notifications', { type: 'admin_cancel_request' }).length).toBeGreaterThanOrEqual(1);
+
+  db.signInAs(IDS.admin);
+  await decideCancel('bk-far', true);
+  expect(db.one('bookings', { id: 'bk-far' }).status).toBe('cancelled');
+  expect(db.rows('notifications', { user_id: IDS.ananya, type: 'booking_cancelled' })).toHaveLength(1);
   expect(db.one('bookings', { id: 'bk-far' })).toMatchObject({ refund_percentage: 100, refund_amount_paise: 40000 });
 });
 

@@ -19,7 +19,8 @@ export const payments = {
   razorpayCalls: [],
   calls: [],
   orders: [],
-  reset() { this.migrated = true; this.offline = false; this.razorpayCalls = []; this.calls = []; this.orders = []; },
+  orderPayments: {},
+  reset() { this.migrated = true; this.offline = false; this.razorpayCalls = []; this.calls = []; this.orders = []; this.orderPayments = {}; },
 };
 
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), json: async () => body });
@@ -47,6 +48,8 @@ function razorpay(url, opts) {
     payments.orders.push(order);
     return reply(200, order);
   }
+  // Payments a scenario says were made on an order outside the checkout window (a UPI app).
+  if (path.startsWith('/orders/') && path.endsWith('/payments')) return reply(200, { items: payments.orderPayments[path.split('/')[2]] || [] });
   if (path.startsWith('/orders/')) return reply(200, payments.orders.find(o => o.id === path.split('/')[2]) || {});
   if (path.endsWith('/capture')) return reply(200, { id: path.split('/')[2], status: 'captured' });
   if (path.endsWith('/refund')) return reply(200, { id: 'rfnd_' + payments.razorpayCalls.length });
@@ -82,7 +85,7 @@ async function call(action, body) {
 }
 
 export const {
-  apiBase, PaymentsError, serverUnavailable, CHECKOUT_MODES, moneyInHand, moneyCaptured, moneyLine,
+  apiBase, PaymentsError, serverUnavailable, CHECKOUT_MODES, moneyInHand, moneyCaptured, needsAdminConfirm, moneyLine,
   TIP_MIN_RUPEES, TIP_MAX_RUPEES, CANCELLATION_POLICIES, policyOf, refundPercentFor,
 } = real;
 // Runs another server function (api/razorpay-webhook.js) against the same fakes.
@@ -106,6 +109,9 @@ export const capturePayment = (bookingId) => call('capture', { booking_id: booki
 export const releaseHold = (bookingId, reason) => call('release-hold', { booking_id: bookingId, reason });
 export const releasePayout = (bookingId, reason) => call('release-payout', { booking_id: bookingId, reason });
 export const cancelBooking = (bookingId, reason) => call('cancel', { booking_id: bookingId, reason });
+export const requestCancel = (bookingId, reason) => call('request-cancel', { booking_id: bookingId, reason });
+export const decideCancel = (bookingId, approve, note) => call('decide-cancel', { booking_id: bookingId, approve, note });
+export const checkPayment = (bookingId) => call('check-payment', { booking_id: bookingId });
 export const runReleaseCheck = () => call('sweep', {});
 export const sendAdminMessage = (userId, title, body) => call('message-send', { user_id: userId, title, body });
 export const listAdminMessages = () => call('message-list', {});

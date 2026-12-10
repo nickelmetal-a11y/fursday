@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
-import { cancelBooking as cancelOnServer, moneyInHand, serverUnavailable, policyOf, refundPercentFor } from './paymentsClient';
+import { cancelBooking as cancelOnServer, requestCancel, needsAdminConfirm, moneyInHand, serverUnavailable, policyOf, refundPercentFor } from './paymentsClient';
 
 const POLICY_NAME = { flexible: 'cancelPolicy_policyFlexible', moderate: 'cancelPolicy_policyModerate', strict: 'cancelPolicy_policyStrict' };
 // The refund table shown for each policy: [label, refund text, tone].
@@ -57,9 +57,17 @@ export default function CancellationPolicyModal({ booking, onClose, onCancelled 
   const isHold = booking.payment_status === 'authorized';
   const refundAmount = paidRupees * refund.percentage / 100;
 
+  const asRequest = needsAdminConfirm(booking);
+
   const cancelBooking = async () => {
     if (!reason) return;
     setCancelling(true);
+    if (asRequest) {
+      try { await requestCancel(booking.id, reason); setOutcome({ requested: true }); }
+      catch (e) { alert(tr('cancelPolicy_cancelFailedAlert') + e.message); }
+      setCancelling(false);
+      return;
+    }
     try {
       const { data: { user } } = await supabase.auth.getUser();
 
@@ -178,6 +186,21 @@ export default function CancellationPolicyModal({ booking, onClose, onCancelled 
     </button>
   );
 
+  if (outcome?.requested) {
+    return (
+      <div style={backdrop}>
+        <div role="dialog" aria-modal="true" aria-labelledby="cancel-done-title" style={sheet}>
+          <div style={{ width: 56, height: 56, borderRadius: radius.pill, background: color.warningSoft, color: color.warning, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '4px auto 12px' }}>
+            <Icon name="clock" size={28} strokeWidth={2.4} />
+          </div>
+          <div id="cancel-done-title" style={{ fontSize: font.lg, fontWeight: 700, color: color.ink, textAlign: 'center', marginBottom: 8 }}>{tr('cancelReq_doneTitle')}</div>
+          <div role="status" style={{ fontSize: font.md, color: color.text, lineHeight: 1.6, textAlign: 'center', marginBottom: 20 }}>{tr('cancelReq_doneText')}</div>
+          <button type="button" onClick={() => { onCancelled && onCancelled(); onClose(); }} style={{ ...ui.primaryButton, width: '100%' }}>{tr('common_done')}</button>
+        </div>
+      </div>
+    );
+  }
+
   if (outcome) {
     const pct = outcome.refund_percentage ?? refund.percentage;
     const amount = '₹' + Math.round((outcome.refund_amount_paise || 0) / 100);
@@ -235,6 +258,8 @@ export default function CancellationPolicyModal({ booking, onClose, onCancelled 
             <div style={{ fontSize: font.sm, color: color.muted, paddingTop: 8, borderTop: `1px solid ${color.line}` }}>{tr('cancelPolicy_sitterCancels')}</div>
           </div>
 
+          {asRequest && <div role="note" style={{ fontSize: font.sm, color: color.text, background: color.warningSoft, borderRadius: radius.md, padding: '10px 14px', marginBottom: 16, lineHeight: 1.5 }}>{tr('cancelReq_policyNote')}</div>}
+
           <div style={{ background: color.tile, borderRadius: radius.md, padding: '14px 16px', marginBottom: 20 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: color.text, marginBottom: 2 }}>{tr('cancelPolicy_yourRefund')}</div>
             <div style={{ fontSize: font.xxl, fontWeight: 700, color: color.ink, fontVariantNumeric: 'tabular-nums' }}>₹{refundAmount.toFixed(0)}</div>
@@ -285,12 +310,12 @@ export default function CancellationPolicyModal({ booking, onClose, onCancelled 
 
         <div style={{ background: color.dangerSoft, borderRadius: radius.md, padding: '14px 16px', marginBottom: 16 }}>
           <div style={{ fontSize: 13, lineHeight: 1.6, color: color.danger, textAlign: 'center' }}>
-            {tr(isHold ? 'cancelPolicy_holdEta' : 'cancelPolicy_refundEta', { amount: '₹' + refundAmount.toFixed(0) })} {tr('cancelPolicy_yourReasonLabel')} <strong>{(() => { const r = CANCEL_REASONS.find(x => x.value === reason); return r ? tr(r.labelKey) : reason; })()}</strong>
+            {tr(asRequest ? 'cancelReq_confirmText' : isHold ? 'cancelPolicy_holdEta' : 'cancelPolicy_refundEta', { amount: '₹' + refundAmount.toFixed(0) })} {tr('cancelPolicy_yourReasonLabel')} <strong>{(() => { const r = CANCEL_REASONS.find(x => x.value === reason); return r ? tr(r.labelKey) : reason; })()}</strong>
           </div>
         </div>
 
         <button type="button" onClick={cancelBooking} disabled={cancelling} style={{ ...ui.primaryButton, width: '100%', background: color.danger, cursor: cancelling ? 'not-allowed' : 'pointer', opacity: cancelling ? 0.7 : 1, marginBottom: 8 }}>
-          {cancelling ? tr('cancelPolicy_cancelling') : tr('cancelPolicy_confirmButton')}
+          {cancelling ? tr('cancelPolicy_cancelling') : tr(asRequest ? 'cancelReq_sendButton' : 'cancelPolicy_confirmButton')}
         </button>
         {backButton(() => setStep('reason'), cancelling)}
       </div>

@@ -11,7 +11,7 @@ import { db } from '../testing/fakeSupabase';
 import { payments } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
 import {
-  createOrder, verifyPayment, simulatePayment, capturePayment, releaseHold, releasePayout, cancelBooking, runReleaseCheck, startTip, verifyTip, simulateTip,
+  createOrder, verifyPayment, simulatePayment, capturePayment, releaseHold, releasePayout, cancelBooking, requestCancel, decideCancel, runReleaseCheck, startTip, verifyTip, simulateTip,
 } from '../paymentsClient';
 import App from '../App';
 import AdminPanel from '../AdminPanel';
@@ -129,14 +129,34 @@ async function adminTab(name) {
   return view;
 }
 
+// A paid and accepted booking is cancelled by request: the person asks, an admin confirms.
+async function adminDecides(bookingId, approve = true) {
+  const was = db.user && db.user.id;
+  db.signInAs(IDS.admin);
+  const res = await decideCancel(bookingId, approve);
+  if (was) db.signInAs(was);
+  return res;
+}
+async function cancelByRequest(bookingId, reason = 'Change of plans', who = IDS.ananya) {
+  db.signInAs(who);
+  await requestCancel(bookingId, reason);
+  return adminDecides(bookingId);
+}
+
 // Parent cancels from a booking card through the policy sheet; returns what the sheet showed.
-async function cancelFromCard(view, cardText, reason = 'Change of plans') {
-  fireEvent.click(within(cardOn(view, cardText)).getByRole('button', { name: 'Cancel booking' }));
+// A paid, accepted booking sends a request, which the admin then confirms.
+async function cancelFromCard(view, cardText, reason = 'Change of plans', bookingId) {
+  fireEvent.click(within(cardOn(view, cardText)).getByRole('button', { name: /Cancel booking|Request cancellation/ }));
   const sheet = screen.getByText('Keep booking').closest('div[style*="border-radius: 24px"]');
   const shown = sheet.textContent;
   fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel booking' }));
   fireEvent.click(screen.getByRole('button', { name: reason }));
-  fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel this booking' }));
+  const asRequest = !!screen.queryByRole('button', { name: 'Send cancellation request' });
+  fireEvent.click(screen.getByRole('button', { name: asRequest ? 'Send cancellation request' : 'Yes, cancel this booking' }));
+  if (asRequest && bookingId) {
+    await waitFor(() => expect(row(bookingId).cancel_requested_by).toBe('parent'));
+    await adminDecides(bookingId);
+  }
   return shown;
 }
 
@@ -179,7 +199,7 @@ describe('C. Payment confirmation', () => {
     expect(row('c1').captured_at || row('c1').payout_status).toBeFalsy();
     expect(events('c1', 'authorized')).toEqual([expect.objectContaining({ amount_paise: 40000 })]);
     expect(events('c1', 'captured')).toHaveLength(0);
-    expect(notes(IDS.priyaUser, 'booking_request')[0].body).toMatch(/paid Rs\.400 .*held safely: accept to confirm, or decline and they are not charged/);
+    expect(notes(IDS.priyaUser, 'booking_request')[0].body).toMatch(/paid Rs\.400 .*Fursday is holding it: accept to confirm the time \(you earn Rs\.340\), or decline and they are not charged/);
     expect(payments.razorpayCalls).toHaveLength(0);
 
     fireEvent.click((await screen.findAllByRole('button', { name: 'View my bookings' }, SLOW))[0]);
@@ -277,7 +297,7 @@ describe('C. Payment confirmation', () => {
     expect(payments.orders).toHaveLength(1);
     ids.forEach(id => expect(row(id)).toMatchObject({ payment_status: 'authorized', payment_id: 'pay_plan', razorpay_order_id: order.order_id }));
     expect(notes(IDS.priyaUser, 'booking_request')).toHaveLength(1);
-    expect(notes(IDS.priyaUser, 'booking_request')[0].body).toMatch(/paid Rs\.1200 for 3 bookings/);
+    expect(notes(IDS.priyaUser, 'booking_request')[0].body).toMatch(/paid Rs\.1200 for 3 visits/);
 
     db.signInAs(IDS.priyaUser);
     await capturePayment('plan1');
@@ -422,8 +442,7 @@ describe('D. Payment reversal', () => {
   test.each(TIERS)('D3/D4: %s policy, cancelled %f h before the start: %i%% back, the sitter keeps the rest as a fee', async (policy, hours, pct) => {
     freezeTime(new RealDate(ist('2026-12-20').getTime() - hours * HOUR).toISOString(), { still: true });
     heldBooking('tier', '2026-12-20', { cancellation_policy: policy });
-    db.signInAs(IDS.ananya);
-    const res = await cancelBooking('tier', 'Change of plans');
+    const res = await cancelByRequest('tier', 'Change of plans');
 
     const refund = 400 * pct;
     expect(res).toMatchObject({ refund_percentage: pct, refund_amount_paise: refund, policy });
@@ -442,13 +461,13 @@ describe('D. Payment reversal', () => {
     clearSeedOn('2026-12-05', []);
     heldBooking('d3s', '2026-12-05', { time_slot: '01:00 PM' });
     const parent = await parentBookings();
-    const shown = await cancelFromCard(parent, '2026-12-05');
+    const shown = await cancelFromCard(parent, '2026-12-05', 'Change of plans', 'd3s');
 
     expect(shown).toMatch(/Strict policy/);
     expect(shown).toMatch(/Your refund₹200/);
     await waitFor(() => expect(row('d3s').status).toBe('cancelled'));
     expect(row('d3s')).toMatchObject({ refund_percentage: 50, refunded_amount_paise: 20000, payment_status: 'partially_refunded', sitter_payout_paise: 20000, payout_status: 'on_hold' });
-    expect(await screen.findByText(/₹200 \(50%\) is on its way back/)).toBeInTheDocument();
+    expect(await screen.findByText('Cancellation requested')).toBeInTheDocument();
     await waitFor(() => expect(notes(IDS.priyaUser, 'booking_cancelled')).toHaveLength(1));
   }, 20000);
 
@@ -456,8 +475,7 @@ describe('D. Payment reversal', () => {
     gatewayOn();
     freezeTime('2026-12-01T09:00:00+05:30');
     heldBooking('d3g', '2026-12-03', { payment_mode: 'test', payment_id: 'pay_d3g', cancellation_policy: 'moderate' });
-    db.signInAs(IDS.ananya);
-    const res = await cancelBooking('d3g', 'Pet is sick');
+    const res = await cancelByRequest('d3g', 'Pet is sick');
     expect(res).toMatchObject({ refund_percentage: 75, outcome: 'refunded' });
     expect(rzp('/refund')).toEqual([expect.objectContaining({ path: '/payments/pay_d3g/refund', body: expect.objectContaining({ amount: 30000 }) })]);
   });
@@ -467,10 +485,10 @@ describe('D. Payment reversal', () => {
     heldBooking('d4', '2026-12-04', { cancellation_policy: 'moderate' });
     clearSeedOn('2026-12-04', ['d4']);
     const parent = await parentBookings();
-    const shown = await cancelFromCard(parent, '2026-12-04');
+    const shown = await cancelFromCard(parent, '2026-12-04', 'Change of plans', 'd4');
     expect(shown).toMatch(/Your refund₹0/);
 
-    expect(await screen.findByText("No refund under this booking's moderate policy.")).toBeInTheDocument();
+    expect(await screen.findByText('Cancellation requested')).toBeInTheDocument();
     expect(row('d4')).toMatchObject({ status: 'cancelled', payment_status: 'held', refund_percentage: 0, refunded_amount_paise: 0, sitter_payout_paise: 40000, payout_status: 'on_hold' });
     expect(events('d4', 'refunded')).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -504,13 +522,16 @@ describe('D. Payment reversal', () => {
     const jobs = await sitterJobs();
     fireEvent.click(within(jobs.container).getByRole('button', { name: /^Upcoming/ }));
     fireEvent.click(within(cardOn(jobs, date)).getByText(date));
-    fireEvent.click(within(cardOn(jobs, date)).getByRole('button', { name: 'Cancel this job' }));
+    fireEvent.click(within(cardOn(jobs, date)).getByRole('button', { name: 'Request cancellation' }));
 
+    await waitFor(() => expect(row('d5').cancel_requested_by).toBe('host'));
+    expect(row('d5')).toMatchObject({ status: 'confirmed', payment_status: 'held' });
+    await adminDecides('d5');
     await waitFor(() => expect(row('d5').payment_status).toBe('refunded'));
     expect(rzp('/refund')).toEqual([expect.objectContaining({ path: '/payments/pay_d5/refund', body: expect.objectContaining({ amount: 40000 }) })]);
     expect(row('d5')).toMatchObject({ status: 'cancelled', refunded_amount_paise: 40000, refund_percentage: 100, payout_status: null, cancellation_reason: 'Host: Family emergency' });
-    expect(notes(IDS.ananya, 'payment_refunded')[0].body).toMatch(/Rs\.400 goes back to your original payment method/);
     await waitFor(() => expect(notes(IDS.ananya, 'booking_cancelled')).toHaveLength(1));
+    expect(notes(IDS.ananya, 'booking_cancelled')[0].body).toMatch(/Rs\.400 \(100%\) goes back to the original payment method/);
     jobs.unmount();
 
     const earn = await sitterEarnings();
@@ -544,8 +565,7 @@ describe('D. Payment reversal', () => {
     gatewayOn();
     const date = futureDate(9);
     addBooking('d6m', { booking_date: date, status: 'confirmed', payment_status: 'paid', payment_id: 'pay_before_orders' });
-    db.signInAs(IDS.ananya);
-    expect(await cancelBooking('d6m', 'Change of plans')).toMatchObject({ refund_percentage: 100, outcome: 'refund_manual' });
+    expect(await cancelByRequest('d6m', 'Change of plans')).toMatchObject({ refund_percentage: 100, outcome: 'refund_manual' });
     expect(rzp('/refund')).toHaveLength(0);
     expect(row('d6m')).toMatchObject({ status: 'cancelled', payment_status: 'paid', refund_amount_paise: 40000, refunded_amount_paise: 0 });
     expect(events('d6m', 'refund_due')).toHaveLength(1);
@@ -607,16 +627,15 @@ describe('D. Payment reversal', () => {
     heldBooking('d8far', '2026-12-09', { gross_amount_paise: 30000, cancellation_policy: 'moderate' });
     heldBooking('d8mid', '2026-12-03', { gross_amount_paise: 30000, cancellation_policy: 'moderate' });
     clearSeedOn('2026-12-03', ['d8mid']);
-    db.signInAs(IDS.ananya);
-    expect(await cancelBooking('d8far', 'Change of plans')).toMatchObject({ refund_percentage: 100, refund_amount_paise: 30000 });
+    expect(await cancelByRequest('d8far', 'Change of plans')).toMatchObject({ refund_percentage: 100, refund_amount_paise: 30000 });
     expect(row('d8far')).toMatchObject({ payment_status: 'refunded', refunded_amount_paise: 30000, payout_status: null });
 
     const parent = await parentBookings();
-    const shown = await cancelFromCard(parent, '2026-12-03');
+    const shown = await cancelFromCard(parent, '2026-12-03', 'Change of plans', 'd8mid');
     expect(shown).toMatch(/Your refund₹225/);
     await waitFor(() => expect(row('d8mid').status).toBe('cancelled'));
     expect(row('d8mid')).toMatchObject({ refund_percentage: 75, refunded_amount_paise: 22500, payment_status: 'partially_refunded', sitter_payout_paise: 10000, payout_status: 'on_hold' });
-    expect(await screen.findByText(/₹225 \(75%\) is on its way back/)).toBeInTheDocument();
+    expect(await screen.findByText('Cancellation requested')).toBeInTheDocument();
   }, 20000);
 });
 

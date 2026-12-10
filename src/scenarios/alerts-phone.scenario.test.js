@@ -3,7 +3,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { db, supabase } from '../testing/fakeSupabase';
-import { payments } from '../testing/fakePayments';
+import { payments, decideCancel } from '../testing/fakePayments';
 import { buildSeed, IDS } from '../testing/seed';
 import SettingsScreen from '../SettingsScreen';
 import { PendingQueue } from '../AdminSitters';
@@ -217,7 +217,7 @@ describe('host cancellation policy in the cancel sheet', () => {
     expect(screen.getByText('Full refund (100%)')).toBeInTheDocument();
   });
 
-  test('after cancelling, the parent sees the refund the server actually made', async () => {
+  test('a paid, accepted booking is cancelled by request; Fursday confirms and the server makes the refund', async () => {
     Object.assign(db.one('bookings', { id: 'bk-far' }), { cancellation_policy: 'strict', payment_status: 'held', payment_mode: 'simulated', payment_id: 'sim_far' });
     db.one('bookings', { id: 'bk-far' }).booking_date = new Date(Date.now() + 100 * 3600e3 + 5.5 * 3600e3).toISOString().slice(0, 10);
     db.one('bookings', { id: 'bk-far' }).time_slot = new Date(Date.now() + 100 * 3600e3 + 5.5 * 3600e3).toISOString().slice(11, 16);
@@ -226,11 +226,14 @@ describe('host cancellation policy in the cancel sheet', () => {
     render(<CancellationPolicyModal booking={db.one('bookings', { id: 'bk-far' })} onClose={jest.fn()} onCancelled={onCancelled} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }));
     fireEvent.click(screen.getByRole('button', { name: 'Change of plans' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel this booking' }));
-    expect(await screen.findByText('Booking cancelled')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('₹200 (50%) is on its way back');
-    expect(db.one('bookings', { id: 'bk-far' })).toMatchObject({ status: 'cancelled', refund_percentage: 50, refunded_amount_paise: 20000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Send cancellation request' }));
+    expect(await screen.findByText('Cancellation requested')).toBeInTheDocument();
+    expect(db.one('bookings', { id: 'bk-far' })).toMatchObject({ status: 'confirmed', cancel_requested_by: 'parent' });
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(onCancelled).toHaveBeenCalled();
+
+    db.signInAs(IDS.admin);
+    await decideCancel('bk-far', true);
+    expect(db.one('bookings', { id: 'bk-far' })).toMatchObject({ status: 'cancelled', refund_percentage: 50, refunded_amount_paise: 20000 });
   });
 });

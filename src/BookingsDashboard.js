@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabase';
 import { useSupportContact, callSupport } from './supportContact';
 import { useLanguage } from './i18n';
@@ -10,7 +10,8 @@ import ReceiptModal from './ReceiptModal';
 import DisputeForm from './DisputeForm';
 import TipSheet from './TipSheet';
 import StayTimeline from './StayTimeline';
-import { moneyLine, moneyInHand, moneyCaptured, cancelBooking as cancelOnServer, serverUnavailable } from './paymentsClient';
+import BookingProgress from './ui/BookingProgress';
+import { moneyLine, moneyInHand, moneyCaptured, needsAdminConfirm, requestCancel, checkPayment, cancelBooking as cancelOnServer, serverUnavailable } from './paymentsClient';
 import { useOnlinePayments } from './onlinePayments';
 
 const NIGHT_SERVICES = ['boarding', 'housesit'];
@@ -79,6 +80,23 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
   const [seriesMeta, setSeriesMeta] = useState({});
   const [seriesBusy, setSeriesBusy] = useState(null);
   const [tipping, setTipping] = useState(null);
+  const [checking, setChecking] = useState(() => new Set());
+  const [notRecorded, setNotRecorded] = useState(() => new Set());
+  const pickedTab = useRef(false);
+  const checkedOnce = useRef(new Set());
+
+  const pickTab = (id) => { pickedTab.current = true; setTab(id); };
+
+  // A UPI payment can finish after the checkout window closed. Ask the server whether the
+  // order was paid, and reload when it was.
+  const recheckPayment = async (b, silent) => {
+    setChecking(s => new Set(s).add(b.id));
+    let recorded = false;
+    try { recorded = !!(await checkPayment(b.id)).recorded; } catch (e) { /* server unreachable: the hourly check will catch it */ }
+    setChecking(s => { const n = new Set(s); n.delete(b.id); return n; });
+    if (!silent) setNotRecorded(s => { const n = new Set(s); if (recorded) n.delete(b.id); else n.add(b.id); return n; });
+    if (recorded) loadBookings();
+  };
 
   const submitReport = async (bookingId, sitterName) => {
     if (!reportReason) return;
@@ -134,6 +152,8 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
         return { ...b, sitter_profiles: { ...b.sitter_profiles, users: { ...b.sitter_profiles.users, phone: contact?.[0]?.phone } } };
       }));
       setBookings(dataWithContact);
+      // Whatever is happening right now comes first: open on the Active tab unless the parent chose another.
+      if (dataWithContact.some(b => b.status === 'active') && !pickedTab.current) setTab('active');
       const seriesIds = [...new Set((data || []).map(b => b.series_id).filter(Boolean))];
       if (seriesIds.length) {
         try {
@@ -172,6 +192,13 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
   };
 
   useEffect(() => { loadBookings(); }, []);
+
+  // Once, for each booking that has a checkout order but no recorded payment.
+  useEffect(() => {
+    bookings.filter(b => b.razorpay_order_id && ['pending', 'confirmed'].includes(b.status) && !moneyInHand(b) && !checkedOnce.current.has(b.id))
+      .forEach(b => { checkedOnce.current.add(b.id); recheckPayment(b, true); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookings]);
 
   const upcomingAll = bookings.filter(b => ['pending','confirmed'].includes(b.status));
   const active = bookings.filter(b => b.status === 'active');
@@ -212,6 +239,11 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
     let failed = false;
     for (const b of group.items) {
       let handled = false;
+      if (needsAdminConfirm(b)) {
+        // A paid, accepted visit is cancelled once Fursday confirms.
+        try { await requestCancel(b.id, 'Plan cancelled by parent'); } catch (e) { failed = true; }
+        continue;
+      }
       if (moneyInHand(b)) {
         try { await cancelOnServer(b.id, 'Plan cancelled by parent'); handled = true; }
         catch (e) { if (!serverUnavailable(e)) { failed = true; continue; } }
@@ -249,6 +281,14 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
       </div>
 
       <div style={{ padding:'16px 16px 0' }}>
+        {!loading && active.length > 0 && tab !== 'active' && (
+          <button type="button" onClick={() => pickTab('active')}
+            style={{ width:'100%', marginBottom:12, background:color.successSoft, border:`1px solid ${color.success}`, borderRadius:radius.md, padding:'12px 14px', display:'flex', alignItems:'center', gap:10, textAlign:'left', cursor:'pointer', fontFamily:font.family }}>
+            <span aria-hidden="true" style={{ width:10, height:10, borderRadius:radius.pill, background:color.success, flexShrink:0 }} />
+            <span style={{ flex:1, fontSize:font.md, fontWeight:700, color:color.success, lineHeight:1.4 }}>{tr('bookings_activeNowBanner', { n: active.length })}</span>
+            <Icon name="chevronRight" size={16} color={color.success} />
+          </button>
+        )}
         <div style={{ background:color.tile, borderRadius:radius.md, padding:4, display:'flex', gap:4, marginBottom:16 }}>
           {[
             { id:'upcoming', label:tr('bookings_tabUpcoming'), count:upcomingCount },
@@ -257,7 +297,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
           ].map(tb => {
             const on = tab === tb.id;
             return (
-              <button key={tb.id} type="button" aria-pressed={on} onClick={() => setTab(tb.id)}
+              <button key={tb.id} type="button" aria-pressed={on} onClick={() => pickTab(tb.id)}
                 style={{ flex:1, minHeight:40, padding:'0 6px', borderRadius:radius.sm, border:'none', background:on ? color.surface : 'transparent', boxShadow:on ? shadow.card : 'none', color:on ? color.ink : color.muted, fontSize:13, fontWeight:600, cursor:'pointer', fontFamily:font.family, display:'flex', alignItems:'center', justifyContent:'center', gap:6 }}>
                 {tb.label}
                 {tb.count > 0 && <span style={{ minWidth:18, height:18, padding:'0 5px', boxSizing:'border-box', borderRadius:radius.pill, background:on ? color.navy : color.line, color:on ? 'white' : color.text, fontSize:font.xs, fontWeight:700, display:'inline-flex', alignItems:'center', justifyContent:'center', fontVariantNumeric:'tabular-nums' }}>{tb.count}</span>}
@@ -377,6 +417,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     </div>
                   )}
                 </div>
+                <BookingProgress booking={b} />
                 {b.status === 'pending' && (
                   <div style={{ marginTop:12, background:color.warningSoft, borderRadius:radius.md, padding:'9px 12px', display:'flex', alignItems:'center', gap:8 }}>
                     <Icon name="clock" size={15} color={color.warning} />
@@ -389,10 +430,16 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     <span style={{ fontSize:font.sm, color:color[money.tone], fontWeight:600, lineHeight:1.4 }}>{money.text}</span>
                   </div>
                 )}
-                {['pending','confirmed'].includes(b.status) && (
+                {['pending','confirmed'].includes(b.status) && b.cancel_requested_at && (
+                  <div role="status" style={{ marginTop:10, background:color.warningSoft, borderRadius:radius.md, padding:'9px 12px', display:'flex', alignItems:'center', gap:8 }}>
+                    <Icon name="info" size={15} color={color.warning} />
+                    <span style={{ fontSize:font.sm, color:color.warning, fontWeight:600, lineHeight:1.4 }}>{tr(b.cancel_requested_by === 'host' ? 'bookings_cancelRequestedByHost' : 'bookings_cancelRequested', { name: sitterName })}</span>
+                  </div>
+                )}
+                {['pending','confirmed'].includes(b.status) && !b.cancel_requested_at && (
                   <button type="button" onClick={(e) => { e.stopPropagation(); setCancellingBooking(b); }}
                     style={{ ...ui.dangerButton, marginTop:10, width:'100%', border:`1px solid ${color.line}` }}>
-                    {tr('bookings_cancelBooking')}
+                    {tr(needsAdminConfirm(b) ? 'bookings_requestCancel' : 'bookings_cancelBooking')}
                   </button>
                 )}
                 {needsPayment && onlinePayments === false && (
@@ -408,6 +455,15 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                     style={{ ...ui.primaryButton, marginTop:8, width:'100%', fontSize:14 }}>
                     {tr(needsPayment ? 'bookings_payNowCta' : 'bookings_finishPaymentCta', { name: sitterName, amount: Math.round((b.gross_amount_paise||0)/100) })}
                   </button>
+                )}
+                {b.razorpay_order_id && ['pending','confirmed'].includes(b.status) && !moneyInHand(b) && (
+                  <div style={{ marginTop:8 }}>
+                    <button type="button" disabled={checking.has(b.id)} onClick={(e) => { e.stopPropagation(); recheckPayment(b); }}
+                      style={{ ...rowButton, width:'100%', flex:'none', color:color.navy }}>
+                      {tr(checking.has(b.id) ? 'bookings_checkingPayment' : 'bookings_alreadyPaidCheck')}
+                    </button>
+                    {notRecorded.has(b.id) && !checking.has(b.id) && <div role="status" style={{ fontSize:font.sm, color:color.muted, marginTop:6, lineHeight:1.5 }}>{tr('bookings_paymentNotFound')}</div>}
+                  </div>
                 )}
                 {b.status === 'confirmed' && (moneyCaptured(b) || onlinePayments === false) && b.start_otp && (
                   <div onClick={(e) => e.stopPropagation()} style={{ marginTop:12, background:color.navySoft, borderRadius:radius.md, padding:'12px 14px' }}>
@@ -449,6 +505,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                         <div style={{ background:color.surface, borderRadius:radius.sm, padding:'10px 12px', textAlign:'center', fontSize:28, fontWeight:700, letterSpacing:10, color:color.navy, fontVariantNumeric:'tabular-nums' }}>{b.start_otp}</div>
                       </div>
                     )}
+                    <div style={{ fontSize:font.sm, color:color.muted, marginTop:10, lineHeight:1.5 }}>{tr('bookings_howToEnd', { name: sitterName })}</div>
                   </div>
                 )}
                 <div style={{ display:'flex', gap:8, marginTop:10 }}>

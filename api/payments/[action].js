@@ -9,7 +9,8 @@
 //   release-payout admin   moves a held or disputed payout to ready before the sweep would
 //   cancel        parent   refund by the booking's cancellation policy (admin: always 100%)
 //   tip           parent   checkout for a tip on a completed booking (100% to the sitter)
-//   sweep         cron     daily: void unanswered holds, release finished payouts, next-day reminders
+//   check-payment parent   asks Razorpay if this booking's order was paid (UPI can finish after the app stopped listening) and records it
+//   sweep         cron     hourly: void unanswered holds, recover missed payments, complete services nobody ended, release finished payouts, reminders
 //   adjust        admin    corrects a booking's money fields with a reason, kept in the ledger
 //
 // Several bookings paid in one order share one payment_id. Accepting any of
@@ -141,6 +142,19 @@ async function checkoutKeys(caller) {
 }
 const paymentsLive = () => { const keys = L.razorpayKeys(); return !!keys && L.gatewayMode(keys) === 'live'; };
 
+// UPI can finish after the checkout window stopped listening, and a webhook can be missed. Ask Razorpay
+// directly (with our secret key, so no signature is needed) whether this booking's order was paid.
+async function reconcileOrder(b) {
+  if (!b.razorpay_order_id || !unpaid(b) || !['pending', 'confirmed'].includes(b.status)) return null;
+  const group = (await L.rest('bookings?select=*&razorpay_order_id=eq.' + enc(b.razorpay_order_id)) || []).filter(x => x.pet_parent_id === b.pet_parent_id);
+  if (!group.length || group.some(x => !unpaid(x))) return null;
+  const found = await L.razorpay('/orders/' + enc(b.razorpay_order_id) + '/payments');
+  const total = sum(group);
+  const paid = (found?.items || []).find(p => ['authorized', 'captured'].includes(p.status) && Number(p.amount) === total);
+  if (!paid) return null;
+  return markAuthorized(group, { payment_id: paid.id, payment_mode: L.gatewayMode(L.razorpayKeys()) });
+}
+
 async function markAuthorized(group, fields) {
   const paidAt = new Date().toISOString();
   for (const b of group) {
@@ -148,14 +162,21 @@ async function markAuthorized(group, fields) {
     await L.logEvent(b.id, 'authorized', b.gross_amount_paise, fields.payment_id, fields.payment_mode === 'simulated' ? 'Simulated test payment' : null);
   }
   const accepted = group.find(b => b.status === 'confirmed');
+  const first = group[0];
+  const what = group.length > 1 ? group.length + ' visits from ' + (first.booking_date || '') : 'a ' + (SVC[first.service_type] || 'booking') + ' on ' + (first.booking_date || '') + ' at ' + (first.time_slot || '');
+  const hostUser = await L.sitterUserId(first);
+  const earns = group.reduce((s, b) => s + Math.round((b.sitter_payout_paise || b.gross_amount_paise || 0) * (100 - (b.commission_pct ?? 15)) / 100), 0);
   if (accepted) {
     await L.capture({ ...accepted, ...fields, payment_status: 'authorized' });
-  } else {
-    const b = group[0];
-    const what = group.length > 1 ? group.length + ' bookings from ' + (b.booking_date || '') : 'a ' + (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + ' ' + (b.time_slot || '');
-    await L.notify(await L.sitterUserId(b), 'booking_request', 'New paid request ' + (b.booking_ref || ''),
-      'The parent has paid ' + rupees(sum(group)) + ' for ' + what + '. It is held safely: accept to confirm, or decline and they are not charged.', b.id);
+    if (hostUser) await L.notify(hostUser, 'booking_confirmed', 'Paid and confirmed ' + (first.booking_ref || ''),
+      'The parent has paid ' + rupees(sum(group)) + ' for ' + what + '. The time is confirmed and Fursday is holding the money. You earn ' + rupees(earns) + ', paid about 24 hours after the service is done.', first.id);
+  } else if (hostUser) {
+    await L.notify(hostUser, 'booking_request', 'New paid request ' + (first.booking_ref || ''),
+      'The parent has paid ' + rupees(sum(group)) + ' for ' + what + '. Fursday is holding it: accept to confirm the time (you earn ' + rupees(earns) + '), or decline and they are not charged.', first.id);
   }
+  await L.notify(first.pet_parent_id, 'booking_paid', 'Payment received ' + (first.booking_ref || ''),
+    rupees(sum(group)) + ' for ' + what + ' is held safely by Fursday. ' + (accepted ? 'Your host has confirmed the time. ' : 'Your host has been asked to accept; if they decline you are not charged. ')
+    + 'Fursday pays the host about 24 hours after the service is done. If you need to cancel, ask from Bookings and Fursday will confirm it.', first.id);
   const rows = [];
   for (const b of group) rows.push(await L.loadBooking(b.id));
   return rows;
@@ -224,11 +245,65 @@ const tipResult = (b, amount) => ({ ok: true, purpose: 'tip', amount, tip_paise:
 const payoutEarned = (b) => b.status === 'completed'
   || (b.status === 'cancelled' && (b.refund_percentage ?? 100) < 100 && (b.refunded_amount_paise || 0) >= (b.refund_amount_paise || 0));
 
+async function notifyAdmins(type, title, body, bookingId) {
+  for (const a of await L.rest('users?select=id&is_admin=eq.true') || []) await L.notify(a.id, type, title, body, bookingId);
+}
+
+// An accepted booking whose money Fursday holds is cancelled only once an admin confirms it.
+const needsAdminConfirm = (b) => b.status === 'confirmed' && ['authorized', 'held', 'paid'].includes(b.payment_status);
+
+// Cancels and settles the money. An admin cancels with a full refund unless `usePolicy`
+// (a parent's own request, confirmed by an admin) asks for the cancellation policy instead.
+async function performCancel(b, { admin, usePolicy, reason: given }) {
+  if (!['pending', 'confirmed'].includes(b.status) && !(admin && b.status === 'active')) throw new L.HttpError(409, 'This booking can no longer be cancelled', 'bad_state');
+  const reason = String(given || 'Cancelled').slice(0, 300);
+  const now = new Date().toISOString();
+  const gross = b.gross_amount_paise || 0;
+  const policy = await L.policyFor(b);
+  const base = { status: 'cancelled', cancellation_reason: reason, cancelled_at: now, payout_status: null };
+
+  if (unpaid(b) || b.payment_status === 'refunded') {
+    const updated = await L.updateBooking(b.id, { ...base, refund_percentage: 0, refund_amount_paise: 0 });
+    return { ...result(updated), refund_percentage: 0, refund_amount_paise: 0, policy };
+  }
+  if (b.payment_status === 'authorized') {
+    const { booking } = await L.releaseFully(b, reason);
+    return { ...result(booking), refund_percentage: 100, refund_amount_paise: gross, outcome: 'voided', policy };
+  }
+  const full = admin && !usePolicy;
+  const pct = full ? 100 : L.refundPercent(b, policy);
+  const already = b.refunded_amount_paise || 0;
+  const amount = Math.max(0, Math.round(gross * pct / 100) - already);
+  const r = await L.refund(b, amount, reason);
+  // A refund by hand is owed, not sent: the admin marks it sent from the Bookings tab.
+  const refunded = already + (r.manual ? 0 : amount);
+  // What the policy keeps is the sitter's cancellation fee, on their own (pre-promo) price.
+  const kept = pct < 100 && b.sitter_id
+    ? { sitter_payout_paise: Math.round((b.sitter_payout_paise || gross) * (100 - pct) / 100), payout_status: 'on_hold', payout_release_at: L.payoutReleaseAt(b) }
+    : null;
+  const fields = {
+    ...base, ...kept, refund_percentage: pct, refund_amount_paise: Math.round(gross * pct / 100), refunded_amount_paise: refunded,
+    payment_status: refunded >= gross && gross > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : b.payment_status,
+  };
+  const updated = await L.updateBooking(b.id, fields);
+  // The ledger keeps why the money went where it did: the amount is what was kept.
+  await L.logEvent(b.id, 'cancelled', gross - fields.refund_amount_paise, null, (admin ? 'Cancelled by Fursday' : 'Cancelled by the parent') + ': ' + pct + '% refund under the '
+    + (full ? 'admin (full refund)' : policy + ' policy') + (kept ? '; the host keeps ' + rupees(kept.sitter_payout_paise) + ' of their price as a cancellation fee' : '') + '. ' + reason);
+  if (amount > 0) await L.logEvent(b.id, r.manual ? 'refund_due' : 'refunded', amount, r.ref, (r.manual ? 'Refund by hand: ' : '') + pct + '% refund (' + policy + ' policy). ' + reason);
+  return { ...result(updated), refund_percentage: pct, refund_amount_paise: fields.refund_amount_paise, policy, outcome: r.manual ? 'refund_manual' : amount > 0 ? 'refunded' : 'no_refund' };
+}
+
 async function releasePayout(b, note) {
   // Phase 1: a Razorpay Route transfer to the sitter's linked account goes here.
   const updated = await L.updateBooking(b.id, { payout_status: 'ready', released_at: new Date().toISOString() });
   await L.logEvent(b.id, 'released', b.sitter_payout_paise, null, note);
   await L.notify(await L.sitterUserId(b), 'payout_ready', 'Your payout is ready', 'Booking ' + (b.booking_ref || '') + (b.status === 'cancelled' ? ' was cancelled late; your cancellation fee' : ' is complete and its payout') + ' is on its way to your UPI.', b.id);
+  try {
+    const hostId = await L.sitterUserId(b);
+    const host = hostId && (await L.rest('users?select=name&id=eq.' + enc(hostId)))?.[0]?.name || 'the host';
+    const net = Math.round((b.sitter_payout_paise || 0) * (100 - (b.commission_pct ?? 15)) / 100);
+    await notifyAdmins('admin_payout_due', 'Pay ' + host + ' ' + rupees(net), 'Booking ' + (b.booking_ref || '') + (b.status === 'cancelled' ? ' was cancelled late and the host keeps a fee' : ' is done and its 24-hour check has passed') + '. Transfer ' + rupees(net) + ' to ' + host + ' (UPI is in Admin, Payouts), then press Mark paid so the host is told.', b.id);
+  } catch (e) { console.error('admin payout alert failed:', e.message); }
   return updated;
 }
 
@@ -333,6 +408,15 @@ const actions = {
     return groupResult(await markAuthorized(group, { payment_id: paymentId, payment_mode: L.gatewayMode(L.razorpayKeys()) }));
   },
 
+  async 'check-payment'(req, body) {
+    const b = await L.loadBooking(requestedIds(body)[0]);
+    await asParent(req, b);
+    if (!unpaid(b)) return { ok: true, recorded: true, payment_status: b.payment_status };
+    if (!L.razorpayKeys()) return { ok: true, recorded: false };
+    const rows = await reconcileOrder(b);
+    return rows ? { ...groupResult(rows), recorded: true } : { ok: true, recorded: false, payment_status: b.payment_status };
+  },
+
   async simulate(req, body) {
     const caller = await L.callerFrom(req);
     if (!L.TEST_EMAIL.test(caller.email)) throw new L.HttpError(403, 'Test payments are only for test accounts', 'not_test_account');
@@ -369,8 +453,10 @@ const actions = {
 
   async 'release-hold'(req, body) {
     const b = await L.loadBooking(body.booking_id);
-    await asSitterOrAdmin(req, b);
+    const { admin } = await asSitterOrAdmin(req, b);
     if (b.status === 'completed') throw new L.HttpError(409, 'A completed booking is paid out, not released', 'bad_state');
+    // A host cancelling a paid, accepted job asks Fursday to confirm it (request-cancel).
+    if (!admin && needsAdminConfirm(b)) throw new L.HttpError(409, 'Ask Fursday to cancel this paid booking: send a cancellation request', 'needs_request');
     const reason = String(body.reason || 'The host could not take this booking').slice(0, 300);
     const { booking, outcome } = await L.releaseFully(b, reason);
     return { ...result(booking), outcome };
@@ -437,41 +523,69 @@ const actions = {
     const caller = await L.callerFrom(req);
     const admin = b.pet_parent_id !== caller.id && await L.isAdmin(caller);
     if (b.pet_parent_id !== caller.id && !admin) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
-    if (!['pending', 'confirmed'].includes(b.status) && !(admin && b.status === 'active')) throw new L.HttpError(409, 'This booking can no longer be cancelled', 'bad_state');
-    const reason = String(body.reason || 'Cancelled').slice(0, 300);
-    const now = new Date().toISOString();
-    const gross = b.gross_amount_paise || 0;
-    const policy = await L.policyFor(b);
-    const base = { status: 'cancelled', cancellation_reason: reason, cancelled_at: now, payout_status: null };
+    // A paid, accepted booking is cancelled only after Fursday confirms it (request-cancel).
+    if (!admin && needsAdminConfirm(b)) throw new L.HttpError(409, 'Ask Fursday to cancel this paid booking: send a cancellation request', 'needs_request');
+    return performCancel(b, { admin, reason: body.reason });
+  },
 
-    if (unpaid(b) || b.payment_status === 'refunded') {
-      const updated = await L.updateBooking(b.id, { ...base, refund_percentage: 0, refund_amount_paise: 0 });
-      return { ...result(updated), refund_percentage: 0, refund_amount_paise: 0, policy };
+  // A paid and accepted booking is cancelled by Fursday, not by a tap: the parent or the host asks, an admin confirms.
+  async 'request-cancel'(req, body) {
+    const b = await L.loadBooking(body.booking_id);
+    const caller = await L.callerFrom(req);
+    const host = b.sitter_id && caller.id && caller.id === await L.sitterUserId(b);
+    const by = b.pet_parent_id === caller.id ? 'parent' : host ? 'host' : null;
+    if (!by) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
+    if (!needsAdminConfirm(b)) throw new L.HttpError(409, 'This booking can be cancelled directly', 'bad_state');
+    if (b.cancel_requested_at) return { ...result(b), requested: true, already: true };
+    const reason = String(body.reason || '').trim().slice(0, 300);
+    if (reason.length < 3) throw new L.HttpError(400, 'Please say why', 'bad_request');
+    const at = new Date().toISOString();
+    try { await L.updateBooking(b.id, { cancel_requested_at: at, cancel_requested_by: by, cancel_request_reason: reason }); }
+    catch (e) { console.error('cancel request columns missing (migration 057):', e.message); }
+    const policy = await L.policyFor(b);
+    const pct = by === 'host' ? 100 : L.refundPercent(b, policy);
+    await L.logEvent(b.id, 'cancel_requested', null, null, 'The ' + by + ' asked to cancel: ' + reason + ' (refund would be ' + pct + '%)');
+    const what = (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + ' ' + (b.time_slot || '');
+    await notifyAdmins('admin_cancel_request', 'Cancellation request ' + (b.booking_ref || ''),
+      'The ' + by + ' asked to cancel ' + what + ' (paid ' + rupees(b.gross_amount_paise) + '). Reason: ' + reason + '. Confirm or decline in Admin, Bookings. Refund if confirmed: ' + pct + '%.', b.id);
+    const other = by === 'parent' ? await L.sitterUserId(b) : b.pet_parent_id;
+    if (other) await L.notify(other, 'cancel_requested', 'Cancellation requested ' + (b.booking_ref || ''),
+      'The ' + (by === 'parent' ? 'pet parent' : 'host') + ' asked to cancel ' + what + '. The booking stays on until Fursday confirms.', b.id);
+    await L.notify(caller.id, 'cancel_requested', 'Cancellation request sent ' + (b.booking_ref || ''),
+      'Fursday will confirm your cancellation of ' + what + ' shortly. The booking stays on until then.' + (by === 'parent' ? ' If confirmed you get ' + pct + '% back.' : ' If confirmed the parent is refunded in full.'), b.id);
+    return { ...result(b), requested: true, refund_percentage: pct };
+  },
+
+  async 'decide-cancel'(req, body) {
+    const caller = await L.callerFrom(req);
+    if (!(await L.isAdmin(caller))) throw new L.HttpError(403, 'Admins only', 'forbidden');
+    const b = await L.loadBooking(body.booking_id);
+    const asked = b.cancel_requested_by;
+    if (!b.cancel_requested_at || !asked) throw new L.HttpError(409, 'There is no cancellation request on this booking', 'no_request');
+    if (b.status !== 'confirmed') throw new L.HttpError(409, 'This booking can no longer be cancelled', 'bad_state');
+    const note = String(body.note || '').trim().slice(0, 300);
+    const requester = asked === 'parent' ? b.pet_parent_id : await L.sitterUserId(b);
+    const what = (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + ' ' + (b.time_slot || '');
+    const clear = { cancel_requested_at: null, cancel_requested_by: null, cancel_request_reason: null };
+    if (body.approve === false) {
+      await L.updateBooking(b.id, clear);
+      await L.logEvent(b.id, 'cancel_declined', null, null, 'Fursday did not approve the ' + asked + '’s cancellation request' + (note ? ': ' + note : '') + ' (by ' + (caller.email || 'admin') + ')');
+      for (const id of [b.pet_parent_id, await L.sitterUserId(b)]) {
+        if (id) await L.notify(id, 'cancel_declined', 'Booking stays on ' + (b.booking_ref || ''),
+          'Fursday did not approve the cancellation of ' + what + '. The booking is still confirmed.' + (note ? ' ' + note : ''), b.id);
+      }
+      return { ...result(await L.loadBooking(b.id)), declined: true };
     }
-    if (b.payment_status === 'authorized') {
-      const { booking } = await L.releaseFully(b, reason);
-      return { ...result(booking), refund_percentage: 100, refund_amount_paise: gross, outcome: 'voided', policy };
-    }
-    const pct = admin ? 100 : L.refundPercent(b, policy);
-    const already = b.refunded_amount_paise || 0;
-    const amount = Math.max(0, Math.round(gross * pct / 100) - already);
-    const r = await L.refund(b, amount, reason);
-    // A refund by hand is owed, not sent: the admin marks it sent from the Bookings tab.
-    const refunded = already + (r.manual ? 0 : amount);
-    // What the policy keeps is the sitter's cancellation fee, on their own (pre-promo) price.
-    const kept = pct < 100 && b.sitter_id
-      ? { sitter_payout_paise: Math.round((b.sitter_payout_paise || gross) * (100 - pct) / 100), payout_status: 'on_hold', payout_release_at: L.payoutReleaseAt(b) }
-      : null;
-    const fields = {
-      ...base, ...kept, refund_percentage: pct, refund_amount_paise: Math.round(gross * pct / 100), refunded_amount_paise: refunded,
-      payment_status: refunded >= gross && gross > 0 ? 'refunded' : refunded > 0 ? 'partially_refunded' : b.payment_status,
-    };
-    const updated = await L.updateBooking(b.id, fields);
-    // The ledger keeps why the money went where it did: the amount is what was kept.
-    await L.logEvent(b.id, 'cancelled', gross - fields.refund_amount_paise, null, (admin ? 'Cancelled by Fursday' : 'Cancelled by the parent') + ': ' + pct + '% refund under the '
-      + (admin ? 'admin (full refund)' : policy + ' policy') + (kept ? '; the host keeps ' + rupees(kept.sitter_payout_paise) + ' of their price as a cancellation fee' : '') + '. ' + reason);
-    if (amount > 0) await L.logEvent(b.id, r.manual ? 'refund_due' : 'refunded', amount, r.ref, (r.manual ? 'Refund by hand: ' : '') + pct + '% refund (' + policy + ' policy). ' + reason);
-    return { ...result(updated), refund_percentage: pct, refund_amount_paise: fields.refund_amount_paise, policy, outcome: r.manual ? 'refund_manual' : amount > 0 ? 'refunded' : 'no_refund' };
+    // A parent's request follows the cancellation policy; a host's request refunds the parent in full.
+    const out = await performCancel(b, { admin: true, usePolicy: asked === 'parent', reason: (asked === 'host' ? 'Host: ' : '') + (b.cancel_request_reason || 'Cancelled') });
+    await L.updateBooking(b.id, clear).catch(() => {});
+    const refundRs = rupees(out.refund_amount_paise);
+    const refundLine = out.refund_amount_paise > 0 ? ' ' + refundRs + ' (' + out.refund_percentage + '%) goes back to the original payment method in 5 to 7 working days.' : ' No refund applies under the cancellation policy.';
+    await L.notify(b.pet_parent_id, 'booking_cancelled', 'Cancellation confirmed ' + (b.booking_ref || ''), 'Fursday confirmed the cancellation of ' + what + '.' + refundLine + (note ? ' ' + note : ''), b.id);
+    const hostUser = await L.sitterUserId(b);
+    if (hostUser) await L.notify(hostUser, 'booking_cancelled', 'Cancellation confirmed ' + (b.booking_ref || ''), 'Fursday confirmed the cancellation of ' + what + '.' + (note ? ' ' + note : ''), b.id);
+    if (requester && requester !== b.pet_parent_id && requester !== hostUser) await L.notify(requester, 'booking_cancelled', 'Cancellation confirmed', 'Fursday confirmed the cancellation.', b.id);
+    return { ...out, approved: true };
   },
 
   async sweep(req) {
@@ -479,27 +593,30 @@ const actions = {
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, errors: [] };
 
-    // Requests whose host was never told (the parent's app closed before the
-    // alert went out). Only while online payments are off: with them on, an
-    // unpaid booking is an abandoned checkout, not a request. Test-mode keys only
-    // serve test accounts, so real parents' unpaid requests still count then.
     // Checkouts opened but never paid within a day are cancelled; the host never saw them.
     try {
       const stale = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
         .filter(b => b.razorpay_order_id && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status))
           && b.created_at && now - new Date(b.created_at).getTime() > 24 * L.HOUR);
       for (const b of stale) {
+        // Razorpay may have taken the payment while the app never heard: recover it instead of cancelling.
+        try { if (await reconcileOrder(b)) { out.recovered++; continue; } }
+        catch (e) { if (e.code !== 'gateway_off') { out.errors.push((b.booking_ref || b.id) + ' payment check: ' + e.message); continue; } }
         await L.updateBooking(b.id, { status: 'cancelled', cancellation_reason: 'Payment not completed', cancelled_at: new Date(now).toISOString() });
         await L.notify(b.pet_parent_id, 'booking_cancelled', 'Booking ' + (b.booking_ref || '') + ' was not completed', 'The payment for your ' + (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + ' was not finished, so the request was not sent to the host. Book again any time.', b.id);
         out.expired++;
       }
     } catch (e) { out.errors.push('unpaid checkouts: ' + e.message); }
 
+    // Requests whose host was never told (the parent's app closed before the
+    // alert went out). Only while online payments are off: with them on, an
+    // unpaid booking is an abandoned checkout, not a request. Test-mode keys only
+    // serve test accounts, so real parents' unpaid requests still count then.
     if (!paymentsLive()) {
       try {
-        const open = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
+        const open =(await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
           .filter(b => !b.razorpay_order_id && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status)) && b.created_at
             && now - new Date(b.created_at).getTime() > 30 * 60e3 && now - new Date(b.created_at).getTime() < 7 * 24 * L.HOUR);
         const groups = {};
@@ -524,6 +641,33 @@ const actions = {
       try { await L.releaseFully(b, stale ? 'The host did not reply within 24 hours' : 'Booking cancelled'); out.voided++; }
       catch (e) { out.errors.push((b.booking_ref || b.id) + ': ' + e.message); }
     }
+
+    // Services nobody ended: the host is nudged at the finish time, and Fursday completes the service a little
+    // later so the host is not left unpaid. Only a service that really started (active) completes by itself;
+    // a confirmed booking that never started could be a no-show, so it stays for the admin to look at.
+    try {
+      const istClock = (d) => new Date(d.getTime() + 5.5 * L.HOUR).toISOString().slice(11, 16);
+      for (const b of await L.rest('bookings?select=*&status=eq.active') || []) {
+        const ends = L.scheduledEnd(b), due = L.autoCompleteAt(b);
+        if (!ends || !due || now < ends.getTime()) continue;
+        const what = SVC[b.service_type] || 'booking', ref = b.booking_ref || '';
+        const hostId = await L.sitterUserId(b);
+        if (now >= due.getTime()) {
+          const stamp = new Date(now).toISOString();
+          try { await L.updateBooking(b.id, { status: 'completed', end_code_skipped_at: stamp }); }
+          catch (e) { if (!/end_code_skipped_at|column/i.test(e.message)) throw e; await L.updateBooking(b.id, { status: 'completed' }); }
+          await L.notify(hostId, 'booking_completed', 'Booking ' + ref + ' was completed for you', 'The finish time passed, so Fursday marked this ' + what + ' as done. Your payout follows after the usual 24-hour check.', b.id);
+          await L.notify(b.pet_parent_id, 'booking_completed', 'Your ' + what + ' is complete', 'Booking ' + ref + ' has finished. If anything was wrong, tell us from Bookings within 24 hours.', b.id);
+          out.completed++;
+        } else {
+          const sent = await L.rest('notifications?select=id&type=eq.service_end_reminder&booking_id=eq.' + enc(b.id) + '&limit=1');
+          if (sent?.length) continue;
+          await L.notify(hostId, 'service_end_reminder', 'Time to end the ' + what, 'Ask the parent for their 4-digit code and enter it in Fursday to finish. If you do not, Fursday completes it by itself at ' + istClock(due) + '.', b.id);
+          await L.notify(b.pet_parent_id, 'service_end_reminder', 'Your ' + what + ' should be ending', 'When your pet is handed back, give your 4-digit code to the host so they can end the service. If it is not ended, Fursday completes it at ' + istClock(due) + '.', b.id);
+          out.endReminded++;
+        }
+      }
+    } catch (e) { out.errors.push('finishing services: ' + e.message); }
 
     const waiting = await L.rest('bookings?select=*&payout_status=in.(on_hold,disputed)');
     const ids = (waiting || []).map(b => b.id);
@@ -570,8 +714,8 @@ const actions = {
         const when = type === 'booking_reminder_soon' ? 'in about ' + hours + (hours === 1 ? ' hour' : ' hours')
           : (istDay(start.getTime()) === istDay(now) ? 'today' : 'tomorrow') + (b.time_slot ? ' at ' + b.time_slot : '');
         const what = (SVC[b.service_type] || 'booking') + ' ' + when;
-        await L.notify(b.pet_parent_id, type, 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Open Fursday for the details.', b.id);
-        await L.notify(await L.sitterUserId(b), type, 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Check the pet notes before you go.', b.id);
+        await L.notify(b.pet_parent_id, type, 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. When the host arrives, show the 4-digit start code from your Bookings tab. Give the same code again when your pet is handed back, to end the service.', b.id);
+        await L.notify(await L.sitterUserId(b), type, 'Reminder: ' + what, 'Booking ' + (b.booking_ref || '') + ' is confirmed. Check the pet notes before you go. Ask the parent for their 4-digit code and enter it in Fursday to start; ask for it again at the end to finish.', b.id);
         out.reminded++;
       }
     } catch (e) { out.errors.push('reminders: ' + e.message); }

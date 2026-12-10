@@ -22,10 +22,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_TYPES = new Set([
   'booking_request', 'booking_confirmed', 'booking_accepted', 'booking_declined', 'booking_cancelled', 'booking_reassigned', 'booking_reminder', 'booking_reminder_soon',
   'booking_paid', 'payment_released', 'payment_refunded',
+  'cancel_requested', 'cancel_declined', 'admin_cancel_request', 'service_end_reminder',
   'broadcast_request', 'broadcast_offer', 'broadcast_chosen',
   'stay_checked_in', 'stay_checked_out', 'stay_update',
   'message_received', 'conversation_message',
-  'payout_ready', 'payout_marked', 'tip_received',
+  'payout_ready', 'payout_marked', 'tip_received', 'admin_payout_due',
   'sitter_approved', 'sitter_needs_changes', 'job_failed', 'email_test',
   'welcome_parent', 'host_application_received',
   'milestone_reached', 'bonus_unlocked', 'bonus_paid', 'admin_message',

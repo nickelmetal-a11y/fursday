@@ -136,6 +136,18 @@ function serviceEnd(b) {
   if (b.service_type === 'daycare' && b.pickup_time) return istTime(b.booking_date, b.pickup_time);
   return serviceStart(b);
 }
+// When a service should be over, and when Fursday completes it for a host who never ended it.
+const AUTO_COMPLETE_GRACE_HOURS = 2;
+const WALK_MINUTES = { walk30: 30, walk60: 60 };
+function scheduledEnd(b) {
+  const start = serviceStart(b);
+  if (!start) return null;
+  if (['boarding', 'housesit'].includes(b.service_type) && b.end_date) return istTime(b.end_date, b.time_slot);
+  if (b.service_type === 'daycare') return b.pickup_time ? istTime(b.booking_date, b.pickup_time) : new Date(start.getTime() + 8 * HOUR);
+  return new Date(start.getTime() + (WALK_MINUTES[b.service_type] || 30) * 60000);
+}
+const autoCompleteAt = (b) => { const end = scheduledEnd(b); return end && new Date(end.getTime() + AUTO_COMPLETE_GRACE_HOURS * HOUR); };
+
 function payoutReleaseAt(b) {
   const end = serviceEnd(b) || new Date();
   return new Date(end.getTime() + RELEASE_DELAY_HOURS * HOUR).toISOString();
@@ -286,7 +298,7 @@ const readBody = (req) => (typeof req.body === 'string' ? JSON.parse(req.body ||
 
 module.exports = {
   HttpError, TEST_EMAIL, HOUR, NO_REPLY_HOURS, IN_HAND, CLOSED_DISPUTE, POLICIES, SUPABASE_URL,
-  razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, isAdminAccount, loadBooking, sitterUserId,
+  razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, isAdminAccount, scheduledEnd, autoCompleteAt, loadBooking, sitterUserId,
   updateBooking, logEvent, notify, istTime, payoutReleaseAt, refundPercent, policyFor, paymentGroup, seriesPaused, capture, refund, releaseFully,
   cors, readBody, serviceKey,
 };

@@ -6,7 +6,7 @@ import {
   A, Badge, StatusBadge, EmptyState, DataTable, SearchBox, Toolbar, usePaged, LoadMore, Drawer, Facts, Notice,
   SectionHeader, ConfirmDialog, TONE, rsPaise, fmtDateTime, serviceLabel, humanize, updateById
 } from './AdminUI';
-import { cancelBooking as cancelOnServer, moneyInHand, serverUnavailable } from './paymentsClient';
+import { cancelBooking as cancelOnServer, decideCancel, moneyInHand, serverUnavailable } from './paymentsClient';
 
 const rs = rsPaise;
 // The start and finish code checks for one job: when the host's entry matched the parent's code, or why it did not.
@@ -20,7 +20,9 @@ export function codeCheck(b) {
     : { text: b.status === 'active' ? 'Waiting for the finish' : '—', tone: 'neutral', short: '' };
   return { start, end };
 }
-const STATUSES = ['all', 'pending', 'confirmed', 'active', 'completed', 'cancelled'];
+const STATUSES = ['all', 'cancel_requested', 'pending', 'confirmed', 'active', 'completed', 'cancelled'];
+const STATUS_OPTION = { cancel_requested: 'Cancellation requests' };
+export const cancelRequested = (b) => !!b.cancel_requested_at && ['pending', 'confirmed'].includes(b.status);
 
 const notify = async (userId, type, title, body) => {
   if (!userId) return;
@@ -95,7 +97,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
 
   const q = query.trim().toLowerCase();
   const filtered = bookings.filter(b => {
-    if (status !== 'all' && b.status !== status) return false;
+    if (status === 'cancel_requested' ? !cancelRequested(b) : status !== 'all' && b.status !== status) return false;
     if (city !== 'all' && (b.city_id || b.cities?.name) !== city) return false;
     if (from && dayOf(b) < from) return false;
     if (to && dayOf(b) > to) return false;
@@ -142,6 +144,19 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     done('Refund of ' + rs(owed) + ' recorded as sent');
   };
 
+  // A parent's or host's request to cancel a paid, accepted booking: confirming refunds and cancels, declining keeps it on.
+  const decide = async (b, approve) => {
+    setBusy(true);
+    try {
+      const r = await decideCancel(b.id, approve, reason.trim());
+      setBusy(false); setDialog(null); setReason('');
+      done(approve ? 'Cancelled. Refund ' + rs(r.refund_amount_paise) + ' (' + r.refund_percentage + '%)' + (r.outcome === 'refund_manual' ? '. Send it by hand: it could not be refunded automatically' : '') : 'Request declined: the booking stays on');
+    } catch (e) {
+      setBusy(false); setDialog(null);
+      setMsg({ tone: 'danger', text: 'Could not ' + (approve ? 'confirm the cancellation' : 'decline the request') + ': ' + e.message });
+    }
+  };
+
   const reassign = async (b) => {
     const target = sitterById[reassignTo];
     if (!target) return;
@@ -176,7 +191,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
     { key: 'city', label: 'City', nowrap: true, render: b => b.cities?.name || '—' },
     { key: 'amount', label: 'Amount', align: 'right', render: b => rs(b.gross_amount_paise) },
     { key: 'payment', label: 'Payment', render: b => <Badge tone={TONE[b.payment_status || 'unpaid'] || 'neutral'}>{humanize(b.payment_status || 'unpaid')}</Badge> },
-    { key: 'status', label: 'Status', render: b => <StatusBadge status={b.status} /> },
+    { key: 'status', label: 'Status', render: b => <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><StatusBadge status={b.status} />{cancelRequested(b) && <Badge tone="warning">Cancel requested</Badge>}</span> },
     { key: 'codes', label: 'Codes', render: b => {
       const { start, end } = codeCheck(b);
       return start.short ? <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }}><Badge tone={start.tone}>{start.short}</Badge>{end.short && <Badge tone={end.tone}>{end.short}</Badge>}</span> : '—';
@@ -189,7 +204,7 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
       <Toolbar>
         <SearchBox label="Search bookings" value={query} onChange={setQuery} placeholder="Search ref, parent, host or city" />
         <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)} style={A.select}>
-          {STATUSES.map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : humanize(s)}</option>)}
+          {STATUSES.map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : STATUS_OPTION[s] || humanize(s)}</option>)}
         </select>
         <select aria-label="Filter by city" value={city} onChange={e => setCity(e.target.value)} style={A.select}>
           <option value="all">All cities</option>
@@ -233,6 +248,17 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
               ['Reason', open.cancellation_reason || '—'],
             ]} />
           </section>
+
+          {cancelRequested(open) && (
+            <section style={ui.card}>
+              <Notice tone="warning" icon="alert">{'The ' + (open.cancel_requested_by === 'host' ? 'host' : 'parent') + ' asked to cancel' + (open.cancel_requested_at ? ' on ' + fmtDateTime(open.cancel_requested_at) : '') + '. Reason: ' + (open.cancel_request_reason || '—') + '. '
+                + (open.cancel_requested_by === 'host' ? 'If you confirm, the parent is refunded in full (' + rs(open.gross_amount_paise) + ').' : 'If you confirm, the parent gets the host’s cancellation policy refund and the booking is cancelled.')}</Notice>
+              <div style={{ ...A.row(8), marginTop: 12 }}>
+                <button onClick={() => { setReason(''); setDialog('approve-cancel'); }} style={A.danger}>Confirm cancellation</button>
+                <button onClick={() => { setReason(''); setDialog('decline-cancel'); }} style={A.secondary}>Decline: keep the booking</button>
+              </div>
+            </section>
+          )}
 
           {['pending', 'confirmed', 'active'].includes(open.status) && (
             <section style={ui.card}>
@@ -286,6 +312,24 @@ export default function AdminBookings({ bookings, sitters, focusId, onChanged })
           <div style={A.stack(8)}>
             <div>{moneyInHand(open) ? 'The parent gets a full refund of ' + rs(open.gross_amount_paise) + '.' : 'The parent has not paid, so there is nothing to refund.'} Both sides will see your reason.</div>
             <textarea aria-label="Reason for cancelling" value={reason} onChange={e => setReason(e.target.value)} rows={3} placeholder="e.g. Host unwell, no replacement available" style={A.textarea} />
+          </div>
+        </ConfirmDialog>
+      )}
+      {open && dialog === 'approve-cancel' && (
+        <ConfirmDialog title={'Confirm the cancellation of ' + open.booking_ref + '?'} tone="danger" confirmLabel="Yes, cancel and refund" cancelLabel="Not yet" busy={busy}
+          onCancel={() => setDialog(null)} onConfirm={() => decide(open, true)}>
+          <div style={A.stack(8)}>
+            <div>{'The booking is cancelled and the refund goes back through the original payment. Both people are told.'} {open.cancel_requested_by === 'host' ? 'Refund: 100%.' : 'Refund: by the host’s cancellation policy.'}</div>
+            <textarea aria-label="Note to both people (optional)" value={reason} onChange={e => setReason(e.target.value)} rows={2} placeholder="Optional note both people will see" style={A.textarea} />
+          </div>
+        </ConfirmDialog>
+      )}
+      {open && dialog === 'decline-cancel' && (
+        <ConfirmDialog title={'Keep ' + open.booking_ref + ' on?'} confirmLabel="Yes, decline the request" cancelLabel="Back" busy={busy}
+          onCancel={() => setDialog(null)} onConfirm={() => decide(open, false)}>
+          <div style={A.stack(8)}>
+            <div>The booking stays confirmed and the paid money stays held. Both people are told.</div>
+            <textarea aria-label="Why it stays on (optional)" value={reason} onChange={e => setReason(e.target.value)} rows={2} placeholder="Optional note both people will see" style={A.textarea} />
           </div>
         </ConfirmDialog>
       )}

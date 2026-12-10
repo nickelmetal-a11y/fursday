@@ -26,6 +26,9 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
     if (b.status === 'confirmed' && !IN_HAND.includes(b.payment_status) && !Number.isNaN(start) && start - t < 24 * HOUR && start > t) {
       items.push({ level: 'warning', kind: 'unpaid_soon', bookingId: b.id, title: 'Unpaid, starts soon: ' + ref, detail: 'Starts in ' + Math.max(1, Math.round((start - t) / HOUR)) + 'h and the parent has not paid.' });
     }
+    if (b.cancel_requested_at && ['pending', 'confirmed'].includes(b.status)) {
+      items.push({ level: 'critical', kind: 'cancel_request', bookingId: b.id, title: 'Cancellation request: ' + ref, detail: 'The ' + (b.cancel_requested_by === 'host' ? 'host' : 'parent') + ' asked to cancel a paid booking ' + Math.max(0, Math.round((t - new Date(b.cancel_requested_at).getTime()) / HOUR)) + 'h ago. Confirm or decline in Bookings.' });
+    }
     const dueSince = b.released_at || b.completed_at;
     if (payoutBucket(b) === 'ready' && dueSince && t - new Date(dueSince).getTime() > 48 * HOUR) {
       items.push({ level: 'warning', kind: 'payout_late', bookingId: b.id, title: 'Payout overdue: ' + ref, detail: nameOf(b.sitter_id) + "'s payout has been ready for " + Math.round((t - new Date(dueSince).getTime()) / (24 * HOUR)) + ' days; Terms promise payment within 48h of release.' });
