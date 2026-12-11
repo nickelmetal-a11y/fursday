@@ -5,7 +5,7 @@ import Icon from './ui/Icon';
 import { payoutGroups, payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise, commissionPctOf } from './adminInsights';
 import { logPayoutMarkedPaid } from './auditService';
 import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog, Notice, SectionHeader, rs, rsPaise, serviceLabel, fmtDateTime, updateById } from './AdminUI';
-import { runReleaseCheck, releasePayout, adjustMoney } from './paymentsClient';
+import { runReleaseCheck, releasePayout, adjustMoney, reopenPayout } from './paymentsClient';
 
 const foundingNote = (b, sitter) => {
   const pct = commissionPctOf(b, sitter);
@@ -64,7 +64,7 @@ function WaitingList({ title, subtitle, rows, sitterById, action }) {
           <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px', borderTop: i ? `1px solid ${color.line}` : 'none', background: i % 2 ? color.bg : color.surface }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: font.md, fontWeight: 600 }}>{b.booking_ref} · {sitter?.users?.name || 'Unknown host'}</div>
-              <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || '—'} · {b.payout_status === 'on_hold' ? 'releases ' + fmtDateTime(b.payout_release_at) : b.payout_status === 'disputed' ? 'parent reported a problem' : 'parent owes ' + rsPaise(b.gross_amount_paise)}</div>
+              <div style={A.muted}>{serviceLabel(b.service_type)} · {b.booking_date || '—'} · {b.payout_status === 'on_hold' ? 'releases ' + fmtDateTime(b.payout_release_at) : b.payout_not_received_at ? 'host reported it missing ' + fmtDateTime(b.payout_not_received_at) : b.payout_status === 'disputed' ? 'parent reported a problem' : 'parent owes ' + rsPaise(b.gross_amount_paise)}</div>
             </div>
             <div style={{ ...A.row(12), flexWrap: 'nowrap' }}>
               <span style={{ fontSize: font.md, fontWeight: 600, ...A.num }}>{rsPaise(sitterNetPaise(b, sitter))}</span>
@@ -86,6 +86,9 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
   const onHold = bookings.filter(b => payoutBucket(b) === 'on_hold').sort((a, b) => String(a.payout_release_at).localeCompare(String(b.payout_release_at)));
   const disputed = bookings.filter(b => payoutBucket(b) === 'disputed');
   const uncollected = bookings.filter(b => payoutBucket(b) === 'uncollected' && (b.gross_amount_paise || 0) > 0);
+  // Payouts marked paid that the host says never arrived, and those still waiting for the host's answer.
+  const missing = bookings.filter(b => b.payout_status === 'paid' && b.payout_not_received_at);
+  const unconfirmed = bookings.filter(b => b.payout_status === 'paid' && 'payout_confirmed_at' in b && !b.payout_confirmed_at && !b.payout_not_received_at);
   const [collect, setCollect] = useState(null);
   const [collectRef, setCollectRef] = useState('');
 
@@ -121,6 +124,17 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
       showMsg('Payout moved to Ready ✓');
       onChanged();
     } catch (e) { showMsg('Could not release: ' + e.message, 'error'); }
+    setBusy(false);
+  };
+
+  // After the transfer was sent again, the host is asked to answer once more.
+  const payAgain = async (b) => {
+    setBusy(true);
+    try {
+      await reopenPayout(b.id);
+      showMsg('The host has been asked to confirm again ✓');
+      onChanged();
+    } catch (e) { showMsg('Could not reopen: ' + e.message, 'error'); }
     setBusy(false);
   };
 
@@ -203,7 +217,13 @@ export default function AdminPayouts({ bookings, sitters, showMsg, onChanged }) 
         <KpiTile label="On hold (not due yet)" value={onHold.length} />
         <KpiTile label="Disputed" value={disputed.length} tone={disputed.length ? 'danger' : undefined} />
         <KpiTile label="Not collected" value={uncollected.length} tone={uncollected.length ? 'warning' : undefined} />
+        <KpiTile label="Host says not received" value={missing.length} tone={missing.length ? 'danger' : undefined} />
+        <KpiTile label="Paid, awaiting host's answer" value={unconfirmed.length} />
       </div>
+      {missing.length > 0 && (
+        <WaitingList title="Host says the money did not arrive" subtitle="Check the UPI ID and the transfer, send it again if needed, then press Paid again. The host is asked to confirm once more." rows={missing} sitterById={sitterById}
+          action={(b) => <button onClick={() => payAgain(b)} disabled={busy} style={A.small}>Paid again</button>} />
+      )}
       <div style={A.row(12)}>
         <button onClick={releaseCheck} disabled={busy} style={A.secondary}><Icon name="refresh" size={16} />Run release check</button>
         <span style={A.muted}>Runs daily on its own. Moves payouts to Ready 24h after a completed service, unless the parent reported a problem.</span>

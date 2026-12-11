@@ -13,6 +13,7 @@
 //   request-cancel / decide-cancel     paid and accepted bookings are cancelled only once an admin confirms
 //   request-reschedule / decide-reschedule   either side asks to move a booking, the other agrees or not
 //   report-no-show / decide-no-show    nobody started it: settled by the system on clear evidence, else an admin
+//   confirm-payout host    says whether a payout marked paid reached their UPI (admin: reopens a "not received" report)
 //   sweep         cron     hourly: void unanswered holds, recover missed payments, complete services nobody ended, release finished payouts, reminders
 //   adjust        admin    corrects a booking's money fields with a reason, kept in the ledger
 //
@@ -21,6 +22,9 @@
 // still cancelled and refunded on its own, for its own share.
 const L = require('./_lib');
 const { hostMilestones } = require('./_milestones');
+
+// Payouts marked paid before this day are not chased for a Received answer.
+const PAYOUT_CONFIRM_FROM = '2026-12-11';
 
 const SVC = { walk30: 'walk', walk60: 'walk', boarding: 'boarding stay', daycare: 'daycare', dropin: 'visit', housesit: 'house sit', meet_greet: 'meet & greet' };
 
@@ -742,6 +746,43 @@ const actions = {
     return { ...out, approved: true };
   },
 
+  // The host answers "did the money arrive?" for a payout Fursday marked paid. "Not received" alerts every admin;
+  // an admin reopens it (reopen: true) once the transfer was sent again, which asks the host to answer again.
+  async 'confirm-payout'(req, body) {
+    const b = await L.loadBooking(body.booking_id);
+    const caller = await L.callerFrom(req);
+    const hostUser = b.sitter_id && await L.sitterUserId(b);
+    const isHost = !!hostUser && hostUser === caller.id;
+    const admin = !isHost && await L.isAdmin(caller);
+    if (!isHost && !admin) throw new L.HttpError(403, 'This is not your payout', 'forbidden');
+    if (b.payout_status !== 'paid') throw new L.HttpError(409, 'This payout has not been marked paid yet', 'not_paid_out');
+    const net = rupees(Math.round((b.sitter_payout_paise || 0) * (100 - (b.commission_pct ?? 15)) / 100));
+    const ref = b.booking_ref || '';
+    const at = new Date().toISOString();
+    if (admin) {
+      if (body.reopen !== true) throw new L.HttpError(400, 'Admins can only reopen a payout', 'bad_request');
+      if (!b.payout_not_received_at) throw new L.HttpError(409, 'The host has not reported this payout as missing', 'bad_state');
+      await L.updateBooking(b.id, { payout_not_received_at: null, payout_confirmed_at: null });
+      await L.logEvent(b.id, 'payout_reopened', null, null, 'Payout sent again after the host said it did not arrive (by ' + (caller.email || 'admin') + ')');
+      await L.notify(hostUser, 'payout_confirm_prompt', 'Payout sent again ' + ref, 'Fursday sent ' + net + ' to your UPI again. When it reaches you, open Earnings and press Received.', b.id);
+      return { ...result(await L.loadBooking(b.id)), reopened: true };
+    }
+    if (typeof body.received !== 'boolean') throw new L.HttpError(400, 'Say whether you received it', 'bad_request');
+    if (body.received) {
+      if (b.payout_confirmed_at) return { ...result(b), confirmed: true, already: true };
+      const updated = await L.updateBooking(b.id, { payout_confirmed_at: at, payout_not_received_at: null });
+      await L.logEvent(b.id, 'payout_confirmed', null, null, 'The host confirmed the payout reached their UPI');
+      return { ...result(updated), confirmed: true };
+    }
+    if (b.payout_not_received_at) return { ...result(b), reported: true, already: true };
+    const updated = await L.updateBooking(b.id, { payout_not_received_at: at, payout_confirmed_at: null });
+    await L.logEvent(b.id, 'payout_not_received', null, null, 'The host says the payout did not reach their UPI');
+    const host = (await L.rest('users?select=name&id=eq.' + enc(hostUser)))?.[0]?.name || 'The host';
+    await notifyAdmins('admin_payout_not_received', 'Host says payout not received: ' + ref, host + ' says the ' + net + ' marked paid for booking ' + ref + ' did not reach their UPI. Check the transfer and the UPI ID in Admin, Payouts, send it again if needed, then press Paid again there.', b.id);
+    await L.notify(caller.id, 'payout_confirm_prompt', 'We are checking your payout ' + ref, 'Fursday has been told that ' + net + ' did not reach you. We will look at it and send it again if needed.', b.id);
+    return { ...result(updated), reported: true };
+  },
+
   // Either side asks to move a booking to another date or time. The other side agrees or not; nothing
   // changes (and no money moves) until they do, and a request lapses after a day or when the old time arrives.
   async 'request-reschedule'(req, body) {
@@ -890,7 +931,7 @@ const actions = {
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, rescheduleExpired: 0, lateNudged: 0, noShowAlerted: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, rescheduleExpired: 0, lateNudged: 0, noShowAlerted: 0, payoutAsked: 0, payoutUnconfirmed: 0, errors: [] };
 
     // Every checkout that has an order but no recorded payment is checked with Razorpay on every run, because
     // UPI can finish after the app stopped listening and a webhook can be missed. A payment found is recorded
@@ -988,6 +1029,32 @@ const actions = {
         out.cancelReminded++;
       }
     } catch (e) { if (!/cancel_requested_at|column/i.test(e.message)) out.errors.push('cancel request reminders: ' + e.message); }
+
+    // A payout marked paid should be confirmed by the host: ask them after a day, and tell the admins after two.
+    // Each goes out once per booking. Payouts marked paid before the Received button existed are left alone.
+    try {
+      const unconfirmed = (await L.rest('bookings?select=*&payout_status=eq.paid&payout_confirmed_at=is.null&payout_not_received_at=is.null&limit=300') || []).filter(b => !b.payout_confirmed_at && !b.payout_not_received_at);
+      for (const b of unconfirmed) {
+        const ev = (await L.rest('payment_events?select=created_at&booking_id=eq.' + enc(b.id) + '&kind=eq.paid_out&order=created_at.desc&limit=1'))?.[0];
+        const paidAt = ev ? new Date(ev.created_at).getTime() : NaN;
+        if (!(paidAt >= new Date(PAYOUT_CONFIRM_FROM).getTime())) continue;
+        const age = now - paidAt;
+        const hostId = await L.sitterUserId(b);
+        const net = rupees(Math.round((b.sitter_payout_paise || 0) * (100 - (b.commission_pct ?? 15)) / 100));
+        if (age > 24 * L.HOUR && hostId) {
+          const asked = await L.rest('notifications?select=id&type=eq.payout_confirm_prompt&booking_id=eq.' + enc(b.id) + '&limit=1');
+          if (!asked?.length) { await L.notify(hostId, 'payout_confirm_prompt', 'Did the ' + net + ' reach you? ' + (b.booking_ref || ''), 'Fursday sent ' + net + ' to your UPI. Open Earnings and press Received, or Not received if it is missing.', b.id); out.payoutAsked++; }
+        }
+        if (age > 48 * L.HOUR) {
+          const told = await L.rest('notifications?select=id&type=eq.admin_payout_unconfirmed&booking_id=eq.' + enc(b.id) + '&limit=1');
+          if (!told?.length) {
+            const host = hostId && (await L.rest('users?select=name&id=eq.' + enc(hostId)))?.[0]?.name || 'The host';
+            await notifyAdmins('admin_payout_unconfirmed', 'Payout not confirmed: ' + (b.booking_ref || ''), host + ' has not confirmed the ' + net + ' sent for booking ' + (b.booking_ref || '') + ' after 2 days. Message them in Admin, Messages, to check it arrived.', b.id);
+            out.payoutUnconfirmed++;
+          }
+        }
+      }
+    } catch (e) { if (!/payout_confirmed_at|payout_not_received_at|column/i.test(e.message)) out.errors.push('payout confirmations: ' + e.message); }
 
     // A change request nobody answered lapses a day after it was made, or when the old time arrives:
     // the booking simply stays as it was, and the person who asked is told.

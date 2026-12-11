@@ -8,6 +8,7 @@ import Icon from './ui/Icon';
 import HostJourney from './HostJourney';
 import { payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 import { foundingEnded, foundingPctOf } from './foundingTiers';
+import { confirmPayout } from './paymentsClient';
 
 const DAY = 24 * 60 * 60 * 1000;
 const money = { fontVariantNumeric: 'tabular-nums' };
@@ -54,6 +55,8 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const [sitterName, setSitterName] = useState('');
   const [fy, setFy] = useState(fyStartOf(new Date()));
   const [showStatement, setShowStatement] = useState(false);
+  const [answering, setAnswering] = useState(null);
+  const [answerError, setAnswerError] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -94,6 +97,10 @@ export default function SitterEarningsDashboard({ city, onBack }) {
             earnedRs: sitterNetPaise(b, sitterProfile) / 100,
             tipOwedRs: unpaidTipPaise(b, tipEvents) / 100,
             bucket,
+            // Present only once migration 061 is in; before that there is nothing to confirm.
+            canConfirm: 'payout_confirmed_at' in b,
+            confirmedAt: b.payout_confirmed_at || null,
+            notReceivedAt: b.payout_not_received_at || null,
           };
         }).filter(r => r.completed || r.bucket));
       } catch (e) {
@@ -142,6 +149,17 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const ready = sum(rows.filter(r => r.bucket === 'ready')) + tipsOwed;
   const paidOut = sum(rows.filter(r => r.bucket === 'paid')) - tipsOwed;
   const shownBucket = (r) => (r.tipOwedRs > 0 ? 'ready' : r.bucket);
+  const answer = async (r, received) => {
+    setAnswering(r.id); setAnswerError('');
+    try {
+      await confirmPayout(r.id, received);
+      const at = new Date().toISOString();
+      setRows(prev => prev.map(x => (x.id === r.id ? { ...x, confirmedAt: received ? at : null, notReceivedAt: received ? null : at } : x)));
+    } catch (e) { setAnswerError(tr('earn_confirmFailed')); }
+    setAnswering(null);
+  };
+  const toConfirm = rows.filter(r => r.bucket === 'paid' && r.canConfirm && !r.confirmedAt && !r.notReceivedAt && (now - r.when) <= 45 * DAY);
+  const reported = rows.filter(r => r.bucket === 'paid' && r.canConfirm && r.notReceivedAt);
   const BADGE = { paid: ['success', 'earn_statusPaidOut'], ready: ['warning', 'earn_statusReady'], on_hold: ['info', 'earn_statusOnHold'], disputed: ['danger', 'earn_statusDisputed'], uncollected: ['info', 'earn_statusOutside'] };
   const monthly = Object.entries(done.reduce((m, r) => {
     const k = r.when.toLocaleString(locale, { month: 'short', year: 'numeric' });
@@ -218,6 +236,32 @@ export default function SitterEarningsDashboard({ city, onBack }) {
         </div>
         <div style={{ fontSize: font.sm, color: color.muted, lineHeight: 1.6, margin: '0 2px 16px' }}>{tr('earn_holdExplain')}</div>
 
+        {(toConfirm.length > 0 || reported.length > 0) && (
+          <div style={card}>
+            <h2 style={heading}><Icon name="wallet" size={17} color={color.navy} />{tr('earn_confirmTitle')}</h2>
+            <div style={{ fontSize: font.sm, color: color.muted, lineHeight: 1.5, marginBottom: 6 }}>{tr('earn_confirmHint')}</div>
+            {answerError && <div role="alert" style={{ color: color.danger, fontSize: font.sm, marginBottom: 6 }}>{answerError}</div>}
+            {toConfirm.map((r, idx) => (
+              <div key={r.id} style={{ padding: '12px 0', borderTop: idx ? `1px solid ${color.line}` : 'none' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                  <span style={{ ...money, fontSize: font.md, fontWeight: 600, color: color.ink }}>{r.when.toLocaleDateString(locale)}{r.ref ? ' · ' + r.ref : ''}</span>
+                  <span style={{ ...money, fontSize: font.md, fontWeight: 700, color: color.ink }}>{rs(r.earnedRs)}</span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                  <button type="button" disabled={answering === r.id} onClick={() => answer(r, true)} style={{ ...ui.primaryButton, flex: 1, minHeight: 44 }}>{tr('earn_received')}</button>
+                  <button type="button" disabled={answering === r.id} onClick={() => answer(r, false)} style={{ ...ui.secondaryButton, flex: 1, minHeight: 44 }}>{tr('earn_notReceived')}</button>
+                </div>
+              </div>
+            ))}
+            {reported.map((r, idx) => (
+              <div key={r.id} style={{ padding: '12px 0', borderTop: (toConfirm.length || idx) ? `1px solid ${color.line}` : 'none', display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ fontSize: font.sm, color: color.danger }}>{tr('earn_notReceivedSent')}</span>
+                <span style={{ ...money, fontSize: font.md, fontWeight: 700, color: color.ink }}>{rs(r.earnedRs)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {waiting.length > 0 && (
           <div style={card}>
             <h2 style={heading}><Icon name="lock" size={17} color={color.navy} />{tr('earn_upcomingTitle')}</h2>
@@ -272,6 +316,7 @@ export default function SitterEarningsDashboard({ city, onBack }) {
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ ...money, fontSize: font.md, fontWeight: 700, color: color.ink }}>{rs(r.earnedRs)}</div>
                   <span style={{ ...ui.badge((BADGE[shownBucket(r)] || BADGE.ready)[0]), marginTop: 4 }}>{tr((BADGE[shownBucket(r)] || BADGE.ready)[1])}</span>
+                  {shownBucket(r) === 'paid' && r.confirmedAt && <div style={{ fontSize: font.xs, color: color.success, marginTop: 4 }}>{tr('earn_receivedDone')}</div>}
                 </div>
               </div>
             ))}

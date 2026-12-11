@@ -35,6 +35,9 @@ export function attentionItems({ bookings = [], sitters = [], disputes = [], del
     if (payoutBucket(b) === 'ready' && dueSince && t - new Date(dueSince).getTime() > 48 * HOUR) {
       items.push({ level: 'warning', kind: 'payout_late', bookingId: b.id, title: 'Payout overdue: ' + ref, detail: nameOf(b.sitter_id) + "'s payout has been ready for " + Math.round((t - new Date(dueSince).getTime()) / (24 * HOUR)) + ' days; Terms promise payment within 48h of release.' });
     }
+    if (b.payout_status === 'paid' && b.payout_not_received_at) {
+      items.push({ level: 'critical', kind: 'payout_not_received', bookingId: b.id, title: 'Host says payout not received: ' + ref, detail: nameOf(b.sitter_id) + ' says the money marked paid did not reach their UPI. Check it in Admin, Payouts, and send it again if needed.' });
+    }
     if (b.status === 'cancelled' && ['held', 'paid'].includes(b.payment_status) && (b.refund_amount_paise || 0) > (b.refunded_amount_paise || 0)) {
       items.push({ level: 'critical', kind: 'refund_by_hand', bookingId: b.id, title: 'Refund not sent: ' + ref, detail: 'Cancelled with a refund of Rs.' + Math.round(((b.refund_amount_paise || 0) - (b.refunded_amount_paise || 0)) / 100) + ' that has not gone back to the parent yet.' });
     }

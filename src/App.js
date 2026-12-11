@@ -404,7 +404,7 @@ export default function App() {
   const notificationLink = (n) => {
     const sitterSide = isSitter && (isSitterMode || SITTER_NOTIFICATIONS.includes(n.type));
     if (n.type === 'broadcast_request' || n.type === 'broadcast_closed') return isSitter ? openSitter('jobs', 'requests') : null;
-    if (n.type === 'payout_marked' || n.type === 'weekly_earnings' || n.type === 'milestone_reached' || n.type === 'bonus_unlocked' || n.type === 'bonus_paid' || n.type === 'bonus_expired') return isSitter ? openSitter('earnings') : null;
+    if (n.type === 'payout_marked' || n.type === 'payout_confirm_prompt' || n.type === 'weekly_earnings' || n.type === 'milestone_reached' || n.type === 'bonus_unlocked' || n.type === 'bonus_paid' || n.type === 'bonus_expired') return isSitter ? openSitter('earnings') : null;
     if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved') return isSitter ? openSitter('profile') : null;
     if (n.type === 'conversation_message') return sitterSide ? openSitter('messages') : null;
     if (n.type === 'broadcast_offer') return openParent(() => { closeTabScreens(); setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); });
