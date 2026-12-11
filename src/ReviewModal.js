@@ -115,7 +115,7 @@ export default function ReviewModal({ booking, onClose, onSubmitted }) {
         {/* Review text */}
         <textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder={tr('review_textareaPlaceholder')} aria-label={tr('review_textareaAria')}
           style={{ ...ui.input, fontSize:14, resize:'none', minHeight:96, lineHeight:1.5, marginBottom:6 }} />
-        <div style={{ fontSize:font.xs, color:color.faint, marginBottom:14, textAlign:'right', fontVariantNumeric:'tabular-nums' }}>{tr('review_charCount', { count: reviewText.length })}</div>
+        <div style={{ display:'flex', justifyContent:'space-between', gap:8, fontSize:font.xs, color:color.faint, marginBottom:14, fontVariantNumeric:'tabular-nums' }}><span>{tr('review_minHint')}</span><span>{tr('review_charCount', { count: reviewText.length })}</span></div>
 
         {/* Error */}
         {error && (
