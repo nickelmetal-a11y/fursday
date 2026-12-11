@@ -53,6 +53,7 @@ export const decideReschedule = (bookingId, answer) => call('decide-reschedule',
 export const reportNoShow = (bookingId, note) => call('report-no-show', { booking_id: bookingId, note });
 export const decideNoShow = (bookingId, outcome, note) => call('decide-no-show', { booking_id: bookingId, outcome, note });
 export const checkPayment = (bookingId) => call('check-payment', { booking_id: bookingId });
+export const gatewayCheck = () => call('gateway-check', {});
 export const runReleaseCheck = () => call('sweep', {});
 export const sendAdminMessage = (userId, title, body) => call('message-send', { user_id: userId, title, body });
 export const listAdminMessages = () => call('message-list', {});

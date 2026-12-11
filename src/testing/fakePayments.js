@@ -20,7 +20,8 @@ export const payments = {
   calls: [],
   orders: [],
   orderPayments: {},
-  reset() { this.migrated = true; this.offline = false; this.razorpayCalls = []; this.calls = []; this.orders = []; this.orderPayments = {}; },
+  authFails: false,
+  reset() { this.migrated = true; this.offline = false; this.authFails = false; this.razorpayCalls = []; this.calls = []; this.orders = []; this.orderPayments = {}; },
 };
 
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), json: async () => body });
@@ -43,6 +44,7 @@ function razorpay(url, opts) {
   const path = url.replace('https://api.razorpay.com/v1', '');
   const body = opts.body ? JSON.parse(opts.body) : null;
   payments.razorpayCalls.push({ path, method: opts.method || 'GET', body });
+  if (payments.authFails) return reply(401, { error: { description: 'Authentication failed' } });
   if (path === '/orders') {
     const order = { id: 'order_' + payments.razorpayCalls.length, amount: body.amount, notes: body.notes || {} };
     payments.orders.push(order);
@@ -116,6 +118,7 @@ export const decideReschedule = (bookingId, answer) => call('decide-reschedule',
 export const reportNoShow = (bookingId, note) => call('report-no-show', { booking_id: bookingId, note });
 export const decideNoShow = (bookingId, outcome, note) => call('decide-no-show', { booking_id: bookingId, outcome, note });
 export const checkPayment = (bookingId) => call('check-payment', { booking_id: bookingId });
+export const gatewayCheck = () => call('gateway-check', {});
 export const runReleaseCheck = () => call('sweep', {});
 export const sendAdminMessage = (userId, title, body) => call('message-send', { user_id: userId, title, body });
 export const listAdminMessages = () => call('message-list', {});

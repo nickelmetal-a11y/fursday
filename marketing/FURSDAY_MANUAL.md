@@ -239,6 +239,9 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
    - **Full stay:** the database refuses a booking that would put more dogs than the host's limit on any night, even if two parents book at the same moment.
    - **Instant book** is on by default for hosts (it only skips the wait for parents who have booked that host before).
    - **Gateway alerts:** admins are emailed (once per 6 hours) when Razorpay rejects our keys or the webhook signature fails, so a payment that is not being recorded is noticed straight away.
+   - **Payment connection check (Admin → Settings → Payment connection):** press **Check payment connection**. It says whether Razorpay accepts our keys (and live or test mode), whether the webhook secret is set and when Razorpay's last signed message reached us, and lists any booking whose payment page was opened but whose payment is not recorded. **Check these with Razorpay now** records any payment Razorpay already holds and tells the host and parent. No key or secret is ever shown.
+   - **Self-healing:** every hour the job asks Razorpay about each unrecorded checkout (not only after a day), so a payment held at Razorpay but missed by the app is recorded within the hour once the keys work. A checkout with no payment is still cancelled after 24 hours.
+   - **Where did a held payment go?** A payment Razorpay shows as "Authorized" is a hold on the payer's money, not yet taken. If we never capture it, Razorpay returns it to the payer automatically when the capture window ends (set to 2 days). Nothing is lost; the booking just isn't confirmed until the payment is recorded.
 
 ## 17. Pilot payment mode: pay the host directly (use this until a gateway says yes)
 Today real parents never reach checkout. The booking is saved, nothing is charged, and the screen says *"Your host will confirm how to pay."*

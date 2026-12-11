@@ -3,6 +3,7 @@ import { supabase } from './supabase';
 import { ui } from './theme';
 import { A, Field, Notice, SectionHeader, Skeleton } from './AdminUI';
 import { sendTestEmail } from './notificationService';
+import { gatewayCheck, checkPayment } from './paymentsClient';
 import { onlinePaymentsOn } from './onlinePayments';
 
 const FIELDS = [
@@ -77,6 +78,55 @@ function EmailTest() {
       <SectionHeader title="Email check" subtitle="Sends a real email to your own address through Resend, the way booking alerts go out." />
       {result && <Notice tone={result[0]} icon={result[0] === 'success' ? 'check' : 'alert'}>{result[1]}</Notice>}
       <button onClick={run} disabled={busy} style={{ ...A.secondary, alignSelf: 'flex-start', ...(busy ? { opacity: 0.6 } : null) }}>{busy ? 'Sending...' : 'Send me a test email'}</button>
+    </section>
+  );
+}
+
+const when = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? null : d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+
+function GatewayCheck() {
+  const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [recovered, setRecovered] = useState(null);
+  const run = async () => {
+    setBusy(true); setProblem(null); setRecovered(null);
+    try { setInfo(await gatewayCheck()); }
+    catch (e) { setInfo(null); setProblem('Could not reach the payments server: ' + e.message); }
+    setBusy(false);
+  };
+  const recover = async () => {
+    setBusy(true); setProblem(null);
+    let found = 0, failed = 0;
+    for (const b of info?.waiting || []) {
+      try { const r = await checkPayment(b.id); if (r?.recorded) found += 1; } catch { failed += 1; }
+    }
+    setRecovered({ found, failed });
+    try { setInfo(await gatewayCheck()); } catch { /* keep the old picture */ }
+    setBusy(false);
+  };
+  const webhook = !info ? null
+    : !info.webhook_secret_set ? ['danger', 'The webhook secret (RAZORPAY_WEBHOOK_SECRET) is not set in Vercel.']
+    : info.last_webhook_ok_at ? ['success', 'Razorpay\'s last signed message reached us on ' + when(info.last_webhook_ok_at) + '.']
+    : ['warning', 'The secret is set, but no signed message from Razorpay has been seen yet. It shows here after the first payment event arrives; if payments stay unrecorded, the secret in Razorpay and in Vercel differ.'];
+  const keys = !info ? null
+    : !info.keys_set ? ['danger', 'No Razorpay keys are set in Vercel, so online payments are off.']
+    : info.keys_accepted ? ['success', 'Razorpay accepts our keys (' + info.mode + ' mode).']
+    : ['danger', 'Razorpay rejected our keys (' + info.mode + ' mode): ' + info.error + '. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel (Production) from the live key in Razorpay, then redeploy.'];
+  return (
+    <section style={{ ...ui.card, ...A.stack(16) }}>
+      <SectionHeader title="Payment connection" subtitle="Checks that Razorpay accepts our keys, that its messages reach us, and whether any payment is waiting to be recorded. No key or secret is shown." />
+      {problem && <Notice tone="danger" icon="alert">{problem}</Notice>}
+      {keys && <Notice tone={keys[0]} icon={keys[0] === 'success' ? 'check' : 'alert'}>{keys[1]}</Notice>}
+      {webhook && <Notice tone={webhook[0]} icon={webhook[0] === 'success' ? 'check' : 'alert'}>{webhook[1]}</Notice>}
+      {info && (info.waiting.length > 0
+        ? <Notice tone="warning" icon="alert">{info.waiting.length + ' booking' + (info.waiting.length === 1 ? ' has' : 's have') + ' a payment page opened but no payment recorded: ' + info.waiting.map(b => (b.ref || b.id.slice(0, 6)) + ' (Rs.' + Math.round((b.amount_paise || 0) / 100) + ')').join(', ') + '. If a parent already paid, Razorpay shows it as Authorized: check them with Razorpay below. The hourly job also does this by itself once the keys work.'}</Notice>
+        : <Notice tone="success" icon="check">No bookings are waiting for a payment to be recorded.</Notice>)}
+      {recovered && <Notice tone={recovered.found ? 'success' : 'warning'} icon={recovered.found ? 'check' : 'alert'}>{recovered.found ? recovered.found + ' payment' + (recovered.found === 1 ? '' : 's') + ' found and recorded; the host has been told.' : 'Razorpay shows no matching payment yet.'}{recovered.failed ? ' ' + recovered.failed + ' check(s) failed.' : ''}</Notice>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button onClick={run} disabled={busy} style={{ ...A.secondary, ...(busy ? { opacity: 0.6 } : null) }}>{busy ? 'Checking...' : 'Check payment connection'}</button>
+        {info?.keys_accepted && info.waiting.length > 0 && <button onClick={recover} disabled={busy} style={{ ...A.primary, ...(busy ? { opacity: 0.6 } : null) }}>Check these with Razorpay now</button>}
+      </div>
     </section>
   );
 }
@@ -203,6 +253,7 @@ export default function AdminSettings() {
         </button>
       </section>
 
+      <GatewayCheck />
       <EmailTest />
 
       <section style={{ ...ui.card, ...A.stack(16) }}>

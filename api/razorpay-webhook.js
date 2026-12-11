@@ -107,6 +107,8 @@ async function handler(req, res) {
   }
   let event;
   try { event = JSON.parse(body); } catch { res.status(400).json({ error: 'Bad body' }); return; }
+  try { await L.rest('app_settings?on_conflict=key', 'POST', { key: 'razorpay_last_webhook_ok', value: new Date().toISOString(), updated_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal'); }
+  catch (e) { console.error('could not record webhook time:', e.message); }
   const p = event?.payload?.payment?.entity, r = event?.payload?.refund?.entity;
   try {
     let outcome = 'ignored';

@@ -517,9 +517,28 @@ const actions = {
     return groupResult(await markAuthorized(group, { payment_id: paymentId, payment_mode: L.gatewayMode(L.razorpayKeys()) }));
   },
 
+  // Admin self-test: does Razorpay accept our keys, did a signed webhook ever reach us, and which paid-looking
+  // bookings are still waiting to be recorded. Never returns a key or secret.
+  async 'gateway-check'(req) {
+    if (!(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
+    const keys = L.razorpayKeys();
+    const out = { ok: true, keys_set: !!keys, mode: keys ? L.gatewayMode(keys) : null, keys_accepted: null, error: null, webhook_secret_set: !!process.env.RAZORPAY_WEBHOOK_SECRET, last_webhook_ok_at: null, waiting: [] };
+    if (keys) {
+      try { await L.razorpay('/payments?count=1'); out.keys_accepted = true; }
+      catch (e) { out.keys_accepted = false; out.error = e.message; }
+    }
+    try { out.last_webhook_ok_at = (await L.rest('app_settings?select=value&key=eq.razorpay_last_webhook_ok&limit=1') || [])[0]?.value || null; } catch { /* table or row missing */ }
+    const since = Date.now() - 7 * 24 * L.HOUR;
+    out.waiting = (await L.rest('bookings?select=id,booking_ref,gross_amount_paise,created_at,status,payment_status,razorpay_order_id&status=in.(pending,confirmed)') || [])
+      .filter(b => b.razorpay_order_id && unpaid(b) && b.created_at && new Date(b.created_at).getTime() > since)
+      .map(b => ({ id: b.id, ref: b.booking_ref, amount_paise: b.gross_amount_paise, created_at: b.created_at }));
+    return out;
+  },
+
   async 'check-payment'(req, body) {
     const b = await L.loadBooking(requestedIds(body)[0]);
-    await asParent(req, b);
+    const caller = await L.callerFrom(req);
+    if (b.pet_parent_id !== caller.id && !(await L.isAdmin(caller))) throw new L.HttpError(403, 'This is not your booking', 'forbidden');
     if (!unpaid(b)) return { ok: true, recorded: true, payment_status: b.payment_status };
     if (!L.razorpayKeys()) return { ok: true, recorded: false };
     const rows = await reconcileOrder(b);
@@ -847,19 +866,25 @@ const actions = {
     const now = Date.now();
     const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, rescheduleExpired: 0, lateNudged: 0, noShowAlerted: 0, errors: [] };
 
-    // Checkouts opened but never paid within a day are cancelled; the host never saw them.
+    // Every checkout that has an order but no recorded payment is checked with Razorpay on every run, because
+    // UPI can finish after the app stopped listening and a webhook can be missed. A payment found is recorded
+    // and the host told. Only one that is still unpaid a day later is cancelled (the host never saw it).
     try {
-      const stale = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
-        .filter(b => b.razorpay_order_id && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status))
-          && b.created_at && now - new Date(b.created_at).getTime() > 24 * L.HOUR);
-      for (const b of stale) {
-        // Razorpay may have taken the payment while the app never heard: recover it instead of cancelling.
+      const open = (await L.rest('bookings?select=*&status=in.(pending,confirmed)') || [])
+        .filter(b => b.razorpay_order_id && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status)) && b.created_at);
+      let failed = 0, firstFailure = '';
+      for (const b of open) {
+        const old = now - new Date(b.created_at).getTime() > 24 * L.HOUR;
         try { if (await reconcileOrder(b)) { out.recovered++; continue; } }
-        catch (e) { if (e.code !== 'gateway_off') { out.errors.push((b.booking_ref || b.id) + ' payment check: ' + e.message); continue; } }
+        catch (e) {
+          if (e.code !== 'gateway_off') { failed++; firstFailure = firstFailure || e.message; continue; }
+        }
+        if (!old) continue;
         await L.updateBooking(b.id, { status: 'cancelled', cancellation_reason: 'Payment not completed', cancelled_at: new Date(now).toISOString() });
         await L.notify(b.pet_parent_id, 'booking_cancelled', 'Booking ' + (b.booking_ref || '') + ' was not completed', 'The payment for your ' + (SVC[b.service_type] || 'booking') + ' on ' + (b.booking_date || '') + ' was not finished, so the request was not sent to the host. Book again any time.', b.id);
         out.expired++;
       }
+      if (failed) out.errors.push(failed + ' payment check(s) failed: ' + firstFailure);
     } catch (e) { out.errors.push('unpaid checkouts: ' + e.message); }
 
     // Requests whose host was never told (the parent's app closed before the
