@@ -46,11 +46,12 @@ function razorpay(url, opts) {
   payments.razorpayCalls.push({ path, method: opts.method || 'GET', body });
   if (payments.authFails) return reply(401, { error: { description: 'Authentication failed' } });
   if (path === '/orders') {
-    const order = { id: 'order_' + payments.razorpayCalls.length, amount: body.amount, notes: body.notes || {} };
+    const order = { id: 'order_' + payments.razorpayCalls.length, amount: body.amount, notes: body.notes || {}, receipt: body.receipt };
     payments.orders.push(order);
     return reply(200, order);
   }
   // Payments a scenario says were made on an order outside the checkout window (a UPI app).
+  if (path.startsWith('/orders?')) { const r = decodeURIComponent((path.match(/receipt=([^&]*)/) || [])[1] || ''); return reply(200, { items: payments.orders.filter(o => o.receipt === r) }); }
   if (path.startsWith('/orders/') && path.endsWith('/payments')) return reply(200, { items: payments.orderPayments[path.split('/')[2]] || [] });
   if (path.startsWith('/orders/')) return reply(200, payments.orders.find(o => o.id === path.split('/')[2]) || {});
   if (path.endsWith('/capture')) return reply(200, { id: path.split('/')[2], status: 'captured' });

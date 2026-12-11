@@ -153,7 +153,22 @@ async function reconcileOrder(b) {
   if (!group.length || group.some(x => !unpaid(x))) return null;
   const found = await L.razorpay('/orders/' + enc(b.razorpay_order_id) + '/payments');
   const total = sum(group);
-  const paid = (found?.items || []).find(p => ['authorized', 'captured'].includes(p.status) && Number(p.amount) === total);
+  const isPaid = p => ['authorized', 'captured'].includes(p.status) && Number(p.amount) === total;
+  let paid = (found?.items || []).find(isPaid);
+  if (!paid) {
+    // Opening the payment page again makes a new order, so a payment made on an earlier visit sits on an older order.
+    const ids = new Set(group.map(x => x.id));
+    const receipts = [...new Set(group.map(x => String((group.length > 1 ? 'plan-' : '') + (x.booking_ref || x.id)).slice(0, 40)))];
+    for (const receipt of receipts) {
+      const earlier = await L.razorpay('/orders?count=20&receipt=' + enc(receipt));
+      for (const o of earlier?.items || []) {
+        if (paid || o.id === b.razorpay_order_id || !ids.has(o.notes?.booking_id)) continue;
+        const pays = await L.razorpay('/orders/' + enc(o.id) + '/payments');
+        const hit = (pays?.items || []).find(isPaid);
+        if (hit) { paid = hit; for (const x of group) await L.updateBooking(x.id, { razorpay_order_id: o.id }); }
+      }
+    }
+  }
   if (!paid) return null;
   return markAuthorized(group, { payment_id: paid.id, payment_mode: L.gatewayMode(L.razorpayKeys()) });
 }

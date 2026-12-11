@@ -90,6 +90,30 @@ describe('Recovering a payment Razorpay holds', () => {
     expect(db.rows('payment_events', { booking_id: id, kind: 'authorized' })).toHaveLength(1);
   });
 
+  test('G11: a payment made on an earlier visit to the payment page is found, even after a newer order replaced it', async () => {
+    const id = newBooking();
+    db.signInAs(IDS.ananya);
+    const first = await createOrder(id);
+    payments.orderPayments[first.order_id] = [{ id: 'pay_first_visit', status: 'authorized', amount: 40000 }];
+    const second = await createOrder(id);
+    expect(second.order_id).not.toBe(first.order_id);
+    expect(row(id).razorpay_order_id).toBe(second.order_id);
+    expect(await checkPayment(id)).toMatchObject({ recorded: true, payment_status: 'authorized' });
+    expect(row(id)).toMatchObject({ payment_status: 'authorized', payment_id: 'pay_first_visit', razorpay_order_id: first.order_id });
+    expect(told(IDS.priyaUser, 'booking_request', id)).toHaveLength(1);
+  });
+
+  test('G12: a payment on another booking\'s order is never taken for this one', async () => {
+    const mine = newBooking();
+    const other = newBooking();
+    db.signInAs(IDS.ananya);
+    await createOrder(mine);
+    const theirs = await createOrder(other);
+    payments.orderPayments[theirs.order_id] = [{ id: 'pay_other', status: 'authorized', amount: 40000 }];
+    expect(await checkPayment(mine)).toMatchObject({ recorded: false });
+    expect(row(mine).payment_status).toBe('unpaid');
+  });
+
   test('G6: another parent still cannot check someone else\'s booking', async () => {
     const id = await paidAtRazorpayOnly();
     db.signInAs(IDS.rohit);
