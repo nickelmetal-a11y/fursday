@@ -500,16 +500,27 @@ const actions = {
       return { ok: true, mode, amount };
     }
     const first = list[0];
+    const reply = (orderId) => ({
+      ok: true, mode: L.gatewayMode(keys), order_id: orderId, key_id: keys.id, amount, currency: 'INR', booking_ref: first.booking_ref,
+      ...(list.length > 1 ? { booking_ids: list.map(b => b.id) } : null),
+    });
+    // Opening the payment page again must not strand a payment made on the earlier visit: look at the old
+    // order first, record it if it was paid, and reuse it while it is still open.
+    const prior = first.razorpay_order_id;
+    if (prior && list.every(b => b.razorpay_order_id === prior)) {
+      try {
+        if (await reconcileOrder(first)) throw new L.HttpError(409, 'This booking is already paid', 'already_paid');
+        const old = await L.razorpay('/orders/' + enc(prior));
+        if (old && Number(old.amount) === amount && ['created', 'attempted'].includes(old.status)) return reply(prior);
+      } catch (e) { if (e.code === 'already_paid') throw e; }
+    }
     const order = await L.razorpay('/orders', 'POST', {
       amount, currency: 'INR', receipt: String((list.length > 1 ? 'plan-' : '') + (first.booking_ref || first.id)).slice(0, 40),
       notes: { booking_id: first.id, bookings: String(list.length), purpose: 'booking' },
       payment: { capture: 'manual', capture_options: { automatic_expiry_period: 12, manual_expiry_period: 7200, refund_speed: 'normal' } },
     });
     for (const b of list) await L.updateBooking(b.id, { razorpay_order_id: order.id });
-    return {
-      ok: true, mode: L.gatewayMode(keys), order_id: order.id, key_id: keys.id, amount, currency: 'INR', booking_ref: first.booking_ref,
-      ...(list.length > 1 ? { booking_ids: list.map(b => b.id) } : null),
-    };
+    return reply(order.id);
   },
 
   async verify(req, body) {

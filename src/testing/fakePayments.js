@@ -46,7 +46,7 @@ function razorpay(url, opts) {
   payments.razorpayCalls.push({ path, method: opts.method || 'GET', body });
   if (payments.authFails) return reply(401, { error: { description: 'Authentication failed' } });
   if (path === '/orders') {
-    const order = { id: 'order_' + payments.razorpayCalls.length, amount: body.amount, notes: body.notes || {}, receipt: body.receipt };
+    const order = { id: 'order_' + payments.razorpayCalls.length, amount: body.amount, notes: body.notes || {}, receipt: body.receipt, status: 'created' };
     payments.orders.push(order);
     return reply(200, order);
   }

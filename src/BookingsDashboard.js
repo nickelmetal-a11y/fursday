@@ -231,6 +231,20 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookings]);
 
+  // A UPI app can finish a payment after this page stopped listening: keep asking for a few minutes.
+  const bookingsRef = useRef([]);
+  bookingsRef.current = bookings;
+  useEffect(() => {
+    let polls = 0;
+    const timer = setInterval(() => {
+      polls += 1;
+      if (polls > 30) { clearInterval(timer); return; }
+      bookingsRef.current.filter(b => b.razorpay_order_id && ['pending', 'confirmed'].includes(b.status) && !moneyInHand(b)).forEach(b => recheckPayment(b, true));
+    }, 10000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const upcomingAll = bookings.filter(b => ['pending','confirmed'].includes(b.status));
   const active = bookings.filter(b => b.status === 'active');
   const past = bookings.filter(b => ['completed','cancelled'].includes(b.status));

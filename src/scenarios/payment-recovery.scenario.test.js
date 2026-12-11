@@ -94,12 +94,32 @@ describe('Recovering a payment Razorpay holds', () => {
     const id = newBooking();
     db.signInAs(IDS.ananya);
     const first = await createOrder(id);
-    payments.orderPayments[first.order_id] = [{ id: 'pay_first_visit', status: 'authorized', amount: 40000 }];
+    payments.orders[0].status = 'expired';
     const second = await createOrder(id);
+    payments.orderPayments[first.order_id] = [{ id: 'pay_first_visit', status: 'authorized', amount: 40000 }];
     expect(second.order_id).not.toBe(first.order_id);
     expect(row(id).razorpay_order_id).toBe(second.order_id);
     expect(await checkPayment(id)).toMatchObject({ recorded: true, payment_status: 'authorized' });
     expect(row(id)).toMatchObject({ payment_status: 'authorized', payment_id: 'pay_first_visit', razorpay_order_id: first.order_id });
+    expect(told(IDS.priyaUser, 'booking_request', id)).toHaveLength(1);
+  });
+
+  test('G13: opening the payment page again reuses the open order instead of making a new one', async () => {
+    const id = newBooking();
+    db.signInAs(IDS.ananya);
+    const first = await createOrder(id);
+    const again = await createOrder(id);
+    expect(again.order_id).toBe(first.order_id);
+    expect(payments.orders).toHaveLength(1);
+  });
+
+  test('G14: opening the payment page after a late UPI payment records it and says it is already paid', async () => {
+    const id = newBooking();
+    db.signInAs(IDS.ananya);
+    const first = await createOrder(id);
+    payments.orderPayments[first.order_id] = [{ id: 'pay_late_upi', status: 'authorized', amount: 40000 }];
+    await expect(createOrder(id)).rejects.toMatchObject({ code: 'already_paid' });
+    expect(row(id)).toMatchObject({ payment_status: 'authorized', payment_id: 'pay_late_upi' });
     expect(told(IDS.priyaUser, 'booking_request', id)).toHaveLength(1);
   });
 
