@@ -20,8 +20,9 @@ export const payments = {
   calls: [],
   orders: [],
   orderPayments: {},
+  paymentStatus: {},
   authFails: false,
-  reset() { this.migrated = true; this.offline = false; this.authFails = false; this.razorpayCalls = []; this.calls = []; this.orders = []; this.orderPayments = {}; },
+  reset() { this.migrated = true; this.offline = false; this.authFails = false; this.razorpayCalls = []; this.calls = []; this.orders = []; this.orderPayments = {}; this.paymentStatus = {}; },
 };
 
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), json: async () => body });
@@ -54,11 +55,15 @@ function razorpay(url, opts) {
   if (path.startsWith('/orders?')) { const r = decodeURIComponent((path.match(/receipt=([^&]*)/) || [])[1] || ''); return reply(200, { items: payments.orders.filter(o => o.receipt === r) }); }
   if (path.startsWith('/orders/') && path.endsWith('/payments')) return reply(200, { items: payments.orderPayments[path.split('/')[2]] || [] });
   if (path.startsWith('/orders/')) return reply(200, payments.orders.find(o => o.id === path.split('/')[2]) || {});
-  if (path.endsWith('/capture')) return reply(200, { id: path.split('/')[2], status: 'captured' });
+  if (path.endsWith('/capture')) {
+    const gone = payments.paymentStatus[path.split('/')[2]];
+    if (gone && gone !== 'authorized') return reply(400, { error: { description: 'The payment has not been authorized' } });
+    return reply(200, { id: path.split('/')[2], status: 'captured' });
+  }
   if (path.endsWith('/refund')) return reply(200, { id: 'rfnd_' + payments.razorpayCalls.length });
   // A payment is for the newest order (the checkout the scenario just opened).
   const order = payments.orders[payments.orders.length - 1];
-  return reply(200, { id: path.split('/')[2], order_id: order?.id, amount: order?.amount, status: 'authorized' });
+  return reply(200, { id: path.split('/')[2], order_id: order?.id, amount: order?.amount, status: payments.paymentStatus[path.split('/')[2]] || 'authorized' });
 }
 
 const bridge = (fallback) => async (url, opts = {}) => {

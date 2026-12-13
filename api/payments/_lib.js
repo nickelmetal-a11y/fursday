@@ -13,6 +13,10 @@ const ALLOWED_ORIGINS = [
 const HOUR = 60 * 60 * 1000;
 const RELEASE_DELAY_HOURS = 24;
 const NO_REPLY_HOURS = 24;
+// How long Razorpay keeps a card/UPI hold before it hands the money back on its own. Sent with every order
+// (manual_expiry_period), so it is ours to choose: longer than the host's 24-hour reply window, short enough
+// that a parent whose request is declined is not left waiting long.
+const HOLD_HOURS = 48;
 const IN_HAND = ['authorized', 'held', 'paid'];
 const CLOSED_DISPUTE = ['resolved', 'closed', 'rejected', 'dismissed'];
 
@@ -212,6 +216,21 @@ async function seriesPaused(b) {
   } catch { return false; }
 }
 
+const holdEnds = (b) => (b.paid_at ? new Date(new Date(b.paid_at).getTime() + HOLD_HOURS * HOUR) : null);
+const shortDate = (d) => d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+
+// The hold is gone (Razorpay released it, or it was refunded): the host cannot take money that is not there.
+// Mark the payment as released, tell the parent to pay again and refuse the accept with a plain reason.
+async function holdExpired(take, b) {
+  for (const x of take) {
+    await updateBooking(x.id, { payment_status: 'voided', payout_status: null });
+    await logEvent(x.id, 'hold_expired', x.gross_amount_paise, b.payment_id, 'Razorpay no longer holds this payment (hold ended before the host accepted)');
+  }
+  await notify(b.pet_parent_id, 'payment_expired', 'Please pay again: your payment hold ended',
+    'Booking ' + (b.booking_ref || '') + ': your host is ready to accept, but the hold on your payment ended before they could, so nothing was charged. Open Bookings and pay again to lock the time.', b.id);
+  throw new HttpError(409, 'The parent\'s payment hold has ended, so this cannot be accepted yet. We have asked them to pay again and will tell you when they have.', 'hold_expired');
+}
+
 // Takes the held money. A payment covering several bookings is captured once,
 // for all of them: accepting any booking of a plan accepts the whole plan
 // (unless the plan is paused: then the money is held and the visits stay requests).
@@ -231,8 +250,21 @@ async function capture(given) {
   const share = take.reduce((s, x) => s + (x.gross_amount_paise || 0), 0);
   let ref = b.payment_id, leftover = 0;
   if (b.payment_mode !== 'simulated') {
-    const total = group.length > 1 ? Number((await razorpay('/payments/' + encodeURIComponent(b.payment_id))).amount) : b.gross_amount_paise;
-    const p = await razorpay('/payments/' + encodeURIComponent(b.payment_id) + '/capture', 'POST', { amount: total, currency: 'INR' });
+    const url = '/payments/' + encodeURIComponent(b.payment_id);
+    const pay = await razorpay(url);
+    if (!['authorized', 'captured'].includes(pay?.status)) await holdExpired(take, b);
+    const total = group.length > 1 ? Number(pay.amount) : b.gross_amount_paise;
+    let p = pay;
+    if (pay.status === 'authorized') {
+      try { p = await razorpay(url + '/capture', 'POST', { amount: total, currency: 'INR' }); }
+      catch (e) {
+        // The hold may have ended between the check and the capture.
+        const again = await razorpay(url).catch(() => null);
+        if (again && !['authorized', 'captured'].includes(again.status)) await holdExpired(take, b);
+        if (again?.status !== 'captured') throw e;
+        p = again;
+      }
+    }
     ref = p.id || ref;
     leftover = total - share;
   }
@@ -277,7 +309,7 @@ async function releaseFully(b, reason) {
   if (b.status !== 'cancelled') Object.assign(fields, { status: 'cancelled', cancellation_reason: reason, cancelled_at: new Date().toISOString() });
   let outcome = 'none';
   if (b.payment_status === 'authorized') {
-    // Razorpay returns an uncaptured authorization to the payer on its own.
+    // Razorpay returns an uncaptured authorization to the payer on its own (see HOLD_HOURS).
     Object.assign(fields, { payment_status: 'voided', refund_percentage: 100, refund_amount_paise: b.gross_amount_paise || 0 });
     outcome = 'voided';
   } else if (['held', 'paid'].includes(b.payment_status)) {
@@ -293,7 +325,11 @@ async function releaseFully(b, reason) {
   }
   const updated = await updateBooking(b.id, fields);
   if (outcome === 'voided') await logEvent(b.id, 'voided', b.gross_amount_paise, b.payment_id, reason);
-  if (outcome === 'voided') await notify(b.pet_parent_id, 'payment_released', 'No charge — your hold was released', 'Booking ' + (b.booking_ref || '') + ': ' + reason + '. The Rs.' + Math.round((b.gross_amount_paise || 0) / 100) + ' hold goes back to you; your bank may take a few days to show it.', b.id);
+  if (outcome === 'voided') {
+    const ends = holdEnds(b);
+    const when = ends && ends.getTime() > Date.now() ? 'Razorpay releases it by about ' + shortDate(ends) : 'Razorpay is releasing it now';
+    await notify(b.pet_parent_id, 'payment_released', 'No charge — your hold was released', 'Booking ' + (b.booking_ref || '') + ': ' + reason + '. Nothing was charged. The Rs.' + Math.round((b.gross_amount_paise || 0) / 100) + ' hold goes back to you: ' + when + ', and your bank may take up to 5 to 7 working days after that to show it.', b.id);
+  }
   if (outcome === 'refunded' || outcome === 'refund_manual') await notify(b.pet_parent_id, 'payment_refunded', 'Full refund on its way', 'Booking ' + (b.booking_ref || '') + ': ' + reason + '. Rs.' + Math.round((b.gross_amount_paise || 0) / 100) + ' goes back to your original payment method in 5 to 7 working days.', b.id);
   return { booking: updated, outcome };
 }
@@ -311,7 +347,7 @@ function cors(req, res) {
 const readBody = (req) => (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {}));
 
 module.exports = {
-  HttpError, TEST_EMAIL, HOUR, NO_REPLY_HOURS, IN_HAND, CLOSED_DISPUTE, POLICIES, SUPABASE_URL,
+  HttpError, TEST_EMAIL, HOUR, NO_REPLY_HOURS, HOLD_HOURS, holdEnds, IN_HAND, CLOSED_DISPUTE, POLICIES, SUPABASE_URL,
   razorpayKeys, gatewayMode, rest, razorpay, signatureValid, callerFrom, isAdmin, isAdminAccount, scheduledEnd, autoCompleteAt, loadBooking, sitterUserId,
   updateBooking, logEvent, notify, istTime, serviceStart, payoutReleaseAt, refundPercent, policyFor, paymentGroup, seriesPaused, capture, refund, releaseFully,
   cors, readBody, serviceKey, alertAdminsOnce,

@@ -397,7 +397,7 @@ describe('D. Payment reversal', () => {
     expect(rzp('/capture')).toHaveLength(0);
     expect(rzp('/refund')).toHaveLength(0);
     expect(events('d1', 'voided')).toHaveLength(1);
-    expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/Declined by host\. The Rs\.400 hold goes back to you/);
+    expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/Declined by host\. Nothing was charged\. The Rs\.400 hold goes back to you: Razorpay releases it by about/);
     await waitFor(() => expect(notes(IDS.ananya, 'booking_declined')).toHaveLength(1));
     jobs.unmount();
 
@@ -426,7 +426,7 @@ describe('D. Payment reversal', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Run release check' }, SLOW));
     expect(await screen.findByText(/1 unanswered holds released/)).toBeInTheDocument();
     expect(row('d2')).toMatchObject({ status: 'cancelled', payment_status: 'voided', cancellation_reason: 'The host did not reply within 24 hours' });
-    expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/did not reply within 24 hours\. The Rs\.400 hold goes back to you/);
+    expect(notes(IDS.ananya, 'payment_released')[0].body).toMatch(/did not reply within 24 hours\. Nothing was charged\. The Rs\.400 hold goes back to you: Razorpay/);
 
     db.signInAs(IDS.priyaUser);
     await expect(capturePayment('d2')).rejects.toMatchObject({ status: 409 });

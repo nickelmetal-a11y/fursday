@@ -521,7 +521,7 @@ const actions = {
     const order = await L.razorpay('/orders', 'POST', {
       amount, currency: 'INR', receipt: String((list.length > 1 ? 'plan-' : '') + (first.booking_ref || first.id)).slice(0, 40),
       notes: { booking_id: first.id, bookings: String(list.length), purpose: 'booking' },
-      payment: { capture: 'manual', capture_options: { automatic_expiry_period: 12, manual_expiry_period: 7200, refund_speed: 'normal' } },
+      payment: { capture: 'manual', capture_options: { automatic_expiry_period: 12, manual_expiry_period: L.HOLD_HOURS * 60, refund_speed: 'normal' } },
     });
     for (const b of list) await L.updateBooking(b.id, { razorpay_order_id: order.id });
     return reply(order.id);
@@ -931,7 +931,7 @@ const actions = {
     const viaCron = secret && (req.headers.authorization || '') === 'Bearer ' + secret;
     if (!viaCron && !(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     const now = Date.now();
-    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, rescheduleExpired: 0, lateNudged: 0, noShowAlerted: 0, payoutAsked: 0, payoutUnconfirmed: 0, errors: [] };
+    const out = { ok: true, voided: 0, captured: 0, released: 0, disputed: 0, reminded: 0, alerted: 0, expired: 0, recovered: 0, completed: 0, endReminded: 0, cancelReminded: 0, ratingAsked: 0, holdExpired: 0, rescheduleExpired: 0, lateNudged: 0, noShowAlerted: 0, payoutAsked: 0, payoutUnconfirmed: 0, errors: [] };
 
     // Every checkout that has an order but no recorded payment is checked with Razorpay on every run, because
     // UPI can finish after the app stopped listening and a webhook can be missed. A payment found is recorded
@@ -977,7 +977,8 @@ const actions = {
     for (const b of holds || []) {
       if (['confirmed', 'active', 'completed'].includes(b.status)) {
         // Accepted while the payments server was unreachable: capture now.
-        try { await L.capture(b); out.captured++; } catch (e) { out.errors.push((b.booking_ref || b.id) + ': ' + e.message); }
+        try { await L.capture(b); out.captured++; }
+        catch (e) { if (e.code === 'hold_expired') out.holdExpired++; else out.errors.push((b.booking_ref || b.id) + ': ' + e.message); }
         continue;
       }
       const stale = b.status === 'pending' && b.paid_at && now - new Date(b.paid_at).getTime() > L.NO_REPLY_HOURS * L.HOUR;

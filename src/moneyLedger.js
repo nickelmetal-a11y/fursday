@@ -98,7 +98,7 @@ export function eventsCsv(rows) {
 
 // Plain-English names for ledger entries.
 export const EVENT_LABELS = {
-  authorized: 'Card hold placed', captured: 'Charged (host accepted)', voided: 'Hold released, no charge', cancelled: 'Cancelled (amount kept)',
+  authorized: 'Card hold placed', captured: 'Charged (host accepted)', voided: 'Hold released, no charge', hold_expired: 'Hold ended before the host accepted (parent asked to pay again)', cancelled: 'Cancelled (amount kept)',
   refunded: 'Refund sent', refund_due: 'Refund owed (send by hand)',
   released: 'Payout ready', paid_out: 'Paid to host', disputed: 'Payout paused (dispute)',
   tipped: 'Tip paid by parent', tip_unpaid: 'Tip owed to host', tip_paid: 'Tip paid to host', adjusted: 'Corrected by admin',
