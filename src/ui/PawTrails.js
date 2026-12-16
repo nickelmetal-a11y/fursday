@@ -2,15 +2,16 @@ import React, { useEffect, useState } from 'react';
 import { Paw } from './WalkingPaws';
 import { color } from '../theme';
 
-// Home background: short trails of paw prints walk across the screen from one
-// edge to another, then fade. Each trail takes a new random route. The prints
-// are animated by CSS (.fw-trail-paw in index.css); this file only decides
-// where they go.
-const STEP_PX = 46;
-const SIDE_PX = 9;
-const STEP_S = 0.45;
-const PRINT_S = 3.6;
-const MAX_TRAILS = 3;
+// Home and host Jobs background: a faint trail of paw prints walks across the
+// screen from one edge to another, then fades. Each trail takes a new random
+// route. The prints are animated by CSS (.fw-trail-paw in index.css, keep
+// PRINT_S equal to its animation time); this file only decides where they go.
+const STEP_PX = 56;
+const SIDE_PX = 8;
+const STEP_S = 0.6;
+const PRINT_S = 4.2;
+const MAX_TRAILS = 2;
+const PAW_PX = 22;
 
 const EDGES = ['left', 'right', 'top', 'bottom'];
 const OPPOSITE = { left: 'right', right: 'left', top: 'bottom', bottom: 'top' };
@@ -65,9 +66,9 @@ export default function PawTrails({ active = process.env.NODE_ENV !== 'test' }) 
         setTrails(list => (list.length >= MAX_TRAILS ? list : [...list, trail]));
         later(() => alive && setTrails(list => list.filter(x => x.id !== trail.id)), trail.lifeMs);
       }
-      later(launch, 2500 + Math.random() * 4000);
+      later(launch, 5000 + Math.random() * 6000);
     };
-    later(launch, 400);
+    later(launch, 1200);
     return () => { alive = false; timers.forEach(clearTimeout); };
   }, [active]);
 
@@ -77,8 +78,8 @@ export default function PawTrails({ active = process.env.NODE_ENV !== 'test' }) 
       style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none', zIndex: 1, color: color.navy }}>
       {trails.map(t => t.prints.map((p, i) => (
         <span key={`${t.id}-${i}`} className="fw-trail-paw"
-          style={{ left: p.x - 14, top: p.y - 14, '--r': `${p.rotate}deg`, animationDelay: `${p.delay}s` }}>
-          <Paw fill="currentColor" size={28} />
+          style={{ left: p.x - PAW_PX / 2, top: p.y - PAW_PX / 2, '--r': `${p.rotate}deg`, animationDelay: `${p.delay}s` }}>
+          <Paw fill="currentColor" size={PAW_PX} />
         </span>
       )))}
     </div>

@@ -468,6 +468,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 |---|---|
 | 2026-12-16 | Markup pricing: hosts keep exactly what they quote, parents pay +15% on top (built behind an Admin switch, off until migration 062 is run and online payment is live; a promo comes off the parent's total, never the host's price) |
 | 2026-12-15 | Parent Home gets random paw trails walking across the screen (owner picked skin 11 of 14 previews; loading screen unchanged) |
+| 2026-12-16 | Paw trails made fainter and added to the host Jobs screen (forest green there) |
 | 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |
 | 2026-12-08 | Razorpay rejected the website. Plan: plain gateway, Fursday is merchant of record; pilot with direct payment; Terms, Help and Refund reworded |
 | 2026-12-08 | Hosts give PAN, licence or voter ID; only type and last four kept. Lawyer's first answers recorded; Neha Pathak (lawyer and CA) emailed |

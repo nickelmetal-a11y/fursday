@@ -9,6 +9,7 @@ import { color, font, radius, ui, statusTone, navPadding } from './theme';
 import Icon from './ui/Icon';
 import { AddToCalendar } from './ui/BookingExtras';
 import CareLevel from './ui/CareLevel';
+import PawTrails from './ui/PawTrails';
 import ReferCard from './ui/ReferCard';
 import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
@@ -614,6 +615,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
 
   return (
     <div style={{ ...ui.page, paddingBottom: navPadding }}>
+      <PawTrails />
       {sosFor && <SosSheet onClose={() => setSosFor(null)} bookingRef={sosFor.booking_ref} userName={sitterProfile?.users?.name} />}
       {reportingBooking && (
         <DisputeForm booking={reportingBooking} reporterRole="sitter" otherName={reportingBooking.users?.name || tr('sitter_petParent')}

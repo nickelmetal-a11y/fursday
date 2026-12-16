@@ -44,7 +44,7 @@ describe('PawTrails', () => {
   it('walks a trail across the screen, then clears it', () => {
     render(<PawTrails active />);
     expect(screen.queryByTestId('paw-trails')).toBeNull();
-    act(() => { jest.advanceTimersByTime(500); });
+    act(() => { jest.advanceTimersByTime(1500); });
     const layer = screen.getByTestId('paw-trails');
     expect(layer.getAttribute('aria-hidden')).toBe('true');
     expect(layer.style.pointerEvents).toBe('none');
