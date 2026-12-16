@@ -465,6 +465,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-15 | Parent Home gets random paw trails walking across the screen (owner picked skin 11 of 14 previews; loading screen unchanged). Open: whether hosts keep what they quote and parents pay +15% on top (see CLAUDE.md) |
 | 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |
 | 2026-12-08 | Razorpay rejected the website. Plan: plain gateway, Fursday is merchant of record; pilot with direct payment; Terms, Help and Refund reworded |
 | 2026-12-08 | Hosts give PAN, licence or voter ID; only type and last four kept. Lawyer's first answers recorded; Neha Pathak (lawyer and CA) emailed |

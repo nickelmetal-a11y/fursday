@@ -5,8 +5,8 @@ import React from 'react';
 // keeps running while JavaScript is busy loading.
 const STEPS = 6;
 
-const Paw = ({ fill }) => (
-  <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
+export const Paw = ({ fill, size = 30 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
     <g fill={fill}>
       <ellipse cx="6.6" cy="8.6" rx="2" ry="2.6" transform="rotate(-18 6.6 8.6)" />
       <ellipse cx="11" cy="5.4" rx="2" ry="2.7" transform="rotate(-6 11 5.4)" />

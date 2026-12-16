@@ -42,6 +42,7 @@ import InboxScreen from './InboxScreen';
 import SitterEarningsDashboard from './SitterEarningsDashboard';
 import NotificationCenter from './NotificationCenter';
 import WalkingPaws from './ui/WalkingPaws';
+import PawTrails from './ui/PawTrails';
 import AddressBook, { loadSavedAddresses, makeDefaultAddress, addressIcon, addressLabelText, addressLine } from './AddressBook';
 import { nearestLocality } from './geo';
 import { badgeScore } from './hostMilestones';
@@ -650,6 +651,7 @@ export default function App() {
   // ── Home ─────────────────────────────────────────────────────────────────
   return (
     <div style={{ ...ui.page, paddingBottom: navPadding }}>
+      <PawTrails />
       {showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {showCityPicker && (
         <div role="dialog" aria-modal="true" aria-label={tr('city_pickTitle')} onClick={() => setShowCityPicker(false)}
