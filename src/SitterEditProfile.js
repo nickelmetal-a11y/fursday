@@ -12,6 +12,7 @@ import { compressImage } from './compressImage';
 import ShareProfileCard from './ShareProfileCard';
 import HostIdField from './HostIdField';
 import { idLast4, idOnFile, isValidId } from './hostId';
+import { useServiceFee } from './serviceFee';
 import HostSettings, { RULE_FIELDS, DEFAULT_POLICY, CANCELLATION_POLICIES, upcomingHolidays, formatHoliday } from './HostSettings';
 
 const SERVICES = [
@@ -142,6 +143,7 @@ export function diffProfile(before, after) {
 
 export default function SitterEditProfile({ onBack, city }) {
   const { t, lang } = useLanguage();
+  const feeOn = useServiceFee();
   const [tab, setTab] = useState('profile');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -874,7 +876,7 @@ export default function SitterEditProfile({ onBack, city }) {
               <Icon name="info" size={20} color={color.info} style={{ marginTop: 1 }} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: font.md, fontWeight: 600, color: color.info, marginBottom: 4 }}>{t('sitterEdit_payoutInfoTitle')}</div>
-                <div style={{ fontSize: font.sm, color: color.text, lineHeight: 1.6 }}>{t('sitterEdit_payoutInfoBody')}</div>
+                <div style={{ fontSize: font.sm, color: color.text, lineHeight: 1.6 }}>{t(feeOn ? 'sitterEdit_payoutInfoBodyFee' : 'sitterEdit_payoutInfoBody')}</div>
               </div>
             </div>
           </div>

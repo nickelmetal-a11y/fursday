@@ -8,6 +8,7 @@ import { toISODate } from './AvailabilityCalendar';
 import { formatKm, pointFor, sitterCovers } from './geo';
 import { createNotification } from './notificationService';
 import { writeWithFallback } from './schemaFallback';
+import { useServiceFee, parentRupees } from './serviceFee';
 import {
   matchCarers, nextWave, waveRadius, lastWave, petSummary, expiryFor, startsAt, isExpired, isLongRequest,
   requestPoint, dateRangeLabel, formatLeft, TIME_SLOTS, NIGHT_SERVICES, loadNightsTaken, regionCityIds,
@@ -109,6 +110,9 @@ function Avatar({ sp, size = 48 }) {
 
 function RequestStatus({ requestId, notice, onBack, onSitterAccepted, onViewSitter }) {
   const { t: tr, lang } = useLanguage();
+  const feeOn = useServiceFee();
+  // A host's quote is shown to the parent with Fursday's service fee added (markup pricing); booking from it adds it again in BookingFlow.
+  const allIn = (paise, sp) => (paise == null ? null : parentRupees(rupees(paise), sp, feeOn));
   const [request, setRequest] = useState(null);
   const [recipients, setRecipients] = useState([]);
   const [smart, setSmart] = useState(true);
@@ -292,7 +296,7 @@ function RequestStatus({ requestId, notice, onBack, onSitterAccepted, onViewSitt
               <Avatar sp={chosen.sitter_profiles} />
               <div style={{ minWidth:0, flex:1 }}>
                 <div style={{ fontSize:font.lg, fontWeight:700, color:color.ink }}>{tr(request.mode === 'urgent' ? 'nearby_wonTitle' : 'nearby_chosenTitle', { name: chosen.sitter_profiles?.users?.name || tr('broadcast_sitterFallback') })}</div>
-                <div style={{ fontSize:font.md, color:color.text, ...money }}>Rs.{rupees(chosen.offered_price)}</div>
+                <div style={{ fontSize:font.md, color:color.text, ...money }}>Rs.{allIn(chosen.offered_price, chosen.sitter_profiles)}</div>
               </div>
             </div>
             <button type="button" onClick={() => handOff(chosen)} style={{ ...ui.primaryButton, width:'100%' }}>{tr('nearby_continueBooking')}</button>
@@ -326,7 +330,7 @@ function RequestStatus({ requestId, notice, onBack, onSitterAccepted, onViewSitt
                         {km != null && <span>{tr('nearby_away', { d: formatKm(km) })}</span>}
                       </div>
                     </div>
-                    <div style={{ fontSize:15, fontWeight:700, color:color.ink, ...money }}>Rs.{rupees(r.offered_price) ?? '—'}</div>
+                    <div style={{ fontSize:15, fontWeight:700, color:color.ink, ...money }}>Rs.{allIn(r.offered_price, sp) ?? '—'}</div>
                   </div>
                   {r.proposed_time && <div style={{ ...ui.badge('warning'), marginBottom:8 }}><Icon name="clock" size={12} />{tr('nearby_suggestsTime', { time: r.proposed_time })}</div>}
                   {r.message && <div style={{ fontSize:font.sm, color:color.text, background:color.bg, borderRadius:radius.md, padding:'10px 12px', marginBottom:10, lineHeight:1.5 }}>{r.message}</div>}
@@ -364,7 +368,7 @@ function RequestStatus({ requestId, notice, onBack, onSitterAccepted, onViewSitt
                         {m.km != null && <span>{tr('nearby_away', { d: formatKm(m.km) })}</span>}
                       </div>
                     </div>
-                    <div style={{ fontSize:font.md, fontWeight:700, color:color.ink, ...money }}>Rs.{rupees(m.pricePaise)}</div>
+                    <div style={{ fontSize:font.md, fontWeight:700, color:color.ink, ...money }}>Rs.{allIn(m.pricePaise, m.sitter)}</div>
                   </div>
                   <div style={{ display:'flex', gap:8 }}>
                     {onViewSitter && <button type="button" onClick={() => onViewSitter(sitter)} style={{ ...ui.secondaryButton, flex:1 }}>{tr('nearby_viewProfile')}</button>}

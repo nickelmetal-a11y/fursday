@@ -90,13 +90,13 @@ const WELCOME = {
     title: 'You are live on Fursday',
     intro: 'Pet parents near you can now find and book you. The essentials:',
     points: [
-      ['Earnings', 'You keep 85% of each booking (15% commission). Founding hosts pay less for their first 3 months (0% for the first 10 hosts, 5% for the next 10). Tips are always 100% yours.'],
+      ['Earnings', 'You set your price. Fursday earns a 15% service fee on it: with online payment parents pay it on top, so you keep 100% of your price. Founding hosts get a lower fee for their first 3 months (0% for the first 10 hosts, 5% for the next 10). Tips are always 100% yours.'],
       ['Payouts', 'Paid to your UPI after the job. The money is held for 24 hours after the service ends, then paid out.'],
       ['Every job', 'Accept or decline within 24 hours. Start only with the parent\'s 4-digit code. Send the walk report, or daily updates for stays.'],
       ['Cancelling on a parent', 'It lowers your rating. Keep your calendar up to date instead, and pause your profile when you are away.'],
       ['Safety', 'The SOS button is on every active job and reaches Fursday support and 112.'],
     ],
-    hi: ['बधाई हो, आप Fursday पर लाइव हैं।', 'हर बुकिंग का 85% आपका (15% कमीशन); फाउंडिंग होस्ट 100% रखते हैं। टिप हमेशा पूरी आपकी।', 'काम खत्म होने के 24 घंटे बाद भुगतान आपके UPI पर।', '24 घंटे में स्वीकार या मना करें, पेरेंट के 4 अंकों के कोड से ही शुरू करें और वॉक रिपोर्ट भेजें।'],
+    hi: ['बधाई हो, आप Fursday पर लाइव हैं।', 'कीमत आप तय करते हैं; Fursday उस पर 15% सेवा शुल्क लेता है (ऑनलाइन भुगतान में माता-पिता ऊपर से देते हैं); फाउंडिंग होस्ट के लिए शुल्क कम। टिप हमेशा पूरी आपकी।', 'काम खत्म होने के 24 घंटे बाद भुगतान आपके UPI पर।', '24 घंटे में स्वीकार या मना करें, पेरेंट के 4 अंकों के कोड से ही शुरू करें और वॉक रिपोर्ट भेजें।'],
   }),
 };
 
@@ -166,7 +166,7 @@ const NUDGE = {
     intro: 'We will not email again about this. Your application is saved whenever you are ready.',
     points: [
       ['What you are leaving behind', 'Income from walks and stays you could be doing, and the company of the pets who would have been yours to look after.'],
-      ['Founding Host spots', 'Founding Hosts pay 0% commission for their first 3 months (the first 10 hosts) or 5% (the next 10). Spots are limited and granted by us. Finish your application to be considered.'],
+      ['Founding Host spots', 'Founding Hosts get a lower Fursday fee for their first 3 months: 0% for the first 10 hosts, 5% for the next 10 (then the standard 15%). Spots are limited and granted by us. Finish your application to be considered.'],
     ],
     cta: 'Finish my application', footer: NUDGE_FOOTER,
     hi: ['यह आखिरी रिमाइंडर है। आप जब चाहें, आपका आवेदन सेव है।', 'पहले 20 फाउंडिंग होस्ट के लिए 0% कमीशन।'],

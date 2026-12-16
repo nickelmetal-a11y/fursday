@@ -5,6 +5,7 @@ import { A, Field, Notice, SectionHeader, Skeleton } from './AdminUI';
 import { sendTestEmail } from './notificationService';
 import { gatewayCheck, checkPayment } from './paymentsClient';
 import { onlinePaymentsOn } from './onlinePayments';
+import { markupOn, resetServiceFeeModel } from './serviceFee';
 
 const FIELDS = [
   { key: 'support_phone', label: 'Support phone', help: 'Called from the SOS button and Help in the app.' },
@@ -143,6 +144,8 @@ export default function AdminSettings() {
   const [savingFounding, setSavingFounding] = useState(false);
   const [foundingMessage, setFoundingMessage] = useState(null);
   const [savingPay, setSavingPay] = useState(false);
+  const [savingMarkup, setSavingMarkup] = useState(false);
+  const [markupMessage, setMarkupMessage] = useState(null);
   const [payMessage, setPayMessage] = useState(null);
 
   useEffect(() => {
@@ -178,6 +181,17 @@ export default function AdminSettings() {
     if (error) { setPayMessage({ error: true, text: 'Could not save: ' + error.message }); return; }
     setValues(v => ({ ...v, online_payments: row.value }));
     setPayMessage({ error: false, text: turnOn ? 'Online payment is on. Parents see Pay buttons from the next time they open Bookings.' : 'Online payment is off. Parents see "pay your host directly" from the next time they open Bookings.' });
+  };
+
+  const saveMarkup = async (turnOn) => {
+    setSavingMarkup(true); setMarkupMessage(null);
+    const row = { key: 'markup_pricing', value: turnOn ? 'on' : 'off', updated_at: new Date().toISOString() };
+    const { error } = await supabase.from('app_settings').upsert([row], { onConflict: 'key' });
+    setSavingMarkup(false);
+    if (error) { setMarkupMessage({ error: true, text: 'Could not save: ' + error.message }); return; }
+    resetServiceFeeModel();
+    setValues(v => ({ ...v, markup_pricing: row.value }));
+    setMarkupMessage({ error: false, text: turnOn ? 'Markup pricing is on. New bookings add the service fee on top of the host price.' : 'Markup pricing is off. New bookings take the commission out of the host price.' });
   };
 
   const saveReferral = async () => {
@@ -250,6 +264,14 @@ export default function AdminSettings() {
         {payMessage && <Notice tone={payMessage.error ? 'danger' : 'success'} icon={payMessage.error ? 'alert' : 'check'}>{payMessage.text}</Notice>}
         <button onClick={() => savePayment(!onlinePaymentsOn(values.online_payments))} disabled={savingPay} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingPay ? { opacity: 0.6 } : null) }}>
           {savingPay ? 'Saving...' : onlinePaymentsOn(values.online_payments) ? 'Turn online payment off' : 'Turn online payment on'}
+        </button>
+      </section>
+
+      <section style={{ ...ui.card, ...A.stack(16) }}>
+        <SectionHeader title="Markup pricing" subtitle={'Currently ' + (markupOn(values.markup_pricing) ? 'on: the host keeps the price they set and the parent pays it plus the Fursday service fee (15%, or the Founding rate while it lasts).' : 'off: the host price is what the parent pays and Fursday takes the commission out of it.') + ' It changes new bookings only; bookings already made keep the rule they were made under. It needs online payment, because a fee cannot be added when the parent pays the host directly. Run migration 062 first.'} />
+        {markupMessage && <Notice tone={markupMessage.error ? 'danger' : 'success'} icon={markupMessage.error ? 'alert' : 'check'}>{markupMessage.text}</Notice>}
+        <button onClick={() => saveMarkup(!markupOn(values.markup_pricing))} disabled={savingMarkup} style={{ ...A.primary, alignSelf: 'flex-start', ...(savingMarkup ? { opacity: 0.6 } : null) }}>
+          {savingMarkup ? 'Saving...' : markupOn(values.markup_pricing) ? 'Turn markup pricing off' : 'Turn markup pricing on'}
         </button>
       </section>
 

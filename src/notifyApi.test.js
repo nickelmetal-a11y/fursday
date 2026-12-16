@@ -175,7 +175,7 @@ describe('email (Resend)', () => {
     expect((await call('tok-sitter')).body.email).toBe('sent');
     const [mail] = emails();
     expect(mail.body).toMatchObject({ from: 'Fursday <hello@fursday.in>', reply_to: 'support@fursday.in', to: 'sitter@gmail.com', subject: 'You are live on Fursday, Priya 🎉' });
-    expect(mail.body.html).toContain('You keep 85% of each booking');
+    expect(mail.body.html).toContain('You set your price. Fursday earns a 15% service fee on it');
     expect(mail.body.html).toContain('4-digit code');
     expect(mail.body.text).toContain('Payouts: Paid to your UPI');
   });

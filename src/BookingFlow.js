@@ -10,6 +10,7 @@ import PaymentScreen from './PaymentScreen';
 import { createOrder, CHECKOUT_MODES, serverUnavailable } from './paymentsClient';
 import { createNotification } from './notificationService';
 import { priceFor, NIGHT_SERVICES } from './pricing';
+import { useServiceFee, refreshServiceFeeModel, feePctOf, feeRupees } from './serviceFee';
 import { hostCapacity, dogsByNight, roomOn, loadNightsTaken } from './broadcastMatching';
 import { writeWithFallback, BOOKING_OPTIONAL_GROUPS } from './schemaFallback';
 
@@ -301,7 +302,12 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
   });
   const sizeExtra = getPriceAdjustment() * dogCount;
   const perVisit = quote.total + sizeExtra;
-  const totalPrice = perVisit * visits;
+  // Markup pricing (migration 062): the host keeps perVisit; the parent pays it plus Fursday's service fee.
+  const feeOn = useServiceFee();
+  const feePct = feeOn ? feePctOf({ ...sitter, ...sitterBase }) : 0;
+  const feePerVisit = feeRupees(perVisit, feePct);
+  const payPerVisit = perVisit + feePerVisit;
+  const totalPrice = payPerVisit * visits;
   const finalPrice = Math.max(0, totalPrice - (appliedPromo?.discountAmount || 0));
 
   const savedAddress = savedAddresses.find(a => a.id === addressId) || null;
@@ -346,7 +352,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
   };
 
   // A promo is redeemed on one booking, so a plan previews it against one visit.
-  const promoBase = perVisit;
+  const promoBase = payPerVisit;
   const applyPromoCode = async () => {
     const code = promoInput.trim().toUpperCase();
     if (!code) return;
@@ -467,7 +473,10 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
           if (!seriesErr) seriesId = series?.id || null;
         } catch (e) { /* before migration 038: the visits are booked one by one */ }
       }
+      const feeNow = await refreshServiceFeeModel();
+      const feeNowPerVisit = feeNow ? feeRupees(perVisit, feePctOf({ ...sitter, ...sitterBase })) : 0;
       const amountPaise = perVisit * 100;
+      const grossPaise = (perVisit + feeNowPerVisit) * 100;
       const makeRow = (dateISO) => {
         const ref = 'FUR' + Math.floor(Math.random() * 900000 + 100000);
         return {
@@ -477,7 +486,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
           service_type: selectedService,
           booking_date: dateISO,
           time_slot: selectedTime || dropTime || '07:00',
-          gross_amount_paise: amountPaise,
+          gross_amount_paise: grossPaise,
           sitter_payout_paise: amountPaise,
           end_date: isBoarding ? endISO : null,
           pickup_time: isDaycare ? pickTime : null,
@@ -756,8 +765,10 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
     ...quote.lines.map(l => ({ label: l.label === 'pricing_visitLine' ? service?.name : tr(l.label, l.vars), val: rs(l.amount), highlight: l.amount < 0 })),
     sizeExtra > 0 ? { label:tr('bookingFlow_sizeNeedsAdjustment'), val:'+'+rs(sizeExtra) } : null,
     visits > 1 ? { label:tr('bookingFlow_perVisit'), val:rs(perVisit), strong:true } : null,
-    visits > 1 ? { label:tr('bookingFlow_timesVisits', { n: visits }), val:rs(totalPrice), strong:true } : null,
-    { label:tr('bookingFlow_platformFee'), val:tr('bookingFlow_currencyPrefix')+'0' },
+    visits > 1 ? { label:tr('bookingFlow_timesVisits', { n: visits }), val:rs(perVisit * visits), strong:true } : null,
+    feePerVisit > 0
+      ? { label:tr('bookingFlow_serviceFee', { pct: feePct }), val:'+'+rs(feePerVisit * visits) }
+      : { label:tr('bookingFlow_platformFee'), val:tr('bookingFlow_currencyPrefix')+'0' },
     appliedPromo ? { label:tr('bookingFlow_promoDiscountLine')+' ('+appliedPromo.code+')', val:'-'+tr('bookingFlow_currencyPrefix')+appliedPromo.discountAmount, highlight:true } : null,
   ].filter(Boolean);
 

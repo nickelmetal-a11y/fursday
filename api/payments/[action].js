@@ -127,7 +127,9 @@ async function priceProblem(list) {
     const discount = usage.reduce((s, u) => s + Math.round(Number(u.discount_amount || 0) * 100), 0);
     const price = b.sitter_payout_paise ?? b.gross_amount_paise ?? 0;
     const gross = b.gross_amount_paise || 0;
-    if (gross !== Math.max(0, price - discount)) return { booking: b, why: 'Parent pays ' + rupees(gross) + ' but the host price ' + rupees(price) + (discount ? ' less the ' + rupees(discount) + ' promo' : '') + ' is ' + rupees(Math.max(0, price - discount)) };
+    const fee = Math.round(price * Number(b.service_fee_pct || 0) / 10000) * 100;
+    const expected = Math.max(0, price + fee - discount);
+    if (gross !== expected) return { booking: b, why: 'Parent pays ' + rupees(gross) + ' but the host price ' + rupees(price) + (fee ? ' plus the ' + rupees(fee) + ' service fee' : '') + (discount ? ' less the ' + rupees(discount) + ' promo' : '') + ' is ' + rupees(expected) };
     const floor = await priceFloorPaise(b);
     if (price + 100 < floor) return { booking: b, why: 'Host price ' + rupees(price) + ' is below the host’s own minimum ' + rupees(floor) };
   }
@@ -214,7 +216,7 @@ const pct = (v) => (Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <
 const GATEWAY_STATES = ['pending', 'authorized', 'held', 'voided'];
 const ADJUSTABLE = {
   gross_amount_paise: paise, sitter_payout_paise: paise, refund_amount_paise: paise, refunded_amount_paise: paise,
-  tip_paise: paise, tip_paid_out_paise: paise, refund_percentage: pct, commission_pct: pct,
+  tip_paise: paise, tip_paid_out_paise: paise, refund_percentage: pct, commission_pct: pct, service_fee_pct: pct,
   payment_status: oneOf(['unpaid', 'paid', 'partially_refunded', 'refunded']),
   payout_status: oneOf([null, 'on_hold', 'ready', 'paid', 'disputed']),
 };

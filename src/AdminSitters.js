@@ -183,7 +183,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     if (error) { showMsg(/founding_(tier|pct|until)/.test(error.message || '') ? 'Run migration 052 (Founding tiers) first, then try again.' : 'Could not update: ' + error.message, 'error'); return; }
     if (plan) {
       const data = await sitterUser(id);
-      if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'founding_granted', 'You are a Founding Host', plan.founding_pct + '% commission on your bookings until ' + fmtDate(plan.founding_until) + '. After that the standard 15% applies.'));
+      if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'founding_granted', 'You are a Founding Host', 'Fursday\'s fee on your bookings is ' + plan.founding_pct + '% until ' + fmtDate(plan.founding_until) + '. After that the standard 15% applies.'));
     }
     showMsg(current ? 'Founding Host perk removed' : 'Founding Host granted (batch ' + plan.founding_tier + '): ' + plan.founding_pct + '% commission until ' + fmtDate(plan.founding_until));
     reload();

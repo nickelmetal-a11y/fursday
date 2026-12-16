@@ -1,4 +1,5 @@
 import { translate } from './i18n';
+import { parentRupees, parentPaise, serviceFeeOn } from './serviceFee';
 
 export const SITTER_CARD_SELECT = '*, users(name), sitter_services(service_type, price_paise)';
 
@@ -15,7 +16,9 @@ const tr = (key, vars) => Object.keys(vars || {}).reduce((str, k) => str.replace
 
 // The shape Home, Explore and the public profile pass around for one sitter.
 export function toSitterCard(s, city) {
-  const services = s.sitter_services || [];
+  // With markup pricing on, a parent sees the all-in price (host price plus Fursday's service fee).
+  const on = serviceFeeOn();
+  const services = (s.sitter_services || []).map(sv => (on ? { ...sv, price_paise: parentPaise(sv.price_paise, s, true) } : sv));
   const boarding = services.find(sv => sv.service_type === 'boarding');
   const { rating, count } = sitterRating(s);
   return {
@@ -31,7 +34,7 @@ export function toSitterCard(s, city) {
     services,
     price: s.provider_type === 'boarding' && boarding
       ? tr('boardingProfile_pricePerNight', { n: Math.round(boarding.price_paise / 100) })
-      : tr('home_pricePerWalk', { n: services[0] ? Math.round(services[0].price_paise / 100) : 299 }),
+      : tr('home_pricePerWalk', { n: services[0] ? Math.round(services[0].price_paise / 100) : parentRupees(299, s, on) }),
     tags: services.map(sv => sv.service_type),
     verified: s.aadhaar_verified || false,
     emoji: (s.users?.name || 'S')[0].toUpperCase(),

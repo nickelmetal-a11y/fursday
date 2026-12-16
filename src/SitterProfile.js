@@ -4,6 +4,7 @@ import { useLanguage } from './i18n';
 import { HIGHLIGHT_KEYS } from './SitterEditProfile';
 import { HOME_OPTIONS, homeOptionKey, isBoardingHost } from './BoardingHomeEditor';
 import { sitterRating } from './sitterCard';
+import { useServiceFee, parentPaise } from './serviceFee';
 import SitterRating from './SitterRating';
 import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfileCard';
 import { color, font, radius, ui } from './theme';
@@ -40,6 +41,7 @@ function Stars({ n, size = 13 }) {
 
 export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, onRequireSignIn, onAskQuestion }) {
   const { t: tr, lang } = useLanguage();
+  const feeOn = useServiceFee();
   const TAG_LABELS = { walk30: tr('sitterProfile_tagWalk30'), boarding: tr('sitterProfile_tagBoarding'), daycare: tr('sitterProfile_tagDaycare') };
   const [liked, setLiked] = useState(false);
   const [reviews, setReviews] = useState(null);
@@ -128,8 +130,10 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
   const facts = isBoardingHost(providerType) ? homeFacts(tr, homeDetails) : [];
   const rules = isBoardingHost(providerType) ? (homeDetails.rules || '').trim() : '';
   const showHome = facts.length > 0 || homePhotos.length > 0 || !!rules;
+  // Cards from toSitterCard already carry the parent's all-in price; rows fetched here carry the host's own.
   const boardingSvc = (extra?.sitter_services || s.services || []).find(sv => sv.service_type === 'boarding');
-  const shownPrice = boardingOnly && boardingSvc ? tr('boardingProfile_pricePerNight', { n: Math.round(boardingSvc.price_paise / 100) }) : price;
+  const boardingPaise = boardingSvc ? (extra?.sitter_services ? parentPaise(boardingSvc.price_paise, extra, feeOn) : boardingSvc.price_paise) : 0;
+  const shownPrice = boardingOnly && boardingSvc ? tr('boardingProfile_pricePerNight', { n: Math.round(boardingPaise / 100) }) : price;
   const walks = s.walks ?? s.total_bookings ?? extra?.total_bookings ?? 0;
   const weekly = s.profile || extra || s;
   const paused = (s.is_paused ?? s.profile?.is_paused ?? extra?.is_paused) === true;
@@ -354,6 +358,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: font.xs, color: color.muted }}>{tr('sitterProfile_statFromLabel')}</div>
             <div style={{ fontSize: font.lg, fontWeight: 700, color: color.ink, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{shownPrice}</div>
+            {feeOn && <div style={{ fontSize: font.xs, color: color.muted }}>{tr('serviceFee_included')}</div>}
           </div>
           <button type="button" onClick={onBook} disabled={paused} style={{ ...ui.primaryButton, flex: 1, opacity: paused ? 0.5 : 1, cursor: paused ? 'not-allowed' : 'pointer' }}>
             {tr(paused ? 'sitterProfile_pausedButton' : 'sitterProfile_bookNowButton')}

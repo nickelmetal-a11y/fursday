@@ -8,6 +8,7 @@ import { A, Badge, EmptyState, Field, KpiTile, SearchBox, Toolbar, ConfirmDialog
 import { runReleaseCheck, releasePayout, adjustMoney, reopenPayout } from './paymentsClient';
 
 const foundingNote = (b, sitter) => {
+  if (Number(b?.service_fee_pct) > 0) return '';
   const pct = commissionPctOf(b, sitter);
   return sitter?.is_founding_sitter && pct < 15 ? ' (Founding — ' + pct + '% commission)' : '';
 };

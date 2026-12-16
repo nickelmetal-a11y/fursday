@@ -90,7 +90,7 @@ describe('Founding Host tiers: the admin screens', () => {
     expect(days).toBeLessThan(95);
     const note = db.rows('notifications', { user_id: IDS.priyaUser, type: 'founding_granted' });
     expect(note).toHaveLength(1);
-    expect(note[0].body).toMatch(/^0% commission on your bookings until /);
+    expect(note[0].body).toMatch(/^Fursday's fee on your bookings is 0% until /);
     expect(await screen.findByText(/Founding Host granted \(batch 1\): 0% commission until/)).toBeInTheDocument();
   });
 
@@ -104,7 +104,7 @@ describe('Founding Host tiers: the admin screens', () => {
     await waitFor(() => expect(db.one('sitter_profiles', { id: IDS.priya }).is_founding_sitter).toBe(true));
     const p = db.one('sitter_profiles', { id: IDS.priya });
     expect([p.founding_tier, p.founding_pct]).toEqual([2, 5]);
-    expect(db.rows('notifications', { user_id: IDS.priyaUser, type: 'founding_granted' })[0].body).toMatch(/^5% commission/);
+    expect(db.rows('notifications', { user_id: IDS.priyaUser, type: 'founding_granted' })[0].body).toMatch(/^Fursday's fee on your bookings is 5% until /);
   });
 
   test('F9: with both batches full the button is disabled and nothing changes', async () => {

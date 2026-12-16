@@ -9,6 +9,7 @@ import HostJourney from './HostJourney';
 import { payoutBucket, sitterNetPaise, tracksTipPayouts, unpaidTipPaise } from './adminInsights';
 import { foundingEnded, foundingPctOf } from './foundingTiers';
 import { confirmPayout } from './paymentsClient';
+import { useServiceFee } from './serviceFee';
 
 const DAY = 24 * 60 * 60 * 1000;
 const money = { fontVariantNumeric: 'tabular-nums' };
@@ -46,6 +47,7 @@ export function statementCsv(st) {
 
 export default function SitterEarningsDashboard({ city, onBack }) {
   const { t: tr, lang } = useLanguage();
+  const feeOn = useServiceFee();
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
   const [rows, setRows] = useState([]);
   const [founding, setFounding] = useState(null);
@@ -135,7 +137,13 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const now = Date.now();
   const foundingDate = founding?.founding_until ? new Date(founding.founding_until).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : null;
   const foundingEndedNow = foundingEnded(founding, now);
-  const foundingText = !founding ? null
+  // With markup pricing the host keeps the whole price they set; the Founding perk lowers the fee parents pay.
+  const foundingText = feeOn
+    ? (!founding ? tr('earn_keepFull')
+      : foundingEndedNow ? tr('earn_foundingEndedFee', { date: foundingDate })
+      : foundingDate ? tr('earn_foundingUntilFee', { pct: foundingPctOf(founding, now), date: foundingDate })
+      : tr('earn_foundingBannerFee'))
+    : !founding ? null
     : foundingEndedNow ? tr('earn_foundingEnded', { date: foundingDate })
     : foundingDate ? tr('earn_foundingUntil', { pct: foundingPctOf(founding, now), date: foundingDate })
     : tr('earn_foundingBanner');

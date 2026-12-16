@@ -14,6 +14,7 @@ import SitterRating from './SitterRating';
 import HostBadges from './HostBadges';
 import { badgeScore } from './hostMilestones';
 import SitterMap from './SitterMap';
+import { loadServiceFeeModel, parentRupees } from './serviceFee';
 
 const BOARDING_REACH_KM = 15;
 const MAX_RANGE_DAYS = 31;
@@ -123,6 +124,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
       await loadBlocked();
       const { data: cityRow } = await supabase.from('cities').select('id').eq('name', city).single();
       setCityId(cityRow?.id || null);
+      await loadServiceFeeModel();
       if (cityRow) {
         const { data } = await supabase
           .from('sitter_profiles')
@@ -130,19 +132,22 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
           .eq('city_id', cityRow.id)
           .eq('status', 'active');
         if (data) {
-          setSitters(data.map((s) => ({
-            ...toSitterCard(s, city),
+          setSitters(data.map((s) => {
+            const card = toSitterCard(s, city);
+            return {
+            ...card,
             name: s.users?.name || translate('explore_sitterFallback'),
-            minPrice: s.sitter_services?.length > 0
-              ? Math.min(...s.sitter_services.map(sv => sv.price_paise)) / 100
-              : 299,
+            minPrice: card.services.length > 0
+              ? Math.min(...card.services.map(sv => sv.price_paise)) / 100
+              : parentRupees(299, s),
             bio: s.bio || '',
             lat: s.lat, lng: s.lng,
             base_pincode: s.base_pincode || null,
             service_radius_km: s.service_radius_km || null,
             languages: Array.isArray(s.languages) ? s.languages : [],
             profile: s,
-          })));
+            };
+          }));
         }
       }
       setLoading(false);

@@ -31,6 +31,7 @@ import GuestPrompt from './GuestPrompt';
 import ConversationScreen from './ConversationScreen';
 import SitterRating from './SitterRating';
 import { SITTER_CARD_SELECT, toSitterCard } from './sitterCard';
+import { loadServiceFeeModel } from './serviceFee';
 import { findSitterBySlug, slugFromPath } from './ShareProfileCard';
 import { BlockedBanner, HostSuspendedScreen } from './AccountNotices';
 import { useLanguage } from './i18n';
@@ -230,6 +231,7 @@ export default function App() {
     const fetchSitters = async () => {
       setSittersLoading(true);
       const { data: cityRow } = await supabase.from('cities').select('id').eq('name', city).single();
+      await loadServiceFeeModel();
       if (cityRow) {
         const { data } = await supabase
           .from('sitter_profiles')
@@ -248,6 +250,7 @@ export default function App() {
     let cancelled = false;
     (async () => {
       const row = await findSitterBySlug(sharedSlug);
+      await loadServiceFeeModel();
       if (cancelled) return;
       setSharedSlug(null);
       if (!row) { window.history.replaceState(null, '', '/'); return; }

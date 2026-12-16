@@ -124,6 +124,14 @@ function builder(tableName) {
     return { data, error: null };
   }
 
+  // Mirrors migration 062's trigger: with markup pricing on, a new booking carries the host's service-fee rate and no commission.
+  function withBookingFee(p) {
+    if (tableName !== 'bookings' || String(db.one('app_settings', { key: 'markup_pricing' })?.value || '').toLowerCase() !== 'on') return p;
+    const host = db.one('sitter_profiles', { id: p.sitter_id });
+    const founding = host?.is_founding_sitter && (!host.founding_until || Date.parse(host.founding_until) > Date.now());
+    return { ...p, commission_pct: 0, service_fee_pct: founding ? Number(host.founding_pct ?? 0) : 15 };
+  }
+
   function run() {
     const t = db.table(tableName);
     const match = r => filters.every(f => f(r));
@@ -136,7 +144,7 @@ function builder(tableName) {
       }
     }
     if (mode === 'insert') {
-      const added = list.map(p => db.insert(tableName, p));
+      const added = list.map(p => db.insert(tableName, withBookingFee(p)));
       added.forEach(r => fire(tableName, 'INSERT', r));
       return returning ? finish(added) : { data: null, error: null };
     }
@@ -251,9 +259,10 @@ const defaultRpcs = {
   apply_promo_to_booking: ({ p_booking_id, p_code }) => {
     const b = db.one('bookings', { id: p_booking_id });
     if (!b || b.pet_parent_id !== currentUser?.id) return { error: 'not_your_booking' };
-    const prev = defaultRpcs.preview_promo({ p_code, p_amount_rupees: b.sitter_payout_paise / 100 });
+    const fee = Math.round(b.sitter_payout_paise * Number(b.service_fee_pct || 0) / 10000) * 100;
+    const prev = defaultRpcs.preview_promo({ p_code, p_amount_rupees: (b.sitter_payout_paise + fee) / 100 });
     if (prev.error) return prev;
-    b.gross_amount_paise = Math.max(0, b.sitter_payout_paise - prev.discount * 100);
+    b.gross_amount_paise = Math.max(0, b.sitter_payout_paise + fee - prev.discount * 100);
     db.insert('promo_usage', { promo_id: prev.promo_id, user_id: currentUser.id, booking_id: b.id, discount_amount: prev.discount });
     return prev;
   },

@@ -148,6 +148,7 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 053 | Host ID: type and last four only; erases stored Aadhaar numbers | Yes (2026-12-08) |
 | 054 | `bookings.end_verified_at`, `end_code_skipped_at`: the finish-code check shown to admins | **Run 2026-12-10** |
 | 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Run 2026-12-10** (owner confirmed the four rules: read, add, change, delete; a check beforehand had found none) |
+| 062 | Markup pricing: `bookings.service_fee_pct`, the commission trigger and promo function that honour it | **Owner to run** (written 2026-12-16; then Admin, Settings, Markup pricing) |
 | 056 | Report and block: `user_blocks`, `content_reports`, and a trigger that stops messages and new bookings between two people when either has blocked the other | **Run 2026-12-10** (owner reported done; the check row was not seen) |
 
 Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-12-03_hourly_money_job.sql` (pg_cron job), `admin_2fa_recovery.sql`. In `supabase/cleanup/`: delete test accounts, delete all bookings.
@@ -206,7 +207,7 @@ Three quiet touches on the two home screens (parent Home, host Jobs). No migrati
 2. Host accepts: payment is **captured**. Host declines or does not reply in 24 hours: the hold is voided, full release.
 3. The host's share is `on_hold` until service end plus 24 hours, then `ready`, then an admin marks it **paid** (UPI or bank transfer).
 4. Cancellation by the parent: 100% refund at 72 hours or more, 75% at 24 to 72 hours, 0% under 24 hours. Host cancels or no-shows: 100% to the parent. A late cancel still pays the host their share of what is not refunded.
-5. **Commission** is 15%, fixed on each booking when it is made (migration 040). Founding hosts pay less for 3 months (section 22). Tips go 100% to the host, with no commission. Promo codes are paid by Fursday and never reduce the host's share. Gateway fees are absorbed by Fursday.
+5. **Fee model.** Two models, chosen by Admin → Settings → Markup pricing and fixed on each booking when it is made. Off (today): Fursday takes **15% commission** out of the host's price (migration 040). On (built 2026-12-16, migration 062): the host keeps **100% of the price they set** and the parent pays that price **plus a 15% service fee** (whole rupees; Rs.1000 becomes Rs.1150), shown as its own line before booking and on the receipt; Fursday keeps the fee, less any promo. Turn it on only when online payment is live. Founding hosts get a lower rate for 3 months (section 22; with markup on, their parents pay 0% or 5% and the host still keeps 100%). Tips go 100% to the host, with no commission. Promo codes are paid by Fursday and never reduce the host's share. Gateway fees are absorbed by Fursday.
 6. Server checks: the price must match the host's price list less promo; unsafe admin corrections are refused; every money change writes a ledger entry.
 
 ## 16. Admin money tools
@@ -465,7 +466,8 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
-| 2026-12-15 | Parent Home gets random paw trails walking across the screen (owner picked skin 11 of 14 previews; loading screen unchanged). Open: whether hosts keep what they quote and parents pay +15% on top (see CLAUDE.md) |
+| 2026-12-16 | Markup pricing: hosts keep exactly what they quote, parents pay +15% on top (built behind an Admin switch, off until migration 062 is run and online payment is live; a promo comes off the parent's total, never the host's price) |
+| 2026-12-15 | Parent Home gets random paw trails walking across the screen (owner picked skin 11 of 14 previews; loading screen unchanged) |
 | 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |
 | 2026-12-08 | Razorpay rejected the website. Plan: plain gateway, Fursday is merchant of record; pilot with direct payment; Terms, Help and Refund reworded |
 | 2026-12-08 | Hosts give PAN, licence or voter ID; only type and last four kept. Lawyer's first answers recorded; Neha Pathak (lawyer and CA) emailed |
@@ -622,6 +624,7 @@ mindmap
         Cancel by request, admin confirms or declines
         Auto-complete 2h after end, admin told to pay host
       Commission 15 percent
+        Markup pricing switch: host keeps 100, parent pays plus 15 percent (migration 062)
         Founding hosts 0 or 5 percent for 3 months
     Advisers
       Gunjan Pathak lawyer

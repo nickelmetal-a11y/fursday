@@ -12,6 +12,7 @@ import BoardingHomeEditor, { PROVIDER_TYPES, MAX_GUEST_DOGS } from './BoardingHo
 import { compressImage } from './compressImage';
 import { nearestLocality } from './geo';
 import HostIdField from './HostIdField';
+import { useServiceFee } from './serviceFee';
 import { idLast4, idOnFile, isValidId } from './hostId';
 
 const CITY_DATA = {
@@ -98,6 +99,7 @@ const inferProviderType = (serviceTypes, step) =>
 
 export default function SitterOnboarding({ onDone, city }) {
   const { t: tr } = useLanguage();
+  const feeOn = useServiceFee();
   const [screen, setScreen] = useState(0);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -450,7 +452,7 @@ export default function SitterOnboarding({ onDone, city }) {
         ≈ Rs.{(estimateNightly * boardingDogs * boardingNights).toLocaleString('en-IN')} <span style={{ fontSize: font.md, fontWeight: 600 }}>{tr('onbEst_perMonth')}</span>
       </div>
       <div style={{ fontSize: font.sm, color: color.faint, marginTop: 6, lineHeight: 1.5 }}>
-        {boardingPriceKnown ? tr('onbEst_priceOwn', { price: estimateNightly }) : tr('onbEst_price', { price: estimateNightly, city: city || 'Gurgaon' })} {tr('onbEst_fee')}
+        {boardingPriceKnown ? tr('onbEst_priceOwn', { price: estimateNightly }) : tr('onbEst_price', { price: estimateNightly, city: city || 'Gurgaon' })} {tr(feeOn ? 'onbEst_feeOnTop' : 'onbEst_fee')}
       </div>
       <div style={{ display: 'flex', gap: 12, marginTop: 14 }}>
         {stepper('onbEst_dogs', boardingDogs, setBoardingDogs, 1, MAX_GUEST_DOGS, 'onbEst_fewerDogs', 'onbEst_moreDogs')}

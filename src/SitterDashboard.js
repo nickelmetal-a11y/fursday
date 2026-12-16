@@ -21,6 +21,7 @@ import StayHandover, { DailyUpdateCard, isStay, postedToday } from './StayHandov
 import { RateBookingCard, DogHistoryLine, loadParentReviews } from './ParentReviews';
 import PetCareCard from './PetCareCard';
 import { writeWithFallback, BOOKING_054_COLUMNS } from './schemaFallback';
+import { hostPricePaise } from './serviceFee';
 
 // A checkout the parent opened but never paid isn't a request yet.
 const awaitingPayment = (b) => !!b.razorpay_order_id && ['pending', 'confirmed'].includes(b.status) && (!b.payment_status || ['unpaid', 'pending'].includes(b.payment_status));
@@ -352,7 +353,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
     const planPaused = !!b.series_id && pausedSeries.has(b.series_id) && ['pending', 'confirmed'].includes(b.status);
     const paid = moneyInHand(b);
     const requested = !!b.cancel_requested_at;
-    const money = { amount: Math.round((b.gross_amount_paise || 0) / 100), net: Math.round(sitterNetPaise(b, sitterProfile) / 100), date: b.booking_date || '', time: b.time_slot || '' };
+    const money = { amount: Math.round(hostPricePaise(b) / 100), net: Math.round(sitterNetPaise(b, sitterProfile) / 100), date: b.booking_date || '', time: b.time_slot || '' };
     const cancelLabel = needsAdminConfirm(b) ? tr('sitter_cancelRequestJob') : tr('sitter_cancelJob');
     const cancelJobButton = requested ? null : (
       <button onClick={(e) => { e.stopPropagation(); sitterCancel(b); }} style={{ ...ui.dangerButton, width: '100%', marginTop: 10 }}>
@@ -372,7 +373,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
               <div style={{ fontSize: font.sm, color: color.muted, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.users?.name || tr('sitter_petParent')}</div>
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <div style={{ ...money, fontSize: font.lg, fontWeight: 700, color: color.ink }}>Rs.{Math.round((b.gross_amount_paise || 0) / 100)}</div>
+              <div style={{ ...money, fontSize: font.lg, fontWeight: 700, color: color.ink }}>Rs.{Math.round(hostPricePaise(b) / 100)}</div>
               <span style={{ ...ui.badge(planPaused ? 'warning' : (statusTone[b.status] || 'warning')), marginTop: 4 }}>{tr(planPaused ? 'sitter_planPausedBadge' : (STATUS_LABEL_KEYS[b.status] || STATUS_LABEL_KEYS.pending))}</span>
             </div>
           </div>
