@@ -358,7 +358,6 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: font.xs, color: color.muted }}>{tr('sitterProfile_statFromLabel')}</div>
             <div style={{ fontSize: font.lg, fontWeight: 700, color: color.ink, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{shownPrice}</div>
-            {feeOn && <div style={{ fontSize: font.xs, color: color.muted }}>{tr('serviceFee_included')}</div>}
           </div>
           <button type="button" onClick={onBook} disabled={paused} style={{ ...ui.primaryButton, flex: 1, opacity: paused ? 0.5 : 1, cursor: paused ? 'not-allowed' : 'pointer' }}>
             {tr(paused ? 'sitterProfile_pausedButton' : 'sitterProfile_bookNowButton')}

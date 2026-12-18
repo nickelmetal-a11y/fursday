@@ -761,16 +761,21 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
   );
 
   const continueReady = canContinue() || step === 3;
+  // The parent sees one all-in price: the fee is folded into the first line, never shown on its own.
   const priceLines = [
-    ...quote.lines.map(l => ({ label: l.label === 'pricing_visitLine' ? service?.name : tr(l.label, l.vars), val: rs(l.amount), highlight: l.amount < 0 })),
+    ...quote.lines.map((l, i) => {
+      const folded = i === 0 && feePerVisit > 0;
+      const label = l.label === 'pricing_visitLine' ? service?.name : tr(folded && l.label === 'pricing_nightsLine' ? 'pricing_nightsOnlyLine' : l.label, l.vars);
+      return { label, val: rs(l.amount + (folded ? feePerVisit : 0)), highlight: l.amount < 0 };
+    }),
     sizeExtra > 0 ? { label:tr('bookingFlow_sizeNeedsAdjustment'), val:'+'+rs(sizeExtra) } : null,
-    visits > 1 ? { label:tr('bookingFlow_perVisit'), val:rs(perVisit), strong:true } : null,
-    visits > 1 ? { label:tr('bookingFlow_timesVisits', { n: visits }), val:rs(perVisit * visits), strong:true } : null,
-    feePerVisit > 0
-      ? { label:tr('bookingFlow_serviceFee', { pct: feePct }), val:'+'+rs(feePerVisit * visits) }
-      : { label:tr('bookingFlow_platformFee'), val:tr('bookingFlow_currencyPrefix')+'0' },
+    visits > 1 ? { label:tr('bookingFlow_perVisit'), val:rs(payPerVisit), strong:true } : null,
+    visits > 1 ? { label:tr('bookingFlow_timesVisits', { n: visits }), val:rs(payPerVisit * visits), strong:true } : null,
+    feePerVisit > 0 ? null : { label:tr('bookingFlow_platformFee'), val:tr('bookingFlow_currencyPrefix')+'0' },
     appliedPromo ? { label:tr('bookingFlow_promoDiscountLine')+' ('+appliedPromo.code+')', val:'-'+tr('bookingFlow_currencyPrefix')+appliedPromo.discountAmount, highlight:true } : null,
   ].filter(Boolean);
+  // One line that equals the total adds nothing: the parent just sees the all-in price.
+  const showRows = priceLines.length > 1 || feePerVisit === 0;
 
   return (
     <div style={{ ...ui.page, paddingBottom:'calc(96px + env(safe-area-inset-bottom))' }}>
@@ -802,7 +807,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
                     <div style={{ fontSize:font.sm, color:color.muted, lineHeight:1.4 }}>{s.sub} · {s.desc}</div>
                   </div>
                   <div style={{ textAlign:'right', flexShrink:0, display:'flex', flexDirection:'column', alignItems:'flex-end', gap:6 }}>
-                    <div style={{ fontSize:15, fontWeight:700, color:s.price ? color.ink : color.success, fontVariantNumeric:'tabular-nums' }}>{s.price ? tr('bookingFlow_currencyPrefix') + s.price : tr('bookingFlow_free')}</div>
+                    <div style={{ fontSize:15, fontWeight:700, color:s.price ? color.ink : color.success, fontVariantNumeric:'tabular-nums' }}>{s.price ? tr('bookingFlow_currencyPrefix') + (s.price + feeRupees(s.price, feePct)) : tr('bookingFlow_free')}</div>
                     <span style={{ width:20, height:20, borderRadius:radius.pill, border:`1.5px solid ${on ? color.navy : color.line}`, background:on ? color.navy : 'transparent', color:'white', display:'flex', alignItems:'center', justifyContent:'center' }}>
                       {on && <Icon name="check" size={13} strokeWidth={2.6} />}
                     </span>
@@ -1153,11 +1158,11 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
               </div>
             ) : (
             <div style={{ ...ui.card, marginBottom:12 }}>
-              <div style={ui.sectionTitle}>{tr('bookingFlow_priceBreakdownHeading')}</div>
+              {showRows && <div style={ui.sectionTitle}>{tr('bookingFlow_priceBreakdownHeading')}</div>}
               {pickupFee > 0 && (
                 <div style={{ marginBottom:6 }}>{switchButton(pickup, () => setPickup(p => !p), tr('bookingFlow_pickupToggle', { amount: pickupFee }))}</div>
               )}
-              {priceLines.map((item,i) => (
+              {showRows && priceLines.map((item,i) => (
                 <div key={i} style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, padding:'6px 0', borderTop:item.strong ? `1px dashed ${color.line}` : 'none' }}>
                   <span style={{ fontSize:13, color:item.highlight ? color.success : color.text, fontWeight:item.strong ? 600 : 400 }}>{item.label}</span>
                   <span style={{ fontSize:13, fontWeight:item.strong ? 700 : 500, color:item.highlight ? color.success : color.ink, fontVariantNumeric:'tabular-nums', flexShrink:0 }}>{item.val}</span>

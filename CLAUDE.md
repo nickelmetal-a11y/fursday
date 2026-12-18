@@ -351,6 +351,12 @@ The whole app (parent and sitter) is on the owner-approved Design A. **Rules are
 - Terms and Privacy define "Host" in section 1.
 - Migration 039 has been run on prod (verified 2026-11-28).
 
+## 🐕 PET WORDING (owner rule, 2026-12-18) — every new string, EN and HI
+Parent-facing copy never says "dog" (English) or "kutta/कुत्ता" (Hindi). Say the **pet's name** ("Bruno's walk"), or **"your baby"** (Hindi **आपका बेबी**) where no name is known. Hosts are told "the pet" or the pet's name. **Not yet swept:** about 90 English and 95 Hindi lines in `i18n.js` plus `HelpScreen`, `TermsAndConditions`, `BookingFlow`, `HostSettings`, `BoardingHomeEditor`, `SitterOnboarding` and others still say dog; fix them when the owner asks for the sweep, and never add new ones. Code names (`dogs`, `max_dogs`, `pet_profiles`) stay. Marketing and SEO may still say "dog sitting" / "dog walking".
+
+## 💷 PARENT PRICE: ONE ALL-IN NUMBER (owner rule, 2026-12-18)
+With markup pricing on, a parent sees only the price including Fursday's fee (Rs.12 for a Rs.10 host price): on cards, the profile, the service picker, the booking review (the fee is folded into the first line; a single-line quote shows only the Total), the receipt and the payment button. The fee is never shown as its own line or caption to a parent. Hosts still see their own price and that they keep 100%. Terms section 7 and Help still describe the fee as "on top": **reword them to "the price you see includes Fursday's service fee" and rebuild the public pages (`node scripts/build-legal-pages.js`); Neha Pathak to review.**
+
 ## 🌐 APP ADDRESS app.fursday.in (2026-11-30)
 - The customer app is **https://app.fursday.in** (GoDaddy CNAME `app` → `5ba7c54b21710212.vercel-dns-017.com`, attached to Vercel project `fursday`). `fursday.in`/`www` stay on the separate `fursday-website` marketing project. Admin is still `fursday-admin.vercel.app` (admin.fursday.in still parked).
 - `vercel.json` redirects every non-`/api/` path on host `fursday.vercel.app` to app.fursday.in (temporary 307 for now). `/api/*` is left on both hosts so older phone builds and webhooks keep working.

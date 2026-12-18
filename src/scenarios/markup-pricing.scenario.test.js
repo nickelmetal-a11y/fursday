@@ -148,8 +148,9 @@ describe('Booking with markup pricing', () => {
     db.signInAs(IDS.ananya);
     render(<BookingFlow onBack={jest.fn()} sitter={PRIYA} city="Gurgaon" />);
     await walkToReview();
-    expect(await screen.findByText('Fursday service fee (15%)')).toBeInTheDocument();
-    expect(screen.getByText('+Rs.60')).toBeInTheDocument();
+    expect(await screen.findByText('Rs.460')).toBeInTheDocument();
+    expect(screen.queryByText(/service fee/i)).toBeNull();
+    expect(screen.queryByText('Rs.400')).toBeNull();
     expect(screen.queryByText('Platform fee')).toBeNull();
     fireEvent.click(screen.getByText('Request booking 🐾'));
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Rs.460 (test payment)' }));
@@ -168,8 +169,8 @@ describe('Booking with markup pricing', () => {
     db.signInAs(IDS.ananya);
     const view = render(<BookingFlow onBack={jest.fn()} sitter={PRIYA} city="Gurgaon" />);
     await walkToReview();
-    expect(await screen.findByText('Fursday service fee (5%)')).toBeInTheDocument();
-    expect(screen.getByText('+Rs.20')).toBeInTheDocument();
+    expect(await screen.findByText('Rs.420')).toBeInTheDocument();
+    expect(screen.queryByText(/service fee/i)).toBeNull();
     view.unmount();
 
     Object.assign(db.one('sitter_profiles', { id: IDS.priya }), { founding_tier: 1, founding_pct: 0 });
@@ -251,13 +252,13 @@ describe('The server and the money', () => {
 });
 
 describe('What each side reads', () => {
-  test('X15: the receipt lists the host price, the service fee and a promo, and the total is what was paid', () => {
+  test('X15: the receipt shows one all-in charge and a promo, and the total is what was paid', () => {
     const booking = { id: 'r1', booking_ref: 'FUR1', booking_date: '2027-01-12', status: 'confirmed', service_type: 'walk30', gross_amount_paise: 41000, sitter_payout_paise: 40000, service_fee_pct: 15, payment_status: 'held', paid_at: new Date().toISOString() };
     render(<ReceiptModal booking={booking} sitter={{ name: 'Priya Kapoor' }} pet={{ name: 'Bruno' }} onClose={() => {}} />);
-    expect(screen.getByText('Fursday service fee (15%)')).toBeInTheDocument();
-    expect(screen.getByText('₹60')).toBeInTheDocument();
+    expect(screen.queryByText(/service fee/i)).toBeNull();
+    expect(screen.queryByText('₹400')).toBeNull();
+    expect(screen.getByText('₹460')).toBeInTheDocument();
     expect(screen.getByText('-₹50')).toBeInTheDocument();
-    expect(screen.getAllByText('₹400').length).toBeGreaterThan(0);
     expect(screen.getAllByText('₹410').length).toBeGreaterThan(0);
   });
 

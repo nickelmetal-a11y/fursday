@@ -27,11 +27,11 @@ export default function ReceiptModal({ booking, sitter, pet, onClose }) {
   const petName = pet?.name || tr('receiptModal_petFallback');
   const serviceName = SERVICE_NAMES[booking.service_type] ? tr(SERVICE_NAMES[booking.service_type]) : booking.service_type;
   const amount = Math.round((booking.gross_amount_paise || 0) / 100);
-  // Markup pricing: the host's price, Fursday's service fee on top, and any promo taken off (the total is what was paid).
+  // Markup pricing: the parent sees one all-in service charge (host price plus Fursday's fee) and any promo taken off.
   const feePct = booking.status === 'cancelled' ? 0 : Number(booking.service_fee_pct) || 0;
   const hostRs = Math.round(((booking.sitter_payout_paise || 0) - (booking.tip_paise || 0)) / 100);
-  const feeRs = feePct > 0 ? Math.round(hostRs * feePct / 100) : 0;
-  const promoRs = feePct > 0 ? Math.max(0, hostRs + feeRs - amount) : 0;
+  const allInRs = feePct > 0 ? hostRs + Math.round(hostRs * feePct / 100) : 0;
+  const promoRs = feePct > 0 ? Math.max(0, allInRs - amount) : 0;
   // A card hold counts as paid: the parent has paid, Fursday holds it until the host accepts.
   const paid = moneyInHand(booking);
   const sitterName = sitter.name || sitter.users?.name || tr('receiptModal_sitterFallback');
@@ -127,14 +127,9 @@ export default function ReceiptModal({ booking, sitter, pet, onClose }) {
           <div style={{ marginBottom: 20, borderTop: divider, borderBottom: divider, padding: '16px 0' }}>
             <div style={row}>
               <span>{tr('receiptModal_serviceCharge')}</span>
-              <span style={{ color: color.ink }}>₹{feePct > 0 ? hostRs : amount}</span>
+              <span style={{ color: color.ink }}>₹{feePct > 0 ? allInRs : amount}</span>
             </div>
-            {feePct > 0 ? (
-              <div style={{ ...row, color: color.muted, fontSize: font.sm }}>
-                <span>{tr('receiptModal_serviceFee', { pct: feePct })}</span>
-                <span>₹{feeRs}</span>
-              </div>
-            ) : (
+            {feePct === 0 && (
               <div style={{ ...row, color: color.muted, fontSize: font.sm }}>
                 <span>{tr('receiptModal_taxesFees')}</span>
                 <span>₹0</span>
