@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import { useLanguage, translate } from './i18n';
 import { color, font, radius, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
+import VerifiedTick from './ui/VerifiedTick';
 import { distanceKm, formatKm, nearestLocality, pointFor, sitterCovers } from './geo';
 import { LOCALITIES } from './data/localities';
 import { loadSavedAddresses, addressLabelText } from './AddressBook';
@@ -378,9 +379,9 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
                     <div style={{ minWidth:0 }}>
                       {onViewProfile ? (
                         <button type="button" onClick={() => onViewProfile(s)}
-                          style={{ display:'block', maxWidth:'100%', background:'none', border:'none', padding:0, margin:0, cursor:'pointer', fontFamily:'inherit', textAlign:'left', fontSize:font.lg, fontWeight:700, color:color.ink, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</button>
+                          style={{ display:'block', maxWidth:'100%', background:'none', border:'none', padding:0, margin:0, cursor:'pointer', fontFamily:'inherit', textAlign:'left', fontSize:font.lg, fontWeight:700, color:color.ink, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}{s.fursdayVerified && <> <VerifiedTick size={15} /></>}</button>
                       ) : (
-                        <div style={{ fontSize:font.lg, fontWeight:700, color:color.ink, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</div>
+                        <div style={{ fontSize:font.lg, fontWeight:700, color:color.ink, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}{s.fursdayVerified && <> <VerifiedTick size={15} /></>}</div>
                       )}
                       <div style={{ fontSize:font.md, fontWeight:600, color:color.ink, marginTop:2, fontVariantNumeric:'tabular-nums' }}>{tr('explore_fromPrice', { price: Math.round(s.minPrice) })}</div>
                     </div>

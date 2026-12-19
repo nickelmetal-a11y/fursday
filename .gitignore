@@ -40,3 +40,9 @@ Govt Certificate/
 # Razorpay key downloads: never commit or upload
 rzp-key*.csv
 rzp_*.csv
+
+# Android signing secrets: never commit (public repo)
+android/key.properties
+android/keystore/
+*.jks
+*.keystore

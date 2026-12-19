@@ -9,6 +9,7 @@ import SitterRating from './SitterRating';
 import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfileCard';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import VerifiedTick from './ui/VerifiedTick';
 import HostBadges from './HostBadges';
 import AvailabilityView from './AvailabilityView';
 import ReportBlockSheet from './ReportBlockSheet';
@@ -175,6 +176,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
         <div style={{ minWidth: 0 }}>
           <h1 style={{ fontSize: font.xl, fontWeight: 700, color: color.ink, margin: 0, display: 'flex', alignItems: 'center', gap: 6, letterSpacing: -0.2 }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+            {s.fursdayVerified && <VerifiedTick size={20} />}
             {s.verified && <Icon name="shield" size={18} color={color.success} title={tr('sitterProfile_verifiedTitle')} />}
           </h1>
           {headline && <div style={{ fontSize: font.md, color: color.text, marginTop: 4, lineHeight: 1.4 }}>{headline}</div>}
@@ -223,6 +225,16 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
         )}
 
         {s.id && !paused && <AvailabilityView sitterId={s.id} profile={weekly} />}
+
+        {s.fursdayVerified && (
+          <div style={{ ...ui.card, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+            <VerifiedTick size={28} />
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ ...ui.sectionTitle, margin: 0 }}>{tr('verified_label')}</h2>
+              <div style={{ fontSize: font.sm, color: color.text, lineHeight: 1.5, marginTop: 4 }}>{tr('verified_explain')}</div>
+            </div>
+          </div>
+        )}
 
         {s.verified && (
           <div style={ui.card}>

@@ -471,6 +471,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 | 2026-12-15 | Parent Home gets random paw trails walking across the screen (owner picked skin 11 of 14 previews; loading screen unchanged) |
 | 2026-12-16 | Paw trails made fainter and added to the host Jobs screen (forest green there) |
 | 2026-12-18 | Parents see one all-in price (host price plus Fursday's fee folded in, no separate fee line anywhere); wording rule: never "dog" or "kutta", say the pet's name or "your baby" (sweep of old copy not done yet) |
+| 2026-12-19 | Fursday Verified blue tick: only an admin can give it (Admin, Hosts, drawer) after visiting the host or home, with a written note kept in the admin history; parents see a small blue tick beside the name on Home, Explore and the profile. Needs migration 063 (owner to run) |
 | 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |
 | 2026-12-08 | Razorpay rejected the website. Plan: plain gateway, Fursday is merchant of record; pilot with direct payment; Terms, Help and Refund reworded |
 | 2026-12-08 | Hosts give PAN, licence or voter ID; only type and last four kept. Lawyer's first answers recorded; Neha Pathak (lawyer and CA) emailed |

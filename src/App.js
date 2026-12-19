@@ -38,6 +38,7 @@ import { useLanguage } from './i18n';
 import { checkLocationRestriction } from './geolocationService';
 import BottomNav, { PARENT_TABS, SITTER_TABS } from './ui/BottomNav';
 import Icon from './ui/Icon';
+import VerifiedTick from './ui/VerifiedTick';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
 import InboxScreen from './InboxScreen';
 import SitterEarningsDashboard from './SitterEarningsDashboard';
@@ -807,6 +808,7 @@ export default function App() {
               <span style={{ minWidth:0 }}>
                 <span style={{ display:'flex', alignItems:'center', gap:6, fontSize:14, fontWeight:600, color:color.ink }}>
                   <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</span>
+                  {s.fursdayVerified && <VerifiedTick size={15} />}
                   {s.verified && <Icon name="shield" size={14} color={color.success} title={tr('home_trustVerified')} />}
                 </span>
                 <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:12, color:color.muted, marginTop:2 }}>

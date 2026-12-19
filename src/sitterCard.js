@@ -37,6 +37,7 @@ export function toSitterCard(s, city) {
       : tr('home_pricePerWalk', { n: services[0] ? Math.round(services[0].price_paise / 100) : parentRupees(299, s, on) }),
     tags: services.map(sv => sv.service_type),
     verified: s.aadhaar_verified || false,
+    fursdayVerified: !!s.fursday_verified_at,
     emoji: (s.users?.name || 'S')[0].toUpperCase(),
     isTopSitter: s.is_top_sitter || false,
     badges: s.badges || [],

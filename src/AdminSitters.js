@@ -4,7 +4,8 @@ import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { sitterScorecard } from './adminInsights';
 import { foundingConfig, foundingEnded, foundingPlan, foundingSummary, nextFoundingTier } from './foundingTiers';
-import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled } from './auditService';
+import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled, logHostVerified } from './auditService';
+import VerifiedTick from './ui/VerifiedTick';
 import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
 import { cancelForFursday } from './AdminBookings';
 import { commissionText, hostStats, hostType } from './adminDirectory';
@@ -168,6 +169,25 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
+  // The blue tick means a Fursday team member met the host or saw the home in person.
+  // Only the date is kept on the public profile; who gave it and what was checked go to the audit log.
+  const toggleVerified = async (id, current) => {
+    const note = (window.prompt(current
+      ? 'Why is the Fursday Verified tick being removed? (this is kept in the admin history)'
+      : 'What did you visit and check? For example: "Met Priya at her home in Sector 50, saw the balcony and the fenced area" (kept in the admin history, not shown to parents)') || '').trim();
+    if (note.length < 10) { if (note) showMsg('Please write at least 10 characters so the history is useful.', 'error'); return; }
+    const user = await currentAdmin();
+    const { error } = await saveHost(id, { fursday_verified_at: current ? null : new Date().toISOString() });
+    if (error) { showMsg(/fursday_verified_at/.test(error.message || '') ? 'Run migration 063 (Fursday Verified) first, then try again.' : 'Could not update: ' + error.message, 'error'); return; }
+    if (user) await logHostVerified(user.id, id, !current, note);
+    if (!current) {
+      const data = await sitterUser(id);
+      if (data?.users) await notifyUser(n => n.createNotification(data.users.id, 'host_verified', 'You are Fursday Verified', 'A Fursday team member has confirmed your details in person. A blue tick now shows next to your name for pet parents.'));
+    }
+    showMsg(current ? 'Fursday Verified tick removed' : 'Fursday Verified tick given ✓');
+    reload();
+  };
+
   // Granting picks the first batch with a free slot and copies its rate and end date onto the host.
   const toggleFounding = async (id, current) => {
     let patch = { is_founding_sitter: false, founding_tier: null, founding_pct: null, founding_until: null };
@@ -189,7 +209,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
-  return { approve, requestChanges, reject, suspend, reinstate, toggleTop, toggleFounding, showMsg, reload };
+  return { approve, requestChanges, reject, suspend, reinstate, toggleTop, toggleFounding, toggleVerified, showMsg, reload };
 }
 
 const Avatar = ({ sitter, size = 48 }) => (sitter.profile_photo_url
@@ -325,6 +345,7 @@ export default function SitterDirectory({ sitters, bookings, actions, onMessage 
         <div style={{ minWidth: 0 }}>
           <div style={A.row(6)}>
             <button onClick={stop(() => setOpenId(s.id))} style={{ background: 'none', border: 'none', padding: 0, fontSize: font.md, fontWeight: 600, color: color.navy, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>{s.users?.name || 'Unknown'}</button>
+            {s.fursday_verified_at && <VerifiedTick size={16} />}
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top</Badge>}
             {s.is_founding_sitter && <Badge tone="navy" icon="award">Founding</Badge>}
             {!isReady(s) && <Badge tone="danger" icon="alert">{missingRequired(hostChecklist(s, null)).length} missing</Badge>}
@@ -415,7 +436,7 @@ export default function SitterDirectory({ sitters, bookings, actions, onMessage 
   );
 }
 
-const AUDIT_LABELS = { approve_sitter: 'Approved', reject_sitter: 'Rejected', suspend_sitter: 'Suspended', reinstate_sitter: 'Reinstated', toggle_top_sitter: 'Top Host badge changed', request_sitter_changes: 'Sent back for changes' };
+const AUDIT_LABELS = { approve_sitter: 'Approved', reject_sitter: 'Rejected', suspend_sitter: 'Suspended', reinstate_sitter: 'Reinstated', toggle_top_sitter: 'Top Host badge changed', grant_fursday_verified: 'Fursday Verified given', remove_fursday_verified: 'Fursday Verified removed', request_sitter_changes: 'Sent back for changes' };
 
 function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookings, actions, foundingFull, onSuspendOrReinstate, onDelete, onMessage, onClose }) {
   const [history, setHistory] = useState(null);
@@ -426,7 +447,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
       if (live) setHistory(data || []);
     })();
     return () => { live = false; };
-  }, [s.id, s.status, s.is_top_sitter, s.is_founding_sitter]);
+  }, [s.id, s.status, s.is_top_sitter, s.is_founding_sitter, s.fursday_verified_at]);
 
   const recent = bookings.filter(b => b.sitter_id === s.id).slice(0, 5);
   const services = (s.sitter_services || []).filter(sv => sv.is_active !== false);
@@ -442,6 +463,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top Host</Badge>}
             {s.is_founding_sitter && <Badge tone="navy" icon="award">{foundingBadgeText(s)}</Badge>}
             {s.aadhaar_verified && <Badge tone="success" icon="shield">ID checked</Badge>}
+            {s.fursday_verified_at && <Badge tone="navy" icon="check">Fursday Verified {fmtDate(s.fursday_verified_at)}</Badge>}
             <PhoneBadge verifiedAt={phoneVerifiedAt} />
           </div>
           {s.headline && <div style={{ fontSize: font.md, color: color.text }}>{s.headline}</div>}
@@ -465,6 +487,11 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
         <button onClick={() => actions.toggleTop(s.id, s.is_top_sitter)} style={A.small}>
           <Icon name="star" size={14} />{s.is_top_sitter ? 'Remove Top Badge' : 'Give Top Badge'}
         </button>
+        {s.status === 'active' && (
+          <button onClick={() => actions.toggleVerified(s.id, !!s.fursday_verified_at)} style={A.small}>
+            <Icon name="check" size={14} />{s.fursday_verified_at ? 'Remove Fursday Verified' : 'Give Fursday Verified'}
+          </button>
+        )}
         {onMessage && <button onClick={onMessage} style={A.small}><Icon name="send" size={14} />Message</button>}
         <button onClick={onDelete} style={A.smallDanger}>Delete account</button>
       </div>
