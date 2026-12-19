@@ -97,7 +97,7 @@ describe('Parent sends one request', () => {
     expect(invited[0].distance_km).toBeCloseTo(1, 0);
 
     expect(notesFor(IDS.ramUser, 'broadcast_request')).toHaveLength(1);
-    expect(notesFor(IDS.priyaUser, 'broadcast_request')[0].title).toMatch(/^New request near you: Dog walk, \d\.\d km, Indie\/Mixed, Wed/);
+    expect(notesFor(IDS.priyaUser, 'broadcast_request')[0].title).toMatch(/^New request near you: Walk, \d\.\d km, Indie\/Mixed, Wed/);
     expect(notesFor(IDS.sunitaUser, 'broadcast_request')).toHaveLength(0);
     expect(notesFor(IDS.vikramUser)).toHaveLength(0);
   });

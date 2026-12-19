@@ -23,7 +23,7 @@ const SERVICES = [
 ];
 const SERVICE_NAME_KEYS = Object.fromEntries(SERVICES.map(s => [s.id, s.nameKey]));
 // Notifications are stored in English (see CLAUDE.md), so their service names are fixed here.
-const SERVICE_EN = { walk30: 'Dog walk', boarding: 'Boarding', daycare: 'Daycare', dropin: 'Drop-in visit', housesit: 'House sitting' };
+const SERVICE_EN = { walk30: 'Walk', boarding: 'Boarding', daycare: 'Daycare', dropin: 'Drop-in visit', housesit: 'House sitting' };
 
 const REQUEST_037_COLUMNS = ['end_date', 'pet_id', 'pet_summary', 'address_pincode', 'address_lat', 'address_lng', 'mode', 'budget_max_paise', 'wave', 'radius_km', 'last_wave_at', 'expires_at'];
 const RECENT_MS = 24 * 60 * 60 * 1000;

@@ -397,7 +397,7 @@ describe('Parent money scenarios', () => {
     expect(screen.getByRole('checkbox')).not.toBeChecked();
 
     fireEvent.click(screen.getByText('Continue →'));
-    expect(screen.getByText('Please confirm your dog does not have aggression issues')).toBeInTheDocument();
+    expect(screen.getByText('Please confirm your pet does not have aggression issues')).toBeInTheDocument();
     expect(screen.getByText('Which pet?')).toBeInTheDocument();
     expect(screen.queryByText('Review booking')).toBeNull();
     expect(db.rows('bookings', { status: 'pending', pet_parent_id: IDS.ananya })).toHaveLength(0);

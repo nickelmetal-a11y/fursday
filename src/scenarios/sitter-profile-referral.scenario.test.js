@@ -206,7 +206,7 @@ describe('Richer sitter profile', () => {
 
   test('PR2: at most 4 highlights; headline is capped at 80 characters', async () => {
     await openPriyaProfile();
-    ['Large breeds', 'Puppies', 'Senior dogs', 'Medication'].forEach(h => fireEvent.click(screen.getByRole('button', { name: h })));
+    ['Large breeds', 'Puppies', 'Senior pets', 'Medication'].forEach(h => fireEvent.click(screen.getByRole('button', { name: h })));
     expect(screen.getByRole('button', { name: 'Night stays' })).toBeDisabled();
     expect(screen.getByText('4/4')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'x'.repeat(95) } });
@@ -221,7 +221,7 @@ describe('Richer sitter profile', () => {
     expect(screen.getByText('130/600')).toBeInTheDocument();
     expect(screen.getByText('Great, parents read this before booking.')).toBeInTheDocument();
     expect(screen.getByText(/clear, well-lit photo of your face/)).toBeInTheDocument();
-    expect(screen.getByText(/up to 3 photos of you with dogs/)).toBeInTheDocument();
+    expect(screen.getByText(/up to 3 photos of you with pets/)).toBeInTheDocument();
   });
 
   test('PR4: saving with no edits says nothing was different', async () => {
@@ -249,12 +249,12 @@ describe('Profile strength meter', () => {
     // Priya has a photo, a service, Aadhaar and UPI; the rest is missing.
     expect(meter).toHaveAttribute('aria-valuenow', '40');
     const missing = () => within(screen.getByRole('list', { name: /^Still missing/ })).getAllByRole('button').map(b => b.textContent);
-    expect(missing()).toEqual(['Headline', 'About me (120+ characters)', 'A highlight', 'Photo with dogs', 'Experience', 'Base area']);
+    expect(missing()).toEqual(['Headline', 'About me (120+ characters)', 'A highlight', 'Photo with pets', 'Experience', 'Base area']);
 
     fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'Calm walker' } });
     fireEvent.click(screen.getByRole('button', { name: 'Puppies' }));
     expect(meter).toHaveAttribute('aria-valuenow', '60');
-    expect(missing()).toEqual(['About me (120+ characters)', 'Photo with dogs', 'Experience', 'Base area']);
+    expect(missing()).toEqual(['About me (120+ characters)', 'Photo with pets', 'Experience', 'Base area']);
 
     // Tapping a missing item jumps to the tab that fixes it.
     fireEvent.click(within(screen.getByRole('list', { name: /^Still missing/ })).getByRole('button', { name: 'Base area' }));

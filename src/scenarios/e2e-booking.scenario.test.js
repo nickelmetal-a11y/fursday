@@ -160,10 +160,10 @@ const photo = (name) => new File(['x'], name, { type: 'image/jpeg' });
 const addPhoto = (testId, scope) => fireEvent.change(scope.getByTestId(testId), { target: { files: [photo(testId + '.jpg')] } });
 
 describe('A. Parent booking journeys', () => {
-  test('A1: Home "Dog walk" → Explore filtered to walks → profile → book: the booking has the sitter, status pending and full price', async () => {
+  test('A1: Home "Walk" → Explore filtered to walks → profile → book: the booking has the sitter, status pending and full price', async () => {
     addBoardingHost();
     await openApp(IDS.ananya);
-    await openExploreTile('Dog walk', 'Priya Kapoor');
+    await openExploreTile('Walk', 'Priya Kapoor');
     expect(screen.getByRole('button', { name: 'Walking' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText(KAVITA.name)).toBeNull();
 
@@ -227,7 +227,7 @@ describe('A. Parent booking journeys', () => {
     const expected = priceFor({ service: 'boarding', basePriceRupees: 1000, startDate: dayFrom(fri), nights: 2, dogs: 2, rules }).total;
     expect(expected).toBe(4200);
     expect(screen.getByText('Weekend nights (+20%)').parentElement).toHaveTextContent('Rs.400');
-    expect(screen.getByText('Extra dogs × 1 (25% off each)')).toBeInTheDocument();
+    expect(screen.getByText('Extra pets × 1 (25% off each)')).toBeInTheDocument();
     expect(total()).toMatch(new RegExp('Rs\\.' + expected + '$'));
     await requestBooking();
 
@@ -264,7 +264,7 @@ describe('A. Parent booking journeys', () => {
 
   test('A4: a visitor taps Book now on a profile opened from Explore, signs in, and checkout resumes for that sitter and service', async () => {
     await openApp(null);
-    await openExploreTile('Dog walk', 'Priya Kapoor');
+    await openExploreTile('Walk', 'Priya Kapoor');
     click('Priya Kapoor');
     click(await screen.findByRole('button', { name: 'Book now' }));
     await signInThroughLoginScreen(IDS.ananya);
@@ -283,7 +283,7 @@ describe('A. Parent booking journeys', () => {
   test('A6: a Mon/Wed/Fri walk plan from Explore makes one series and N bookings, paid in one checkout', async () => {
     db.one('users', { id: IDS.ananya }).email = TEST_EMAIL;
     await openApp(IDS.ananya);
-    await openExploreTile('Dog walk', 'सुनीता देवी');
+    await openExploreTile('Walk', 'सुनीता देवी');
     fireEvent.click(within(exploreCard('सुनीता देवी')).getByRole('button', { name: 'Request booking' }));
     await onScheduleStep();
     const start = [1, 2, 3, 4, 5, 6, 7].find(n => [1, 3, 5].includes(dayFrom(n).getDay()));
@@ -387,7 +387,7 @@ describe('A. Parent booking journeys', () => {
     db.insert('service_zones', { city_id: IDS.gurgaon, name: 'Sector 50–57', pincodes: ['122011'], is_open: false });
     db.insert('user_addresses', { id: 'addr-home', user_id: IDS.ananya, label: 'Home', flat: 'B-1203', area: 'Sector 56', pincode: '122011', city_id: IDS.gurgaon, lat: 28.4237, lng: 77.0981, is_default: true });
     await openApp(IDS.ananya);
-    await openExploreTile('Dog walk', 'Priya Kapoor');
+    await openExploreTile('Walk', 'Priya Kapoor');
     fireEvent.click(within(exploreCard('Priya Kapoor')).getByRole('button', { name: 'Request booking' }));
     await onScheduleStep();
     pickOpenDay();

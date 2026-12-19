@@ -100,7 +100,7 @@ describe('Boarding-only signup', () => {
     await startBoardingSignup();
     expect(screen.getByText('Step 2 of 8')).toBeInTheDocument();
     expect(screen.queryByText('What will you offer?')).toBeNull();
-    expect(screen.getByText('Add a photo of where dogs sleep (+15%)')).toBeInTheDocument();
+    expect(screen.getByText('Add a photo of where pets sleep (+15%)')).toBeInTheDocument();
     expect(screen.getByRole('meter', { name: 'Home profile strength' })).toHaveAttribute('aria-valuenow', '0');
 
     click('Independent house');
@@ -111,7 +111,7 @@ describe('Boarding-only signup', () => {
     expect(pressed('Independent house')).toBe('true');
     fireEvent.change(screen.getByTestId('home-photo-input'), { target: { files: [new File(['x'], 'bed.jpg', { type: 'image/jpeg' })] } });
     expect(await screen.findByAltText('Home photo 1')).toBeInTheDocument();
-    expect(screen.queryByText('Add a photo of where dogs sleep (+15%)')).toBeNull();
+    expect(screen.queryByText('Add a photo of where pets sleep (+15%)')).toBeNull();
     expect(screen.getByRole('meter', { name: 'Home profile strength' })).toHaveAttribute('aria-valuenow', '45');
     fireEvent.change(screen.getByLabelText('House rules'), { target: { value: 'x'.repeat(320) } });
     expect(screen.getByText('300/300')).toBeInTheDocument();
@@ -120,13 +120,13 @@ describe('Boarding-only signup', () => {
     expect(await screen.findByText('Step 3 of 8')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Home boarding' })).toBeInTheDocument();
     click('Next service');
-    expect(screen.getByRole('heading', { name: 'Doggy daycare' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pet daycare' })).toBeInTheDocument();
     click('Done with pricing');
     await screen.findByText('About you');
     click('Continue');
     await screen.findByText('Your availability');
     expect(screen.queryByText('Available time slots')).toBeNull();
-    expect(screen.queryByText('Max dogs at one time')).toBeNull();
+    expect(screen.queryByText('Max pets at one time')).toBeNull();
     click('Continue');
     await screen.findByText('ID Verification');
     fireEvent.change(screen.getByLabelText('ID number'), { target: { value: 'ABCDE1234F' } });
@@ -157,7 +157,7 @@ describe('Boarding-only signup', () => {
     db.signInAs('u-walker');
     render(<SitterOnboarding city="Pune" onDone={jest.fn()} />);
     await screen.findByText('How do you want to help?');
-    expect(pressed(/^Walk Walk dogs near you/)).toBe('true');
+    expect(pressed(/^Walk Walk pets near you/)).toBe('true');
     click(/I want to earn this/);
     fireEvent.change(screen.getByLabelText('Your full name...'), { target: { value: 'Walker' } });
     click('Send');
@@ -217,10 +217,10 @@ describe('Edit profile for boarding hosts', () => {
     // Sitter part is complete (100); home has type and outdoor only (20). Boarding-only: 50/50.
     expect(screen.getByRole('meter', { name: 'Profile strength' })).toHaveAttribute('aria-valuenow', '60');
     const missing = within(screen.getByRole('list', { name: /^Still missing/ })).getAllByRole('button').map(b => b.textContent);
-    expect(missing).toEqual(['Home photo', '3 home photos', 'Who is home', 'Children and pets', 'Sleeping and AC', 'Dog sizes', 'House rules', 'Vet and updates']);
+    expect(missing).toEqual(['Home photo', '3 home photos', 'Who is home', 'Children and pets', 'Sleeping and AC', 'Pet sizes', 'House rules', 'Vet and updates']);
     fireEvent.click(within(screen.getByRole('list', { name: /^Still missing/ })).getByRole('button', { name: 'Home photo' }));
     expect(screen.getByRole('meter', { name: 'Home profile strength' })).toHaveAttribute('aria-valuenow', '20');
-    expect(screen.getByText('Add a photo of where dogs sleep (+15%)')).toBeInTheDocument();
+    expect(screen.getByText('Add a photo of where pets sleep (+15%)')).toBeInTheDocument();
   });
 
   test('BH6: editing the home saves home_details and lists each change', async () => {
@@ -245,7 +245,7 @@ describe('Edit profile for boarding hosts', () => {
       'Type of home: Villa → Farmhouse',
       'Outdoor space: added Garden',
       'Air conditioning: (empty) → Yes, AC',
-      'Dog sizes you take: added Large (25–40 kg)',
+      'Pet sizes you take: added Large (25–40 kg)',
       'Nearest vet (km): (empty) → 2 km',
       "House rules: (empty) → 'No dogs on the sofa please.'",
       'Home photos: (empty) → 1',
@@ -277,9 +277,9 @@ describe('Public profile and Explore', () => {
     const home = await screen.findByRole('region', { name: 'Their home' });
     expect(within(home).getAllByRole('img')).toHaveLength(2);
     expect(within(home).getByAltText("Kavita Rane's home, photo 1")).toBeInTheDocument();
-    ['Independent house', 'Garden, Park nearby', 'All day', '10 and older', 'Own dog bed', 'Yes, AC', 'Up to 2 at a time',
+    ['Independent house', 'Garden, Park nearby', 'All day', '10 and older', 'Own bed', 'Yes, AC', 'Up to 2 at a time',
       'Small (under 10 kg), Medium (10–25 kg)', '1.5 km away', 'Photos twice a day', FULL_HOME.rules].forEach(text => expect(within(home).getByText(text)).toBeInTheDocument());
-    expect(screen.getByText('Dogs stay at their home')).toBeInTheDocument();
+    expect(screen.getByText('Pets stay at their home')).toBeInTheDocument();
     expect(screen.queryByText(/Travels up to/)).toBeNull();
     expect(screen.queryByText('Walks done')).toBeNull();
     expect(screen.getAllByText('Rs.950/night')).toHaveLength(2);
@@ -296,7 +296,7 @@ describe('Public profile and Explore', () => {
     setLanguage('en');
     render(<SitterProfile sitter={{ id: IDS.priya, name: 'Priya Kapoor' }} city="Gurgaon" onBack={jest.fn()} onBook={jest.fn()} />);
     expect(await screen.findByText('Walks done')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Dogs stay at their home')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Pets stay at their home')).toBeNull());
     expect(screen.queryByRole('region', { name: 'Their home' })).toBeNull();
   });
 

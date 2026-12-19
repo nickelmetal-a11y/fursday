@@ -113,16 +113,16 @@ describe('Boarding earnings estimate at signup', () => {
 
     click(/^Home Boarding/);
     expect(screen.queryByText('Rs.19,000')).toBeNull();
-    expect(screen.getByText('Host 2 dogs × 8 nights a month')).toBeInTheDocument();
+    expect(screen.getByText('Host 2 pets × 8 nights a month')).toBeInTheDocument();
     expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.12,800/);
     expect(screen.getByText(/At Rs\.800 a night, a typical price in Pune/)).toBeInTheDocument();
-    click('More dogs');
+    click('More pets');
     click('Fewer nights');
-    expect(screen.getByText('Host 3 dogs × 7 nights a month')).toBeInTheDocument();
+    expect(screen.getByText('Host 3 pets × 7 nights a month')).toBeInTheDocument();
     expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.16,800/);
-    click('Fewer dogs'); click('Fewer dogs');
-    expect(screen.getByText('Host 1 dog × 7 nights a month')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fewer dogs' })).toBeDisabled();
+    click('Fewer pets'); click('Fewer pets');
+    expect(screen.getByText('Host 1 pet × 7 nights a month')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fewer pets' })).toBeDisabled();
 
     click(/^Both/);
     expect(screen.getByText('Rs.19,000')).toBeInTheDocument();
@@ -172,7 +172,7 @@ describe('Host settings', () => {
     set('Holiday surcharge', '50');
     set('Long stay from', '7');
     set('Long-stay discount', '10');
-    set('Second-dog discount', '25');
+    set('Second-pet discount', '25');
     set('Puppy extra', '200');
     set('Pick-up and drop fee', '300');
     set('Weekend surcharge', '250');
@@ -232,7 +232,7 @@ describe('Stays: check-in, daily updates, check-out', () => {
     click('Start check-in', within(stay));
     const form = screen.getByRole('region', { name: 'Check in Bruno' });
     click('Confirm check-in', within(form));
-    expect(within(form).getByRole('alert')).toHaveTextContent('Add what the dog eats before you check in.');
+    expect(within(form).getByRole('alert')).toHaveTextContent('Add what the pet eats before you check in.');
     fireEvent.change(within(form).getByLabelText('Food and amounts'), { target: { value: '2 cups at 8 am and 7 pm' } });
     fireEvent.change(within(form).getByLabelText('Medicines and schedule'), { target: { value: 'Tick tablet on Sunday' } });
     click('Collar', within(form));
@@ -396,7 +396,7 @@ describe('Hindi', () => {
     db.signInAs('u-new');
     const { unmount: closeSignup } = render(<SitterOnboarding city="Pune" onDone={jest.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: /^होम बोर्डिंग/ }));
-    expect(screen.getByText('महीने में 2 डॉग × 8 रातें होस्ट करें')).toBeInTheDocument();
+    expect(screen.getByText('महीने में 2 पालतू × 8 रातें होस्ट करें')).toBeInTheDocument();
     closeSignup();
 
     addHost();

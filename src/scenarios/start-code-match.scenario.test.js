@@ -32,8 +32,8 @@ describe('Parent code card matches the booked service', () => {
   test.each([
     ['walk30', 'Your start code', 'Show this to Priya Kapoor when they arrive to start the walk.'],
     ['dropin', 'Your start code', 'Show this to Priya Kapoor when they arrive for the visit.'],
-    ['daycare', 'Your drop-off code', 'Show this to Priya Kapoor when they arrive to take your dog.'],
-    ['boarding', 'Your drop-off code', 'Show this to Priya Kapoor when they arrive to take your dog.'],
+    ['daycare', 'Your drop-off code', 'Show this to Priya Kapoor when they arrive to take your baby.'],
+    ['boarding', 'Your drop-off code', 'Show this to Priya Kapoor when they arrive to take your baby.'],
     ['housesit', 'Your start code', 'Show this to Priya Kapoor when they arrive to start the stay at your home.'],
   ])('C1: %s shows "%s" and the matching instruction', async (service, title, hint) => {
     const code = await openParentBookings(service);

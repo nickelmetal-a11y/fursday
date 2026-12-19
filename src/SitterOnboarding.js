@@ -28,7 +28,7 @@ const MAX_NIGHTS = 30;
 const SERVICES = [
   { id: 'walk30', name: 'Request a walker', sub: '30 min per walk', icon: 'walk', avg: 320, default: 299, min: 149, max: 599, bookings: 20, nameKey: 'sitterOnboarding_serviceWalkName', subKey: 'sitterOnboarding_serviceWalkSub' },
   { id: 'boarding', name: 'Home boarding', sub: 'Per night', icon: 'boarding', avg: 899, default: 799, min: 499, max: 1999, bookings: 4, nameKey: 'sitterOnboarding_serviceBoardingName', subKey: 'sitterOnboarding_serviceBoardingSub' },
-  { id: 'daycare', name: 'Doggy daycare', sub: 'Per day', icon: 'sun', avg: 699, default: 599, min: 399, max: 1299, bookings: 8, nameKey: 'sitterOnboarding_serviceDaycareName', subKey: 'sitterOnboarding_serviceDaycareSub' },
+  { id: 'daycare', name: 'Pet daycare', sub: 'Per day', icon: 'sun', avg: 699, default: 599, min: 399, max: 1299, bookings: 8, nameKey: 'sitterOnboarding_serviceDaycareName', subKey: 'sitterOnboarding_serviceDaycareSub' },
 ];
 
 const EXPERIENCE_OPTIONS = ['Less than 1 year', '1-2 years', '3-5 years', '5+ years'];

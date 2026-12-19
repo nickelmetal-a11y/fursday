@@ -103,7 +103,7 @@ export default function StayHandover({ booking, sitterName, petName, mode, onDon
     if (err) { setSaving(false); setError(tr('stay_saveFailed', { error: err.message })); return; }
     if (booking.pet_parent_id) {
       await createNotification(booking.pet_parent_id, checkin ? 'stay_checked_in' : 'stay_checked_out',
-        checkin ? sitterName + ' checked in ' + (petName || 'your dog') : (petName || 'Your dog') + ' is checked out',
+        checkin ? sitterName + ' checked in ' + (petName || 'your baby') : (petName || 'Your baby') + ' is checked out',
         checkin ? 'Food, medicines and belongings are noted. You will get an update every day.' : (notes.trim() || 'Thanks for staying with ' + sitterName + '.'),
         null, booking.id);
     }
@@ -204,7 +204,7 @@ export function DailyUpdateCard({ booking, sitterProfile, petName, parentName, u
     const { data, error } = await supabase.from('stay_updates').insert(row).select().single();
     if (error && !isMissingTable(error)) { setSaving(false); setMsg({ tone: 'danger', text: tr('stay_saveFailed', { error: error.message }) }); return; }
     const who = sitterProfile.users?.name || 'Your host';
-    if (booking.pet_parent_id) await createNotification(booking.pet_parent_id, 'stay_update', (petName || 'Your dog') + ' update from ' + who,
+    if (booking.pet_parent_id) await createNotification(booking.pet_parent_id, 'stay_update', (petName || 'Your baby') + ' update from ' + who,
       [mood ? MOOD_EN[mood] : null, note.trim() || null].filter(Boolean).join(' · ') || 'New photos from the stay.', photos[0], booking.id);
     setPhotos([]); setMood(null); setNote('');
     setSaving(false);

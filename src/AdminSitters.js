@@ -489,7 +489,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
           ['Phone', s.users?.phone || '—'], ['Phone verified', phoneVerifiedAt ? 'Yes, ' + fmtDate(phoneVerifiedAt) : 'No'],
           ['Email', s.users?.email || '—'], ['City', s.cities?.name || '—'],
           ['Host type', hostType(s)], ['Commission now', commissionText(s, fmtDate)],
-          ['Approved', fmtDate(s.approved_at)], ['Last job', stats.lastJob ? fmtDate(stats.lastJob) : '—'], ['Languages', (s.languages || []).join(', ') || '—'], ['Max dogs', s.max_dogs || '—'],
+          ['Approved', fmtDate(s.approved_at)], ['Last job', stats.lastJob ? fmtDate(stats.lastJob) : '—'], ['Languages', (s.languages || []).join(', ') || '—'], ['Max pets', s.max_dogs || '—'],
         ]} />
         {s.bio && <p style={{ fontSize: font.md, color: color.text, lineHeight: 1.6, margin: '12px 0 0' }}>{s.bio}</p>}
         {!phoneVerifiedAt && <div style={{ marginTop: 12 }}><Notice tone="warning" icon="alert">This phone number has not been verified by SMS code. Ask the host to verify it in Settings.</Notice></div>}

@@ -101,7 +101,7 @@ describe('Boarding capacity', () => {
     next();
     fireEvent.click(await screen.findByText('Bruno'));
     fireEvent.click(screen.getByText('Luna'));
-    expect(screen.getByRole('alert')).toHaveTextContent('Kavita Rane has room for 1 more dog(s) on these dates.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kavita Rane has room for 1 more pet(s) on these dates.');
     expect(screen.getByText('Luna').closest('button')).toHaveAttribute('aria-pressed', 'false');
   });
 });
@@ -115,7 +115,7 @@ describe('Several pets and pricing', () => {
     fireEvent.click(screen.getByText('7:00 AM'));
     await petsAndReview(['Bruno', 'Luna']);
     // Rs.300 + second dog at 25% off (Rs.225) + puppy Rs.50.
-    expect(screen.getByText('Extra dogs × 1 (25% off each)').parentElement).toHaveTextContent('Rs.225');
+    expect(screen.getByText('Extra pets × 1 (25% off each)').parentElement).toHaveTextContent('Rs.225');
     expect(screen.getByText('Puppy care × 1').parentElement).toHaveTextContent('Rs.50');
     expect(total()).toMatch(/Rs\.575/);
     expect(screen.getByText('Bruno, Luna')).toBeInTheDocument();
@@ -370,7 +370,7 @@ describe('Pet health details', () => {
     fireEvent.change(screen.getByLabelText('Vet phone'), { target: { value: '9811111111' } });
     fireEvent.change(screen.getByLabelText('Feeding'), { target: { value: '2 cups at 8 AM' } });
     fireEvent.change(screen.getByLabelText('Medicines'), { target: { value: 'None' } });
-    fireEvent.click(screen.getByRole('checkbox', { name: /take my dog to a vet/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /take my pet to a vet/ }));
     fireEvent.click(screen.getByText('Save pet profile 🐾'));
     await waitFor(() => expect(db.one('pet_profiles', { id: IDS.bruno }).vet_name).toBe('Dr. Mehta'));
     expect(db.one('pet_profiles', { id: IDS.bruno })).toMatchObject({
@@ -382,7 +382,7 @@ describe('Pet health details', () => {
     expect(await card.findByText(/Vaccinated, valid until/)).toBeInTheDocument();
     expect(card.getByText('2 cups at 8 AM')).toBeInTheDocument();
     expect(card.getByRole('link', { name: 'Call vet Dr. Mehta' })).toHaveAttribute('href', 'tel:9811111111');
-    expect(card.getByText(/You may take this dog to a vet in an emergency/)).toBeInTheDocument();
+    expect(card.getByText(/You may take this pet to a vet in an emergency/)).toBeInTheDocument();
   });
 });
 

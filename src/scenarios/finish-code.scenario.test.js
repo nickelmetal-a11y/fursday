@@ -69,7 +69,7 @@ test('F5: the parent sees the code again while the job is active, with the instr
   render(<BookingsDashboard onBack={() => {}} city="Gurgaon" onPayNow={jest.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: /^Active/ }));
   expect(await screen.findByText('4821')).toBeInTheDocument();
-  expect(screen.getByText(/hands your dog back, show this same code again/)).toBeInTheDocument();
+  expect(screen.getByText(/hands your baby back, show this same code again/)).toBeInTheDocument();
 });
 
 describe('Stay check-out also checks the code', () => {
