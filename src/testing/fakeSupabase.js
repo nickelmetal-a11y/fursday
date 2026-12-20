@@ -306,6 +306,7 @@ export const supabase = {
     onAuthStateChange: (fn) => { authListeners.add(fn); return { data: { subscription: { unsubscribe: () => authListeners.delete(fn) } } }; },
     signOut: () => { db.signInAs(null); return Promise.resolve({ error: null }); },
     signInWithOtp: () => Promise.resolve({ error: null }),
+    updateUser: ({ password } = {}) => (password && password.startsWith('stale') ? Promise.resolve({ data: null, error: { message: 'Password update requires reauthentication' } }) : Promise.resolve({ data: { user: currentUser }, error: null })),
     verifyOtp: () => Promise.resolve({ data: { user: currentUser }, error: null }),
     // The only accepted password is "right-password"; the account is found by its email.
     signInWithPassword: ({ email, password }) => {

@@ -6,6 +6,7 @@ import SosSheet from './SosSheet';
 import ReferralScreen from './ReferralScreen';
 import AppTour from './ui/Tour';
 import PhoneVerify from './PhoneVerify';
+import PasswordSetting from './PasswordSetting';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
 import { phoneAvailable, isPhoneTaken } from './phoneCheck';
@@ -429,6 +430,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
         <div style={card}>
           <Row icon="gift" label={tr('settings_referEarn')} onClick={() => setScreen('refer')} />
           {onSwitchRole && <Row icon="briefcase" label={switchRoleLabel} onClick={onSwitchRole} />}
+          <PasswordSetting />
           <button onClick={handleSignOut}
             style={{ width: '100%', minHeight: 56, padding: '10px 16px', background: 'none', border: 'none', borderBottom: `1px solid ${color.line}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, cursor: 'pointer', fontSize: font.md, fontWeight: 600, fontFamily: font.family, color: color.ink }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

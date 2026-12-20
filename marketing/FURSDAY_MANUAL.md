@@ -303,6 +303,9 @@ Give every link you post its own tag: `app.fursday.in/?src=wa-society-dlfphase3`
 
 The table "Against the pass and kill lines" lists H1 to H13 with the live number, the pass line, the kill line and a reading (Pass, Kill or Keep testing). Under 100 people the reading is a range, and a verdict is shown only when the whole range is past a line. Lower is better for leakage (H10) and cost per family (H13). Type what you spent on a tag in the Spend (Rs) box in the Sources table and the page shows the cost per paying family. The two survey lines (H1, H8) show no verdict; backup cover (H11) cannot be tested yet.
 
+### Signing in with a password (optional)
+The emailed code is the default. In Account, "Password for sign-in (optional)" lets anyone set a password (8 characters or more). The sign-in screen then shows "Have a password? Sign in with it"; "Forgot it? Use the email code instead" is the way back and also the way to reset. The admin site still needs the code plus the authenticator.
+
 ## 21. Host badges and bonuses
 Shown on the host's Earnings screen ("Your journey") and as badges on host cards.
 | Step | When | Reward |

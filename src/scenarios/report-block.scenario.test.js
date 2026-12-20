@@ -106,7 +106,7 @@ describe('Password sign-in for reviewers', () => {
   const open = () => {
     const onLogin = jest.fn();
     render(<LoginScreen onLogin={onLogin} />);
-    fireEvent.click(screen.getByRole('button', { name: /Sign in with a password/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Have a password/ }));
     return onLogin;
   };
 
@@ -132,7 +132,7 @@ describe('Password sign-in for reviewers', () => {
 
   test('P3: Back returns to the email code', () => {
     open();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the email code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot it? Use the email code instead' }));
     expect(screen.getByRole('button', { name: /Continue with email/i })).toBeInTheDocument();
   });
 });
