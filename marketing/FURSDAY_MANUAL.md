@@ -9,13 +9,13 @@ Last updated: 2026-12-08. Update this file after every major change, together wi
 # Part A. Start here
 
 ## 1. What Fursday is
-Fursday is a pet care marketplace for **Delhi NCR** (Pune is hidden for now). Pet parents book independent **hosts** for walks, boarding (home stays), daycare and drop-in visits. The app is a web app (React) wrapped for iOS and Android with Capacitor, backed by Supabase and hosted on Vercel.
+Fursday is a pet care marketplace for **Delhi NCR** (Pune is picker-only for now). Pet parents book independent **hosts** for walks, boarding (home stays), daycare and drop-in visits. The app is a web app (React) wrapped for iOS and Android with Capacitor, backed by Supabase and hosted on Vercel.
 
 - **Wording rule (owner, 2026-11-28):** users never see "sitter". Say **host** (Hindi होस्ट) for anyone offering care, **walker** (वॉकर) only for walk-specific copy, and "Fursday Friends" in marketing only. Code names such as `sitter_profiles` stay as they are.
 - **Wording rule (owner, 2026-12-18) — marketing copy only:** never say "dog" in English or "कुत्ता" in Hindi in any marketing material (flyers, booklets, Instagram, video scripts, ads). Use the pet's own name where one is given in the piece, or a warm generic term instead: "fur-baby" / "fur-kid", "pet", "four-legged friend", Hindi equivalents like **प्यारा दोस्त** or the pet's name. This is a marketing-copy rule only — in-app product strings, the Terms/Privacy legal pages, and code/table names are unaffected and keep saying "dog" where accurate.
 - **Operator:** the business is run as a sole proprietorship in the name of Leela Mathur. The payment and tax accounts are hers.
 - **Registration:** Udyam Registration **UDYAM-HR-05-0219448**, enterprise name Fursday, type **Micro**, major activity **Services**, NIC 63121 (web portals), registered **2026-12-09**, official address in Gurugram, Haryana. It is shown on every public legal page (Terms, Privacy, Refund, About, Contact) as the operator line. The certificate PDF is kept in the project folder `Govt Certificate/`, which is git-ignored and excluded from Vercel uploads because it carries a home address and phone number. The street address is not published anywhere; only "Gurugram, Haryana" is.
-- **Cities:** Delhi NCR (key `Gurgaon` in code) only; Pune is hidden (`hidden: true` in `CITY_CONFIG`), and a person in Pune is silently shown Delhi NCR.
+- **Cities:** Delhi NCR (key `Gurgaon` in code) only at launch; Pune is manual-only (`manualOnly: true` in `CITY_CONFIG`): listed in the city picker, never auto-selected by GPS, and a person in Pune starts on Delhi NCR with no out-of-service notice.
 
 ## 2. Where things stand (2026-12-08)
 | Area | State |
@@ -473,7 +473,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 | 2026-12-18 | Parents see one all-in price (host price plus Fursday's fee folded in, no separate fee line anywhere); wording rule: never "dog" or "kutta", say the pet's name or "your baby" (sweep of old copy not done yet) |
 | 2026-12-19 | Fursday Verified blue tick: only an admin can give it (Admin, Hosts, drawer) after visiting the host or home, with a written note kept in the admin history; parents see a small blue tick beside the name on Home, Explore and the profile. Migration 063 run on production |
 | 2026-12-19 | Android release build works again with JDK 21, but only from a local copy (Synology placeholder files break Gradle inside the synced folder); signed .aab and .apk built, versionCode still 1 |
-| 2026-12-20 | Launch is Delhi NCR (Gurgaon) only: Pune is hidden from the city picker and GPS detection but kept in the code and data; a person in Pune sees Delhi NCR with no "not in service" notice |
+| 2026-12-20 | Launch is Delhi NCR (Gurgaon) only: Pune is manual-only: it is in the city picker, but GPS never switches to it, and a person in Pune starts on Delhi NCR with no "not in service" notice |
 | 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |
 | 2026-12-08 | Razorpay rejected the website. Plan: plain gateway, Fursday is merchant of record; pilot with direct payment; Terms, Help and Refund reworded |
 | 2026-12-08 | Hosts give PAN, licence or voter ID; only type and last four kept. Lawyer's first answers recorded; Neha Pathak (lawyer and CA) emailed |
