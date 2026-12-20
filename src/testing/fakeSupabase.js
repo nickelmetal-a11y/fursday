@@ -230,7 +230,7 @@ const defaultRpcs = {
   },
   is_admin_account: () => !!(currentUser && db.one('users', { id: currentUser.id })?.is_admin),
   is_admin_user: () => !!(currentUser && db.one('users', { id: currentUser.id })?.is_admin),
-  preview_promo: ({ p_code, p_amount_rupees }) => {
+  preview_promo: ({ p_code, p_amount_rupees, p_cap_rupees = null }) => {
     const p = db.table('promo_codes').find(x => x.code.toUpperCase() === String(p_code).toUpperCase() && x.status === 'active');
     if (!p) return { error: 'invalid' };
     if (p.owner_user_id && p.owner_user_id !== currentUser?.id) return { error: 'invalid' };
@@ -239,7 +239,13 @@ const defaultRpcs = {
     if (p.min_booking_amount && p_amount_rupees < p.min_booking_amount) return { error: 'min_amount', min_amount: p.min_booking_amount };
     let d = Math.max(p.discount_amount || 0, ((p.discount_percent || 0) * p_amount_rupees) / 100);
     if (p.max_discount_amount) d = Math.min(d, p.max_discount_amount);
-    return { promo_id: p.id, code: p.code, discount: Math.round(Math.min(d, p_amount_rupees)) };
+    d = Math.round(Math.min(d, p_amount_rupees));
+    const asked = d;
+    if (p_cap_rupees != null) {
+      d = Math.min(d, Math.floor(Math.max(p_cap_rupees, 0)));
+      if (d < 1) return { error: 'no_margin' };
+    }
+    return { promo_id: p.id, code: p.code, discount: d, capped: d < asked };
   },
   // Mirrors apply_referral_code (migration 049).
   apply_referral_code: ({ p_code }) => {
@@ -260,7 +266,15 @@ const defaultRpcs = {
     const b = db.one('bookings', { id: p_booking_id });
     if (!b || b.pet_parent_id !== currentUser?.id) return { error: 'not_your_booking' };
     const fee = Math.round(b.sitter_payout_paise * Number(b.service_fee_pct || 0) / 10000) * 100;
-    const prev = defaultRpcs.preview_promo({ p_code, p_amount_rupees: (b.sitter_payout_paise + fee) / 100 });
+    // Mirrors migration 064: a promo can take off at most Fursday's earnings on the booking less the gateway's cost.
+    const gwRow = db.one('app_settings', { key: 'gateway_fee_pct' });
+    const gw = /^[0-9]+(\.[0-9]+)?$/.test(String(gwRow?.value ?? '')) ? Number(gwRow.value) : 2.5;
+    // The real database always stamps commission_pct (migration 040); the fake only does under markup pricing.
+    const host = db.one('sitter_profiles', { id: b.sitter_id });
+    const founding = host?.is_founding_sitter && (!host.founding_until || Date.parse(host.founding_until) > Date.now());
+    const commission = b.commission_pct != null ? Number(b.commission_pct) : (Number(b.service_fee_pct) > 0 ? 0 : (founding ? 0 : 15));
+    const cap = Math.floor(Math.max(0, ((fee + b.sitter_payout_paise * commission / 100) - (b.sitter_payout_paise + fee) * gw / 100) / 100));
+    const prev = defaultRpcs.preview_promo({ p_code, p_amount_rupees: (b.sitter_payout_paise + fee) / 100, p_cap_rupees: cap });
     if (prev.error) return prev;
     b.gross_amount_paise = Math.max(0, b.sitter_payout_paise + fee - prev.discount * 100);
     db.insert('promo_usage', { promo_id: prev.promo_id, user_id: currentUser.id, booking_id: b.id, discount_amount: prev.discount });

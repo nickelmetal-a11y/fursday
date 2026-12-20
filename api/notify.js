@@ -34,6 +34,7 @@ const EMAIL_TYPES = new Set([
   'welcome_parent', 'host_application_received',
   'milestone_reached', 'bonus_unlocked', 'bonus_paid', 'admin_message',
   'onboarding_parent_1', 'onboarding_parent_2', 'onboarding_parent_3', 'onboarding_host_1', 'onboarding_host_2', 'onboarding_host_3',
+  'host_weekly_pending',
 ]);
 // At most one email per conversation per hour; the push still goes out.
 const MESSAGE_TYPES = new Set(['message_received', 'conversation_message']);

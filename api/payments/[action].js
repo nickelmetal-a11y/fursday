@@ -490,6 +490,53 @@ async function onboardingNudges(now) {
   return sent;
 }
 
+// Once a week, a host who has something waiting gets one short message listing it (in the app and by
+// email): an unfinished application, changes our team asked for, booking requests nobody answered, or a
+// payout they have not confirmed. Nothing waiting means no message. A draft host is left to the three
+// onboarding emails first, and the weekly note stops after 8 sends (about two months) so nobody is nagged forever.
+const WEEKLY_GAP = 7 * 24 * L.HOUR - 2 * L.HOUR, WEEKLY_MAX = 8, WEEKLY_DRAFT_AFTER = 4 * NUDGE_DAY;
+const istHour = (ms) => new Date(ms + 5.5 * L.HOUR).getUTCHours();
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+async function weeklyHostPending(now) {
+  const out = { sent: 0 };
+  const hour = istHour(now);
+  if (hour < 10 || hour > 19) return out;
+  const q = encodeURIComponent;
+  const today = new Date(now + 5.5 * L.HOUR).toISOString().slice(0, 10);
+  const hosts = (await L.rest('sitter_profiles?select=id,user_id,status,created_at,review_notes&status=in.(draft,needs_changes,active)') || [])
+    .filter(h => h.user_id && (h.status !== 'draft' || (now - new Date(h.created_at).getTime() >= WEEKLY_DRAFT_AFTER && now - new Date(h.created_at).getTime() < 60 * NUDGE_DAY)));
+  for (const h of hosts) {
+    const user = (await L.rest('users?select=*&id=eq.' + q(h.user_id)))?.[0];
+    if (!user || user.is_admin || user.is_blocked || (user.email && L.TEST_EMAIL.test(user.email))) continue;
+    const prior = await L.rest('notifications?select=sent_at,created_at&user_id=eq.' + q(h.user_id) + '&type=eq.host_weekly_pending') || [];
+    if (prior.length >= WEEKLY_MAX) continue;
+    const last = Math.max(0, ...prior.map(n => sentAt(n.sent_at || n.created_at)).filter(Number.isFinite));
+    if (last && now - last < WEEKLY_GAP) continue;
+
+    const lines = [];
+    if (h.status === 'draft') lines.push('Your host application is saved but not submitted yet. Open Fursday and finish it so our team can review it.');
+    if (h.status === 'needs_changes') lines.push('Our team asked for a change to your application' + (h.review_notes ? ': ' + String(h.review_notes).trim().slice(0, 200) : '') + '. Update your profile and it goes back for review.');
+    if (h.status === 'active') {
+      const mine = await L.rest('bookings?select=*&sitter_id=eq.' + q(h.id)) || [];
+      const requests = mine.filter(b => b.status === 'pending' && String(b.booking_date || '9999').slice(0, 10) >= today
+        && !(b.razorpay_order_id && unpaid(b))).length;
+      if (requests) lines.push(plural(requests, 'booking request is', 'booking requests are') + ' waiting for your answer. Open Jobs to accept or decline.');
+      const unconfirmed = mine.filter(b => b.payout_status === 'paid' && !b.payout_confirmed_at && !b.payout_not_received_at);
+      let payouts = 0;
+      for (const b of unconfirmed) {
+        const asked = await L.rest('notifications?select=id&type=eq.payout_confirm_prompt&booking_id=eq.' + q(b.id) + '&limit=1');
+        if (asked?.length) payouts++;
+      }
+      if (payouts) lines.push(plural(payouts, 'payout needs', 'payouts need') + ' your confirmation. Open Earnings and press Received, or Not received.');
+    }
+    if (!lines.length) continue;
+    await L.notify(h.user_id, 'host_weekly_pending', lines.length > 1 ? 'A few things are waiting for you on Fursday' : 'Something is waiting for you on Fursday', lines.join(' '));
+    out.sent++;
+  }
+  return out;
+}
+
 const actions = {
   async 'create-order'(req, body) {
     const caller = await L.callerFrom(req);
@@ -1170,6 +1217,7 @@ const actions = {
     } catch (e) { out.errors.push('reminders: ' + e.message); }
 
     try { out.nudged = await onboardingNudges(now); } catch (e) { out.errors.push('onboarding reminders: ' + e.message); }
+    try { out.weeklyHost = await weeklyHostPending(now); } catch (e) { out.errors.push('weekly host reminder: ' + e.message); }
 
     try { out.milestones = await hostMilestones(now); } catch (e) {
       if (/host_milestones|badges|schema cache|does not exist/i.test(e.message)) out.milestones = { note: 'Run migration 051 to switch on host milestones' };

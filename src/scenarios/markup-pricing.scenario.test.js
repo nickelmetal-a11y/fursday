@@ -182,20 +182,20 @@ describe('Booking with markup pricing', () => {
 
   test('X9: a promo comes off what the parent pays, never the host\'s price', async () => {
     markup('on');
-    db.insert('promo_codes', { id: 'p50', code: 'TEST50', discount_amount: 50, status: 'active', times_used: 0, valid_from: new Date(Date.now() - DAY).toISOString(), valid_until: new Date(Date.now() + 30 * DAY).toISOString() });
+    db.insert('promo_codes', { id: 'p50', code: 'TEST40', discount_amount: 40, status: 'active', times_used: 0, valid_from: new Date(Date.now() - DAY).toISOString(), valid_until: new Date(Date.now() + 30 * DAY).toISOString() });
     db.signInAs(IDS.ananya);
     render(<BookingFlow onBack={jest.fn()} sitter={PRIYA} city="Gurgaon" />);
     await walkToReview();
-    fireEvent.change(screen.getByPlaceholderText(/code/i), { target: { value: 'test50' } });
+    fireEvent.change(screen.getByPlaceholderText(/code/i), { target: { value: 'test40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    await screen.findByText('Promo discount (TEST50)');
+    await screen.findByText('Promo discount (TEST40)');
     fireEvent.click(screen.getByText('Request booking 🐾'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Pay Rs.410 (test payment)' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay Rs.420 (test payment)' }));
 
     await waitFor(() => expect(db.rows('bookings', { pet_parent_id: IDS.ananya, status: 'pending' })[0]?.payment_status).toBe('authorized'));
     const [row] = db.rows('bookings', { pet_parent_id: IDS.ananya, status: 'pending' });
-    expect(row).toMatchObject({ gross_amount_paise: 41000, sitter_payout_paise: 40000, service_fee_pct: 15 });
-    expect(db.rows('promo_usage', { booking_id: row.id })[0].discount_amount).toBe(50);
+    expect(row).toMatchObject({ gross_amount_paise: 42000, sitter_payout_paise: 40000, service_fee_pct: 15 });
+    expect(db.rows('promo_usage', { booking_id: row.id })[0].discount_amount).toBe(40);
   });
 });
 

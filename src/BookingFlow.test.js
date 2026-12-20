@@ -247,7 +247,7 @@ describe('BookingFlow promo codes (server-authoritative)', () => {
     fireEvent.click(screen.getByText('Apply'));
 
     expect(await screen.findByText('Rs.249')).toBeInTheDocument();
-    expect(global.__rpcCalls).toContainEqual({ fn: 'preview_promo', args: { p_code: 'WELCOME100', p_amount_rupees: 349 } });
+    expect(global.__rpcCalls).toContainEqual({ fn: 'preview_promo', args: { p_code: 'WELCOME100', p_amount_rupees: 349, p_cap_rupees: 43 } });
 
     fireEvent.click(screen.getByText('Request booking 🐾'));
     await waitFor(() => expect(screen.getByText('Booking requested!')).toBeInTheDocument());

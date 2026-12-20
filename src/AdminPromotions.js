@@ -62,10 +62,12 @@ export default function AdminPromotions() {
   const [query, setQuery] = useState('');
 
   const discountValue = parseFloat(form.discountValue) || 0;
-  // Fursday earns 15% of a booking; a bigger discount is paid out of pocket.
+  // Fursday earns 15% of a booking. The database cuts any discount down to what Fursday earns on that booking (less the gateway's cost), so a code can never lose money; this shows how much of it a typical booking gets.
   const typicalBooking = Math.max(parseFloat(form.minBookingAmount) || 0, 349);
   const discountRs = form.discountType === 'flat' ? discountValue : Math.min(typicalBooking * discountValue / 100, parseFloat(form.maxDiscountAmount) || Infinity);
-  const lossPerUse = Math.round(discountRs - typicalBooking * 0.15);
+  const cutRs = typicalBooking * 0.15;
+  const cappedRs = Math.max(0, Math.floor(cutRs - typicalBooking * 0.025));
+  const limited = discountRs > cappedRs;
   const previewPromo = {
     code: form.code.trim().toUpperCase() || 'YOURCODE',
     discount_amount: form.discountType === 'flat' ? discountValue : null,
@@ -293,9 +295,9 @@ export default function AdminPromotions() {
             <div style={{ maxWidth: 360, pointerEvents: 'none', borderRadius: radius.lg }}>
               <PromoBanner promo={previewPromo} onUse={() => {}} />
             </div>
-            {discountValue > 0 && lossPerUse > 0 && (
+            {discountValue > 0 && limited && (
               <Notice tone="warning" icon="alert">
-                On a Rs.{typicalBooking} booking this costs Fursday about <b>Rs.{lossPerUse} per use</b>: the discount is bigger than the 15% commission (Rs.{Math.round(typicalBooking * 0.15)}). Fine for acquiring new customers; set a minimum booking amount or a usage cap to limit the cost.
+                Money-safe: a code can never cost Fursday money. On a Rs.{typicalBooking} booking Fursday earns Rs.{Math.round(cutRs)}, so the discount is cut down to <b>about Rs.{cappedRs}</b> (not Rs.{Math.round(discountRs)}), and it is refused where Fursday earns nothing (for example a Founding host at 0%). Bigger bookings get a bigger discount.
               </Notice>
             )}
           </div>

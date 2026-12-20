@@ -16,9 +16,9 @@ import { useServiceFee } from './serviceFee';
 import HostSettings, { RULE_FIELDS, DEFAULT_POLICY, CANCELLATION_POLICIES, upcomingHolidays, formatHoliday } from './HostSettings';
 
 const SERVICES = [
-  { id: 'walk30', nameKey: 'sitterEdit_svcWalkName', subKey: 'sitterEdit_svcWalkSub', icon: 'walk', min: 149, max: 599, step: 50 },
-  { id: 'boarding', nameKey: 'sitterEdit_svcBoardingName', subKey: 'sitterEdit_svcBoardingSub', icon: 'boarding', min: 499, max: 1999, step: 100 },
-  { id: 'daycare', nameKey: 'sitterEdit_svcDaycareName', subKey: 'sitterEdit_svcDaycareSub', icon: 'sun', min: 399, max: 1299, step: 50 },
+  { id: 'walk30', nameKey: 'sitterEdit_svcWalkName', subKey: 'sitterEdit_svcWalkSub', icon: 'walk', min: 125, max: 599, step: 50 },
+  { id: 'boarding', nameKey: 'sitterEdit_svcBoardingName', subKey: 'sitterEdit_svcBoardingSub', icon: 'boarding', min: 500, max: 1999, step: 100 },
+  { id: 'daycare', nameKey: 'sitterEdit_svcDaycareName', subKey: 'sitterEdit_svcDaycareSub', icon: 'sun', min: 400, max: 1299, step: 50 },
 ];
 
 const BOARDING = SERVICES.find(s => s.id === 'boarding');

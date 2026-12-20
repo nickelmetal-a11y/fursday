@@ -10,7 +10,7 @@ import PaymentScreen from './PaymentScreen';
 import { createOrder, CHECKOUT_MODES, serverUnavailable } from './paymentsClient';
 import { createNotification } from './notificationService';
 import { priceFor, NIGHT_SERVICES } from './pricing';
-import { useServiceFee, refreshServiceFeeModel, feePctOf, feeRupees } from './serviceFee';
+import { useServiceFee, refreshServiceFeeModel, feePctOf, feeRupees, promoCapRupees } from './serviceFee';
 import { hostCapacity, dogsByNight, roomOn, loadNightsTaken } from './broadcastMatching';
 import { writeWithFallback, BOOKING_OPTIONAL_GROUPS } from './schemaFallback';
 
@@ -347,6 +347,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
   const promoErrorMessage = (res) => {
     if (res?.error === 'already_used') return tr('bookingFlow_promoErrAlreadyUsed');
     if (res?.error === 'exhausted') return tr('bookingFlow_promoErrExhausted');
+    if (res?.error === 'no_margin') return tr('bookingFlow_promoErrNoMargin');
     if (res?.error === 'min_amount') return tr('bookingFlow_promoErrMinAmount', { amount: tr('bookingFlow_currencyPrefix') + res.min_amount });
     return tr('bookingFlow_promoErrInvalid');
   };
@@ -359,11 +360,12 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
     setPromoApplying(true);
     setPromoError('');
     try {
-      const { data: res, error } = await supabase.rpc('preview_promo', { p_code: code, p_amount_rupees: promoBase });
+      const promoCap = promoCapRupees(promoBase, feeRupees(perVisit, feePctOf({ ...sitter, ...sitterBase })));
+      const { data: res, error } = await supabase.rpc('preview_promo', { p_code: code, p_amount_rupees: promoBase, p_cap_rupees: promoCap });
       if (error || !res || res.error) {
         setPromoError(promoErrorMessage(res));
       } else {
-        setAppliedPromo({ code: res.code, discountAmount: Number(res.discount) });
+        setAppliedPromo({ code: res.code, discountAmount: Number(res.discount), capped: !!res.capped });
         setPromoInput('');
       }
     } catch (e) {
@@ -1170,6 +1172,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
               ))}
 
               <div style={{ marginTop:10, paddingTop:12, borderTop:`1px solid ${color.line}` }}>
+                {appliedPromo?.capped && <div style={{ fontSize:font.xs, color:color.muted, marginBottom:8 }}>{tr('bookingFlow_promoCapped', { amount: appliedPromo.discountAmount })}</div>}
                 {appliedPromo ? (
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
                     <span style={{ ...ui.badge('success'), fontSize:font.sm, padding:'5px 10px' }}><Icon name="check" size={14} strokeWidth={2.4} />{tr('bookingFlow_promoAppliedLabel', { code: appliedPromo.code })}</span>

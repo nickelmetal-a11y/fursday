@@ -63,7 +63,7 @@ const cancellation = terms.find(s => /cancellation/i.test(s.title));
 const payments = terms.find(s => /payments/i.test(s.title));
 
 const pages = {
-  'about.html': page('About Fursday', `<p>Fursday is a pet care marketplace for Delhi NCR. Pet parents book independent local hosts for dog walks, daycare, drop-in visits and overnight stays. Fursday does not sell goods and does not transport animals. It is operated by ${OPERATOR}, India.</p>
+  'about.html': page('About Fursday', `<p>Fursday is a pet care marketplace for Delhi NCR and Pune. Pet parents book independent local hosts for dog walks, daycare, drop-in visits and overnight stays. Fursday does not sell goods and does not transport animals. It is operated by ${OPERATOR}, India.</p>
 <h2>How it works</h2>
 <p>A pet parent finds a host, sends a booking request and agrees the details. The host accepts or declines. For a walk, the pet parent gives the host a 4-digit code to start the job, and the host sends a photo report when it is done.</p>
 <h2>Who the hosts are</h2>

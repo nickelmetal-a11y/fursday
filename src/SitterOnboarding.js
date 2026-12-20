@@ -16,19 +16,19 @@ import { useServiceFee } from './serviceFee';
 import { idLast4, idOnFile, isValidId } from './hostId';
 
 const CITY_DATA = {
-  Gurgaon: { avg: 22000, top: 45000 },
-  Pune: { avg: 19000, top: 40000 },
+  Gurgaon: { avg: 16500, top: 45000 },
+  Pune: { avg: 14250, top: 40000 },
 };
 
 // A typical nightly boarding price, used for the estimate until the host sets their own.
-const CITY_NIGHTLY = { Gurgaon: 900, Pune: 800 };
-const DEFAULT_NIGHTLY = 850;
+const CITY_NIGHTLY = { Gurgaon: 675, Pune: 600 };
+const DEFAULT_NIGHTLY = 640;
 const MAX_NIGHTS = 30;
 
 const SERVICES = [
-  { id: 'walk30', name: 'Request a walker', sub: '30 min per walk', icon: 'walk', avg: 320, default: 299, min: 149, max: 599, bookings: 20, nameKey: 'sitterOnboarding_serviceWalkName', subKey: 'sitterOnboarding_serviceWalkSub' },
-  { id: 'boarding', name: 'Home boarding', sub: 'Per night', icon: 'boarding', avg: 899, default: 799, min: 499, max: 1999, bookings: 4, nameKey: 'sitterOnboarding_serviceBoardingName', subKey: 'sitterOnboarding_serviceBoardingSub' },
-  { id: 'daycare', name: 'Pet daycare', sub: 'Per day', icon: 'sun', avg: 699, default: 599, min: 399, max: 1299, bookings: 8, nameKey: 'sitterOnboarding_serviceDaycareName', subKey: 'sitterOnboarding_serviceDaycareSub' },
+  { id: 'walk30', name: 'Request a walker', sub: '30 min per walk', icon: 'walk', avg: 240, default: 225, min: 125, max: 599, bookings: 20, nameKey: 'sitterOnboarding_serviceWalkName', subKey: 'sitterOnboarding_serviceWalkSub' },
+  { id: 'boarding', name: 'Home boarding', sub: 'Per night', icon: 'boarding', avg: 675, default: 600, min: 500, max: 1999, bookings: 4, nameKey: 'sitterOnboarding_serviceBoardingName', subKey: 'sitterOnboarding_serviceBoardingSub' },
+  { id: 'daycare', name: 'Pet daycare', sub: 'Per day', icon: 'sun', avg: 525, default: 450, min: 400, max: 1299, bookings: 8, nameKey: 'sitterOnboarding_serviceDaycareName', subKey: 'sitterOnboarding_serviceDaycareSub' },
 ];
 
 const EXPERIENCE_OPTIONS = ['Less than 1 year', '1-2 years', '3-5 years', '5+ years'];

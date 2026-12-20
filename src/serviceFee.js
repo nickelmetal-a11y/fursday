@@ -62,6 +62,13 @@ export function useServiceFee() {
   return on;
 }
 
+// A promo may never make Fursday lose money (migration 064): the most it can take off one booking is
+// Fursday's cut (the fee or commission, in rupees) less the payment gateway's cost on the full price.
+// GATEWAY_PCT matches the database default for app_settings 'gateway_fee_pct'; the database decides.
+export const GATEWAY_PCT = 2.5;
+export const promoCapRupees = (grossRupees, cutRupees, gatewayPct = GATEWAY_PCT) =>
+  Math.max(0, Math.floor(Number(cutRupees || 0) - Number(grossRupees || 0) * gatewayPct / 100));
+
 // What a parent pays for a host price they quote (rupees), whole-rupee fee included. Off: the host price itself.
 export const parentRupees = (hostRupees, sitter, on = serviceFeeOn()) => {
   const base = Number(hostRupees || 0);

@@ -243,8 +243,8 @@ describe('A. Parent booking journeys', () => {
     await openApp(IDS.ananya);
     fireEvent.click(await screen.findByRole('button', { name: 'Book now' }, SLOW));
     expect(await screen.findByRole('heading', { name: 'Hosts near you' })).toBeInTheDocument();
-    await screen.findByText('सुनीता देवी', {}, SLOW);
-    fireEvent.click(within(exploreCard('सुनीता देवी')).getByRole('button', { name: 'Request booking' }));
+    await screen.findByText('Priya Kapoor', {}, SLOW);
+    fireEvent.click(within(exploreCard('Priya Kapoor')).getByRole('button', { name: 'Request booking' }));
     fireEvent.click(await screen.findByText('Request a walker'));
     next();
     await onScheduleStep();
@@ -252,13 +252,13 @@ describe('A. Parent booking journeys', () => {
     fireEvent.click(screen.getByText('7:00 AM'));
     await petsAndReview(['Bruno']);
     expect(await screen.findByText('WELCOME100 applied')).toBeInTheDocument();
-    expect(total()).toMatch(/Rs\.200$/);
+    expect(total()).toMatch(/Rs\.350$/);
 
     fireEvent.click(screen.getByText('Request booking 🐾'));
-    click(await screen.findByRole('button', { name: 'Pay Rs.200 (test payment)' }));
-    const [row] = db.rows('bookings', { pet_parent_id: IDS.ananya, sitter_id: IDS.sunita, status: 'pending' });
+    click(await screen.findByRole('button', { name: 'Pay Rs.350 (test payment)' }));
+    const [row] = db.rows('bookings', { pet_parent_id: IDS.ananya, sitter_id: IDS.priya, status: 'pending' });
     await waitFor(() => expect(db.one('bookings', { id: row.id }).payment_status).toBe('authorized'));
-    expect(db.one('bookings', { id: row.id })).toMatchObject({ gross_amount_paise: 20000, sitter_payout_paise: 30000 });
+    expect(db.one('bookings', { id: row.id })).toMatchObject({ gross_amount_paise: 35000, sitter_payout_paise: 40000 });
     expect(db.rows('promo_usage', { user_id: IDS.ananya, booking_id: row.id })).toHaveLength(1);
   }, 60000);
 

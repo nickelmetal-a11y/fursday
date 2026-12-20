@@ -329,7 +329,7 @@ describe('Parent money scenarios', () => {
     expect(d.reported_user_id).toBe(IDS.priyaUser);
   });
 
-  test('S22: promo WELCOME100 at checkout takes Rs.100 off and is redeemed server-side', async () => {
+  test('S22: promo WELCOME100 (Rs.100) is cut to Rs.50 on a Rs.400 walk, what Fursday earns after the gateway cost, and is redeemed server-side', async () => {
     db.signInAs(IDS.ananya);
     render(<BookingFlow onBack={jest.fn()} sitter={PRIYA_FROM_EXPLORE} city="Gurgaon" />);
     await walkToReview();
@@ -338,7 +338,7 @@ describe('Parent money scenarios', () => {
     await applyPromo('WELCOME100');
     expect(await screen.findByText(/WELCOME100 applied/)).toBeInTheDocument();
     const after = Number(totalShown().match(/Rs\.(\d+)/)[1]);
-    expect(before - after).toBe(100);
+    expect(before - after).toBe(50);
 
     fireEvent.click(screen.getByText('Request booking 🐾'));
     await screen.findByText('Booking requested!');

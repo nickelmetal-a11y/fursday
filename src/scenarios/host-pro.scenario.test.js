@@ -108,24 +108,24 @@ describe('Boarding earnings estimate at signup', () => {
     db.signInAs('u-new');
     render(<SitterOnboarding city="Pune" onDone={jest.fn()} />);
     await screen.findByText('How do you want to help?');
-    expect(screen.getByText('Rs.19,000')).toBeInTheDocument();
+    expect(screen.getByText('Rs.14,250')).toBeInTheDocument();
     expect(screen.queryByTestId('boarding-estimate')).toBeNull();
 
     click(/^Home Boarding/);
-    expect(screen.queryByText('Rs.19,000')).toBeNull();
+    expect(screen.queryByText('Rs.14,250')).toBeNull();
     expect(screen.getByText('Host 2 pets × 8 nights a month')).toBeInTheDocument();
-    expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.12,800/);
-    expect(screen.getByText(/At Rs\.800 a night, a typical price in Pune/)).toBeInTheDocument();
+    expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.9,600/);
+    expect(screen.getByText(/At Rs\.600 a night, a typical price in Pune/)).toBeInTheDocument();
     click('More pets');
     click('Fewer nights');
     expect(screen.getByText('Host 3 pets × 7 nights a month')).toBeInTheDocument();
-    expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.16,800/);
+    expect(screen.getByTestId('boarding-estimate').textContent).toMatch(/Rs\.12,600/);
     click('Fewer pets'); click('Fewer pets');
     expect(screen.getByText('Host 1 pet × 7 nights a month')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fewer pets' })).toBeDisabled();
 
     click(/^Both/);
-    expect(screen.getByText('Rs.19,000')).toBeInTheDocument();
+    expect(screen.getByText('Rs.14,250')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Plus home boarding' })).toBeInTheDocument();
   });
 

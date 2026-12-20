@@ -54,14 +54,8 @@ const writeRole = (id, role) => { try { localStorage.setItem('fursday_role_' + i
 
 const CITY_CONFIG = {
   Gurgaon: { displayName: 'Delhi NCR', bounds: { lat: [28.2, 29.0], lng: [76.7, 77.7] }, center: [28.4595, 77.0266] },
-  Pune:    { displayName: 'Pune', manualOnly: true, bounds: { lat: [18.35, 18.8], lng: [73.6, 74.2] }, center: [18.5204, 73.8567] },
+  Pune:    { displayName: 'Pune', bounds: { lat: [18.35, 18.8], lng: [73.6, 74.2] }, center: [18.5204, 73.8567] },
 };
-
-// A manual-only city is listed in the city picker but GPS never switches to it,
-// and a person standing there silently stays on the default city with no "not
-// in service" notice.
-const isListed = (c) => !!CITY_CONFIG[c];
-const isAutoCity = (c) => isListed(c) && !CITY_CONFIG[c].manualOnly;
 
 // Which service city a coordinate falls in, or null if outside all of them.
 export const cityForCoords = (lat, lng) => Object.keys(CITY_CONFIG).find(key => {
@@ -77,7 +71,7 @@ const BOOKING_NOTIFICATIONS = ['booking_request', 'booking_accepted', 'booking_c
 const SITTER_NOTIFICATIONS = ['booking_request', 'broadcast_chosen'];
 
 export default function App() {
-  const [city, setCity]                   = useState(() => { const saved = localStorage.getItem('fursday_city'); return isListed(saved) ? saved : 'Gurgaon'; });
+  const [city, setCity]                   = useState(() => localStorage.getItem('fursday_city') || 'Gurgaon');
   const [user, setUser]                   = useState(null);
   const [loading, setLoading]             = useState(true);
   const [activeNav, setActiveNav]         = useState('home');
@@ -209,7 +203,7 @@ export default function App() {
 
         const detected = cityForCoords(lat, lng);
         // A city the person picked by hand wins over GPS.
-        if (isAutoCity(detected) && !localStorage.getItem('fursday_city_manual')) { setCity(detected); localStorage.setItem('fursday_city', detected); }
+        if (detected && !localStorage.getItem('fursday_city_manual')) { setCity(detected); localStorage.setItem('fursday_city', detected); }
         if (!detected) setOutsideCity(true);
       };
 
@@ -416,6 +410,7 @@ export default function App() {
     const sitterSide = isSitter && (isSitterMode || SITTER_NOTIFICATIONS.includes(n.type));
     if (n.type === 'broadcast_request' || n.type === 'broadcast_closed') return isSitter ? openSitter('jobs', 'requests') : null;
     if (n.type === 'payout_marked' || n.type === 'payout_confirm_prompt' || n.type === 'weekly_earnings' || n.type === 'milestone_reached' || n.type === 'bonus_unlocked' || n.type === 'bonus_paid' || n.type === 'bonus_expired') return isSitter ? openSitter('earnings') : null;
+    if (n.type === 'host_weekly_pending') return isSitter ? openSitter('jobs') : null;
     if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved') return isSitter ? openSitter('profile') : null;
     if (n.type === 'conversation_message') return sitterSide ? openSitter('messages') : null;
     if (n.type === 'broadcast_offer') return openParent(() => { closeTabScreens(); setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); });
@@ -450,14 +445,14 @@ export default function App() {
       const { latitude: lat, longitude: lng } = pos.coords;
       setUserLocation({ lat, lng }); setNeighbourhood(nearestLocality(lat, lng)?.name || ''); setLocationLoading(false);
       const detected = cityForCoords(lat, lng);
-      if (isAutoCity(detected)) { setCity(detected); localStorage.setItem('fursday_city', detected); }
+      if (detected) { setCity(detected); localStorage.setItem('fursday_city', detected); }
     }, () => { setLocationLoading(false); }, { timeout: 10000 });
   };
   const addressCity = (a) => cityNames[a?.city_id] || null;
   const pickSavedAddress = async (a) => {
     setSavedAddresses(list => list.map(x => ({ ...x, is_default: x.id === a.id })));
     const other = addressCity(a);
-    if (isListed(other) && other !== city) handleCityChange(other); else setShowCityPicker(false);
+    if (other && other !== city) handleCityChange(other); else setShowCityPicker(false);
     if (!(await makeDefaultAddress(a.id))) setSavedAddresses(await loadSavedAddresses());
   };
 
@@ -547,7 +542,7 @@ export default function App() {
     else import('./notificationService').then(n => n.createNotification(user.id, 'welcome_parent', tr('welcome_parentTitle'), tr('welcome_parentBody'))).catch(() => {});
   }} />;
 
-  const activeCities = Object.keys(CITY_CONFIG).filter(isAutoCity).map(c => CITY_CONFIG[c].displayName).join(tr('home_citiesJoiner'));
+  const activeCities = Object.keys(CITY_CONFIG).map(c => CITY_CONFIG[c].displayName).join(tr('home_citiesJoiner'));
 
   if (outsideCity) return (
     <div style={{ ...ui.page, display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', padding:'0 24px', textAlign:'center' }}>
