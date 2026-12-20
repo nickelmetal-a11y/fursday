@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from './supabase';
 import { saveMyProfile } from './saveMyProfile';
+import { saveSignupSource, HEARD_OPTIONS } from './growth';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
@@ -9,6 +10,7 @@ export default function FirstLoginPrompt({ user, onDone }) {
   const [name, setName] = useState('');
   const [petName, setPetName] = useState('');
   const [intent, setIntent] = useState('find');
+  const [heard, setHeard] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const { t: tr } = useLanguage();
@@ -22,6 +24,7 @@ export default function FirstLoginPrompt({ user, onDone }) {
       const { error: petError } = await supabase.from('pet_profiles').insert({ user_id: user.id, name: petName.trim() });
       if (petError) console.error('Could not save pet:', petError.message);
     }
+    await saveSignupSource(heard);
     onDone(name.trim(), intent);
   };
 
@@ -98,6 +101,21 @@ export default function FirstLoginPrompt({ user, onDone }) {
             />
           </>
         )}
+
+        <div role="group" aria-label={tr('firstLogin_heardLabel')} style={{ marginBottom:18 }}>
+          <div style={ui.label}>{tr('firstLogin_heardLabel')}</div>
+          <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
+            {HEARD_OPTIONS.map(id => {
+              const on = heard === id;
+              return (
+                <button type="button" key={id} aria-pressed={on} onClick={() => setHeard(on ? '' : id)}
+                  style={{ minHeight:40, padding:'0 14px', borderRadius:radius.pill, font:'inherit', fontSize:font.sm, cursor:'pointer', border:`1.5px solid ${on ? color.navy : color.line}`, background:on ? color.tile : color.surface, color:color.ink, fontWeight:on ? 600 : 400 }}>
+                  {tr('heard_' + id)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <button onClick={handleSave} disabled={saving || !ready}
           style={{ ...ui.primaryButton, width:'100%', minHeight:50, opacity:ready ? 1 : 0.55, cursor:ready ? 'pointer' : 'not-allowed' }}>

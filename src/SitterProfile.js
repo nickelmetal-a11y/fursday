@@ -12,6 +12,7 @@ import Icon from './ui/Icon';
 import VerifiedTick from './ui/VerifiedTick';
 import HostBadges from './HostBadges';
 import AvailabilityView from './AvailabilityView';
+import { trackEvent } from './growth';
 import ReportBlockSheet from './ReportBlockSheet';
 
 const REVIEWS_SHOWN = 5;
@@ -59,6 +60,17 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
     } catch { /* signed-out view: no report or block buttons */ }
     return () => { off = true; };
   }, []);
+  // One "profile viewed" for the Admin funnel, never for a host looking at their own page.
+  useEffect(() => {
+    if (!s.id) return undefined;
+    let off = false;
+    (async () => {
+      let uid = null;
+      try { uid = (await supabase.auth.getUser())?.data?.user?.id || null; } catch { /* signed out */ }
+      if (!off && !(uid && s.user_id && uid === s.user_id)) trackEvent('profile_view', { sitterId: s.id, userId: uid });
+    })();
+    return () => { off = true; };
+  }, [s.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = s.name || s.users?.name || tr('sitterProfile_nameFallback');
   const firstName = name.trim().split(/\s+/)[0];
   const price = s.price || tr('sitterProfile_priceFallback');

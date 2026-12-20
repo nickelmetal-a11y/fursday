@@ -48,6 +48,7 @@ import PawTrails from './ui/PawTrails';
 import AddressBook, { loadSavedAddresses, makeDefaultAddress, addressIcon, addressLabelText, addressLine } from './AddressBook';
 import { nearestLocality } from './geo';
 import { badgeScore } from './hostMilestones';
+import { captureLanding } from './growth';
 
 const readRole = (id) => { try { return localStorage.getItem('fursday_role_' + id); } catch { return null; } };
 const writeRole = (id, role) => { try { localStorage.setItem('fursday_role_' + id, role); } catch { /* private window */ } };
@@ -104,6 +105,7 @@ export default function App() {
   const [showUserProfile, setShowUserProfile] = useState(false);
   const [showExplore, setShowExplore]     = useState(false);
   const [exploreService, setExploreService] = useState(null);
+  const [exploreDates, setExploreDates] = useState(null);
   const [showSitterEdit, setShowSitterEdit] = useState(false);
   const [showSettings, setShowSettings]   = useState(false);
   const [showRefer, setShowRefer]         = useState(false);
@@ -138,6 +140,15 @@ export default function App() {
   // Keep the loading screen up for at least one walk cycle so everyone sees it (owner: at least 2 seconds).
   const [splashDone, setSplashDone] = useState(false);
   useEffect(() => { const t = setTimeout(() => setSplashDone(true), process.env.NODE_ENV === 'test' ? 0 : 2000); return () => clearTimeout(t); }, []);
+  // Links carry ?src=<tag> (kept for signup and the Admin growth page); ?go=boarding&from=&to= opens Explore on boarding for those dates.
+  useEffect(() => {
+    captureLanding();
+    const q = new URLSearchParams(window.location.search);
+    if (q.get('go') !== 'boarding') return;
+    const iso = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : '');
+    if (iso(q.get('from'))) setExploreDates({ from: iso(q.get('from')), to: iso(q.get('to')) });
+    bookSitter(null, 'boarding');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { t: tr } = useLanguage();
 
   const goHome = () => { setActiveNav('home'); };
@@ -411,6 +422,12 @@ export default function App() {
     if (n.type === 'broadcast_request' || n.type === 'broadcast_closed') return isSitter ? openSitter('jobs', 'requests') : null;
     if (n.type === 'payout_marked' || n.type === 'payout_confirm_prompt' || n.type === 'weekly_earnings' || n.type === 'milestone_reached' || n.type === 'bonus_unlocked' || n.type === 'bonus_paid' || n.type === 'bonus_expired') return isSitter ? openSitter('earnings') : null;
     if (n.type === 'host_weekly_pending') return isSitter ? openSitter('jobs') : null;
+    if (n.type === 'rebook_nudge') return openParent(async () => {
+      closeTabScreens();
+      const { data: b } = n.booking_id ? await supabase.from('bookings').select('*, sitter_profiles(id, users(name))').eq('id', n.booking_id).maybeSingle() : { data: null };
+      if (!b?.sitter_profiles?.id) { goParentTab('bookings'); return; }
+      setSelectedSitter({ id: b.sitter_profiles.id, name: b.sitter_profiles.users?.name || tr('bookings_sitterFallback'), area: city }); setRepeatBookingData(b); setShowBooking(true);
+    });
     if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved') return isSitter ? openSitter('profile') : null;
     if (n.type === 'conversation_message') return sitterSide ? openSitter('messages') : null;
     if (n.type === 'broadcast_offer') return openParent(() => { closeTabScreens(); setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); });
@@ -612,7 +629,7 @@ export default function App() {
       <>
         <div hidden={overProfile}>
           <ExploreScreen onBack={() => goParentTab('home')} city={city} userLocation={userLocation} isGuest={isGuest} onRequireSignIn={requireSignIn}
-            initialService={exploreService} onServiceChange={id => setExploreService(['walk30', 'boarding', 'daycare'].includes(id) ? id : null)}
+            initialService={exploreService} initialDates={exploreDates} onServiceChange={id => setExploreService(['walk30', 'boarding', 'daycare'].includes(id) ? id : null)}
             onBook={sitter => bookSitter(sitter, exploreService)} onViewProfile={sitter => { setProfileFromExplore(true); setSelectedSitter(sitter); }} />
         </div>
         {overProfile && <SitterProfile onBack={closeProfile} onBook={() => bookSitter(selectedSitter, exploreService)} sitter={selectedSitter} city={city}

@@ -9,6 +9,7 @@ import AdminSettings from './AdminSettings';
 import AdminUsers from './AdminUsers';
 import AdminParents from './AdminParents';
 import AdminReports from './AdminReports';
+import AdminGrowth from './AdminGrowth';
 import AdminBookings from './AdminBookings';
 import AdminBroadcast from './AdminBroadcast';
 import AdminOverview from './AdminOverview';
@@ -178,6 +179,7 @@ export default function AdminPanel({ onSignOut }) {
       { id: 'users', icon: 'user', label: 'People' },
       { id: 'feedback', icon: 'bulb', label: 'Feedback' },
       { id: 'safety', icon: 'shield', label: 'Safety reports' + (safetyOpen ? ' (' + safetyOpen + ')' : '') },
+      { id: 'growth', icon: 'chart', label: 'Growth' },
       { id: 'reports', icon: 'trendUp', label: 'Reports' },
       { id: 'audit', icon: 'history', label: 'Audit' },
     ] },
@@ -264,6 +266,7 @@ export default function AdminPanel({ onSignOut }) {
               {tab === 'users' && <AdminUsers />}
               {tab === 'feedback' && <AdminFeedback showMsg={showMsg} />}
               {tab === 'safety' && <AdminAbuse showMsg={showMsg} onChanged={loadData} />}
+              {tab === 'growth' && <AdminGrowth users={users} showMsg={showMsg} />}
               {tab === 'reports' && <AdminReports />}
               {tab === 'audit' && <AdminAuditLogs />}
               {tab === 'settings' && <AdminSettings />}

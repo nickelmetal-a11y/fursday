@@ -221,6 +221,15 @@ const defaultRpcs = {
     const u = db.one('users', { id: target_id });
     return u ? [{ phone: u.phone || null, email: u.email || null }] : [];
   },
+  // Mirrors 065: only a blank is filled, tags are cleaned to [a-z0-9_.-] and cut to 60 / 40 characters.
+  record_signup_source: ({ p_src, p_heard }) => {
+    const u = currentUser && db.one('users', { id: currentUser.id });
+    if (!u) return null;
+    const clean = (v, n) => String(v || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, n) || null;
+    u.signup_source = u.signup_source || clean(p_src, 60);
+    u.heard_from = u.heard_from || clean(p_heard, 40);
+    return null;
+  },
   phone_available: ({ p }) => !db.table('users').some(u => u.id !== currentUser?.id && normalizePhone(u.phone) && normalizePhone(u.phone) === normalizePhone(p)),
   admin_set_blocked: ({ target, blocked, reason }) => {
     const u = db.one('users', { id: target });

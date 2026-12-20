@@ -74,6 +74,15 @@ const pages = {
 <p>Fursday charges hosts a service commission on each booking (15%, lower for early hosts for a limited time).</p>
 <h2>Contact</h2>
 <p>Email <a href="mailto:support@fursday.in">support@fursday.in</a>. See the <a href="/contact">Contact</a> page for the Grievance Officer.</p>`),
+  'new-year-boarding.html': page('New Year boarding in Gurgaon, 31 December to 2 January', `<p>Going away over New Year? Book a home host for your pet for the nights of 31 December and 1 January. Hosts are independent people in Gurgaon who look after pets in their own homes, and each host sets their own price and how many pets they take.</p>
+<p><a href="https://app.fursday.in/?src=newyear-presale&amp;go=boarding&amp;from=2026-12-31&amp;to=2027-01-02" style="display:inline-block;background:#14254A;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:12px">See hosts free on 31 Dec to 2 Jan</a></p>
+<h2>How it works</h2>
+<p>1. Open the app and see the boarding hosts who are free on those dates. Read their profiles, reviews and prices. Every host is reviewed by our team before going live, and hosts carrying the blue Fursday Verified tick have also been visited by someone from Fursday.</p>
+<p>2. Send a booking request for the dates. The host accepts or declines.</p>
+<p>3. If online payment is shown at checkout, your payment is held as an advance and only taken when the host accepts. If the host declines or does not reply, nothing is charged: the hold is released, and your bank may take 5 to 7 working days to show that. If online payment is not shown, you pay the host directly (UPI or cash) when you meet.</p>
+<p>4. When you hand your pet over, give the host the 4-digit code from your booking, and give it again at pick-up.</p>
+<h2>Good to know</h2>
+<p>Spots are limited because each host can take only a few pets a night. Cancellations follow our <a href="/refund">Refund and Cancellation</a> rules. If no host is free for your dates, you can still send a request to all hosts from the app.</p>`),
   'delete-account.html': page('Delete your Fursday account', `<p>This page explains how to delete your Fursday account and what happens to your data. The app is called Fursday, and it is operated by ${OPERATOR}, India.</p>
 <h2>Delete it in the app</h2>
 <p>Open the Fursday app, go to <strong>Account</strong>, choose <strong>Delete my account</strong> and confirm. Your request goes to our team, who confirm it and finish the deletion within 30 days.</p>

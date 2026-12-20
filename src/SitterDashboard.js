@@ -11,6 +11,7 @@ import { AddToCalendar } from './ui/BookingExtras';
 import CareLevel from './ui/CareLevel';
 import PawTrails from './ui/PawTrails';
 import ReferCard from './ui/ReferCard';
+import BringFamilies from './ui/BringFamilies';
 import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
 import { RescheduleBlock, NoShowBlock } from './ui/BookingChanges';
@@ -668,6 +669,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
       <div style={{ padding: '16px 16px 0' }}>
         {sitterProfile?.user_id && <TourEntry role="host" userId={sitterProfile.user_id} style={{ marginBottom: 14 }} />}
         {onRefer && <div style={{ marginBottom: 14 }}><ReferCard onClick={onRefer} /></div>}
+        {sitterProfile?.status === 'active' && <BringFamilies profile={sitterProfile} />}
         {sitterProfile?.status === 'active' && sitterProfile.is_paused && tab !== 'requests' && (
           <button type="button" onClick={onEditProfile}
             style={{ width: '100%', fontFamily: 'inherit', textAlign: 'left', background: color.warningSoft, color: color.warning, borderRadius: radius.lg, padding: 12, marginBottom: 14, display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer', border: `1px solid ${color.line}`, fontSize: font.sm, fontWeight: 600, lineHeight: 1.5 }}>

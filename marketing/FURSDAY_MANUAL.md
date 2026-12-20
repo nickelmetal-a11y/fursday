@@ -294,8 +294,12 @@ A member shares their code (Account → Refer and earn). A new member enters it 
 ## 20. Onboarding reminder emails
 Three emails, about a day apart, from hello@fursday.in to anyone who started signing up and stopped (parents who never added a name, hosts left on draft). Sent by the hourly job. Stops when they finish, switch emails off, or after the third. Skips test accounts and admins.
 
-### Weekly message to hosts with something waiting
-Once a week (10:00 to 19:59 IST, sent by the hourly job) a host gets one message listing what is waiting for them: an unfinished application (after the first 4 days), changes our team asked for, booking requests nobody answered, or a payout they have not confirmed. Nothing waiting means no message. It appears in the bell and by email (unless they switched emails off), opens host Jobs when tapped, and stops after 8 messages. Skips admins, blocked accounts and test accounts.
+### Weekly message to hosts and rebook nudge to parents
+- **Hosts:** once a week (10:00 to 19:59 IST) a host with something waiting gets one message in the bell and by email: an unfinished application, changes our team asked for, booking requests nobody answered, or a payout not yet confirmed. Nothing waiting, no message. It stops after 8.
+- **Parents:** one week after a finished booking, a "Book {host} again?" message that opens the booking for the same host in one tap. Not sent if they already booked that host again, and at most one every 14 days.
+
+### Where people come from (the Growth page)
+Give every link you post its own tag: `app.fursday.in/?src=wa-society-dlfphase3`. Whatever tag a person opens first is saved on their account at signup, together with their answer to "How did you hear about Fursday?". Admin, Growth shows, for 7, 30 or 90 days: how many opened the app, looked at a host, sent a request, opened checkout, paid and were accepted; how fast hosts answer; which tag brought whom; why parents picked their host; how many families booked again. People on the team (admins, family, test accounts) are left out: add family and friends under "Team accounts" on that page. A host's own link (Jobs screen, "Bring your own families") is tagged `host-<name>`. The public page `app.fursday.in/new-year-boarding` (31 Dec to 2 Jan) opens Explore on boarding for those dates; use `?src=` on the link you share. Needs migration 065.
 
 ## 21. Host badges and bonuses
 Shown on the host's Earnings screen ("Your journey") and as badges on host cards.
@@ -475,6 +479,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 | 2026-12-16 | Paw trails made fainter and added to the host Jobs screen (forest green there) |
 | 2026-12-18 | Parents see one all-in price (host price plus Fursday's fee folded in, no separate fee line anywhere); wording rule: never "dog" or "kutta", say the pet's name or "your baby" (sweep of old copy not done yet) |
 | 2026-12-19 | Fursday Verified blue tick: only an admin can give it (Admin, Hosts, drawer) after visiting the host or home, with a written note kept in the admin history; parents see a small blue tick beside the name on Home, Explore and the profile. Migration 063 run on production |
+| 2026-12-20 | Growth measurement: link tags, team flag, Admin Growth funnel, rebook nudge after a week, weekly message to hosts with something waiting, host family link, New Year boarding page (migration 065 waiting for the owner's yes); hourly job bug fixed (notifications has sent_at, not created_at) |
 | 2026-12-19 | Android release build works again with JDK 21, but only from a local copy (Synology placeholder files break Gradle inside the synced folder); signed .aab and .apk built, versionCode still 1 |
 | 2026-12-20 | A promo can never lose money: a code is cut down to what Fursday earns on the booking less the gateway cost (migration 064, live); default host prices shown at signup are 25% lower (hosts can raise them) |
 | 2026-12-08 | Added a subtle care level, a start-tour option and Refer & earn entry points for both parents and hosts |

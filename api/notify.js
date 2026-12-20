@@ -34,7 +34,7 @@ const EMAIL_TYPES = new Set([
   'welcome_parent', 'host_application_received',
   'milestone_reached', 'bonus_unlocked', 'bonus_paid', 'admin_message',
   'onboarding_parent_1', 'onboarding_parent_2', 'onboarding_parent_3', 'onboarding_host_1', 'onboarding_host_2', 'onboarding_host_3',
-  'host_weekly_pending',
+  'host_weekly_pending', 'rebook_nudge',
 ]);
 // At most one email per conversation per hour; the push still goes out.
 const MESSAGE_TYPES = new Set(['message_received', 'conversation_message']);
@@ -143,11 +143,11 @@ const NUDGE = {
     title: 'Hi ' + (firstName(name) || 'there') + ', your host profile is saved',
     intro: 'You started applying to be a host. Your progress is saved, so you can finish in a few minutes.',
     points: [
-      ['Earn doing something you enjoy', 'You keep 85% of every booking, and tips are 100% yours. Hosts set their own prices and days.'],
+      ['Earn doing something you enjoy', 'You set your own price, and tips are 100% yours. You choose your own days.'],
       ['Pets near you need care', 'Pet parents in your area are looking for walkers and sitters right now.'],
     ],
     cta: 'Finish my application', footer: NUDGE_FOOTER,
-    hi: ['आपकी होस्ट प्रोफ़ाइल सेव है। कुछ ही मिनटों में पूरा करें।', 'हर बुकिंग का 85% आपका, टिप 100% आपकी।'],
+    hi: ['आपकी होस्ट प्रोफ़ाइल सेव है। कुछ ही मिनटों में पूरा करें।', 'अपनी कीमत आप खुद तय करें, और टिप 100% आपकी। अपने दिन भी आप खुद चुनें।'],
   }),
   onboarding_host_2: (name) => ({
     subject: 'Pet parents near you are waiting for hosts',

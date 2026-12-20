@@ -13,6 +13,7 @@ import { priceFor, NIGHT_SERVICES } from './pricing';
 import { useServiceFee, refreshServiceFeeModel, feePctOf, feeRupees, promoCapRupees } from './serviceFee';
 import { hostCapacity, dogsByNight, roomOn, loadNightsTaken } from './broadcastMatching';
 import { writeWithFallback, BOOKING_OPTIONAL_GROUPS } from './schemaFallback';
+import PickReason from './ui/PickReason';
 
 const SERVICES = [
   { id: 'walk30', icon: 'walk', price: 349 },
@@ -748,6 +749,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
           </div>
         ))}
       </div>
+      {!repeatClient && <PickReason sitterId={sitter?.id} sitterName={sitterName} bookingRef={bookingRef} />}
       {promoFailed && (
         <div style={{ background:color.warningSoft, borderRadius:radius.md, padding:'10px 14px', width:'100%', marginBottom:12, fontSize:font.sm, color:color.warning, lineHeight:1.5, boxSizing:'border-box', textAlign:'left' }}>
           {tr('bookingFlow_promoNotApplied')}

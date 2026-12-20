@@ -54,7 +54,7 @@ function cityCentre(city) {
 
 const toggleIn = (list, v) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
 
-export default function ExploreScreen({ onBack, city, userLocation, onBook, onViewProfile, isGuest, onRequireSignIn, initialService, onServiceChange }) {
+export default function ExploreScreen({ onBack, city, userLocation, onBook, onViewProfile, isGuest, onRequireSignIn, initialService, onServiceChange, initialDates }) {
   const { t: tr, lang } = useLanguage();
   const [sitters, setSitters] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +66,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   const [addresses, setAddresses] = useState([]);
   const [cityId, setCityId] = useState(null);
   const [onlyMyArea, setOnlyMyArea] = useState(true);
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filters, setFilters] = useState(initialDates?.from ? { ...NO_FILTERS, dateFrom: initialDates.from, dateTo: initialDates.to || '' } : NO_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
   const [availability, setAvailability] = useState([]);
   const [view, setView] = useState('list');

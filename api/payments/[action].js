@@ -537,6 +537,132 @@ async function weeklyHostPending(now) {
   return out;
 }
 
+// A parent who finished a booking is nudged once, a week later, to book the same host again (one tap in the app).
+// Only bookings that ended 7 to 9 days ago, only between 10:00 and 19:59 IST, at most one nudge per parent every 14 days.
+const REBOOK_AFTER = 7 * 24 * L.HOUR, REBOOK_WINDOW = 2 * 24 * L.HOUR, REBOOK_GAP = 14 * 24 * L.HOUR;
+const TEAM_EMAIL = /@(example\.com|fursday\.in)$/i;
+const isTeamUser = (u) => !!(u && (u.is_team || u.is_admin || (u.email && TEAM_EMAIL.test(u.email))));
+
+async function rebookNudges(now) {
+  const out = { sent: 0 };
+  const hour = istHour(now);
+  if (hour < 10 || hour > 19) return out;
+  const q = encodeURIComponent;
+  const done = (await L.rest('bookings?select=*&status=eq.completed&order=booking_date.desc&limit=500') || [])
+    .filter(b => b.service_type !== 'meet_greet' && b.sitter_id && b.pet_parent_id);
+  for (const b of done) {
+    const end = L.scheduledEnd(b);
+    const age = end ? now - end.getTime() : -1;
+    if (!(age >= REBOOK_AFTER && age < REBOOK_AFTER + REBOOK_WINDOW)) continue;
+    if ((await L.rest('notifications?select=id&type=eq.rebook_nudge&booking_id=eq.' + q(b.id) + '&limit=1'))?.length) continue;
+    const parent = (await L.rest('users?select=*&id=eq.' + q(b.pet_parent_id)))?.[0];
+    if (!parent || isTeamUser(parent) || parent.is_blocked) continue;
+    const recent = await L.rest('notifications?select=sent_at&user_id=eq.' + q(b.pet_parent_id) + '&type=eq.rebook_nudge') || [];
+    const last = Math.max(0, ...recent.map(n => sentAt(n.sent_at)).filter(Number.isFinite));
+    if (last && now - last < REBOOK_GAP) continue;
+    const host = (await L.rest('sitter_profiles?select=id,user_id,status,is_paused&id=eq.' + q(b.sitter_id)))?.[0];
+    if (!host || host.status !== 'active' || host.is_paused) continue;
+    const later = (await L.rest('bookings?select=id,status,created_at&pet_parent_id=eq.' + q(b.pet_parent_id) + '&sitter_id=eq.' + q(b.sitter_id)) || [])
+      .some(x => x.id !== b.id && x.status !== 'cancelled' && new Date(x.created_at).getTime() > new Date(b.created_at).getTime());
+    if (later) continue;
+    const hostName = (await L.rest('users?select=name&id=eq.' + q(host.user_id)))?.[0]?.name?.trim().split(/\s+/)[0] || 'your host';
+    const petName = b.pet_id ? (await L.rest('pet_profiles?select=name&id=eq.' + q(b.pet_id)))?.[0]?.name : null;
+    const what = SVC[b.service_type] || 'booking';
+    await L.notify(b.pet_parent_id, 'rebook_nudge', 'Book ' + hostName + ' again?',
+      'Want another ' + what + ' for ' + (petName || 'your baby') + ' with ' + hostName + '? Book again in one tap, or set up a weekly plan so the time is always yours.', b.id);
+    out.sent++;
+  }
+  return out;
+}
+
+// Admin growth page: the funnel, where people came from, host reply time. Team accounts are left out of every number.
+const PAID_STATES = ['authorized', 'held', 'paid', 'partially_refunded', 'refunded'];
+const ACCEPTED_STATES = ['confirmed', 'active', 'completed'];
+const quantile = (xs, p) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+const tally = (xs) => xs.reduce((m, k) => { m[k] = (m[k] || 0) + 1; return m; }, {});
+
+async function restAll(path) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await L.rest(path + '&order=id&limit=1000&offset=' + from) || [];
+    rows.push(...page);
+    if (page.length < 1000) return rows;
+  }
+}
+
+async function growthReport(days, now) {
+  const sinceMs = now - days * 24 * L.HOUR;
+  const since = encodeURIComponent(new Date(sinceMs).toISOString());
+  const inWin = (v) => new Date(v).getTime() >= sinceMs;
+  let users;
+  try { users = await restAll('users?select=id,name,email,is_admin,is_team,signup_source,heard_from,created_at'); } catch (e) {
+    if (/is_team|signup_source|heard_from|column/i.test(e.message)) return { ok: true, needs_migration: true };
+    throw e;
+  }
+  const team = new Set(users.filter(isTeamUser).map(u => u.id));
+  let events;
+  try { events = await restAll('app_events?select=id,name,session_id,user_id,sitter_id,src,meta,created_at&created_at=gte.' + since); } catch (e) {
+    if (/app_events|relation|schema cache|does not exist/i.test(e.message)) return { ok: true, needs_migration: true };
+    throw e;
+  }
+  events = events.filter(e => inWin(e.created_at) && !(e.user_id && team.has(e.user_id)));
+  const sessionsOf = (name) => new Set(events.filter(e => e.name === name).map(e => e.session_id || e.id));
+  const bookings = (await restAll('bookings?select=id,created_at,status,payment_status,razorpay_order_id,pet_parent_id,sitter_id,service_type&created_at=gte.' + since))
+    .filter(b => inWin(b.created_at) && !team.has(b.pet_parent_id));
+  const answers = (await restAll('notifications?select=booking_id,type,sent_at&type=in.(booking_accepted,booking_declined)')) || [];
+  const answeredAt = {};
+  for (const n of answers) { const t = sentAt(n.sent_at); if (n.booking_id && Number.isFinite(t) && !(answeredAt[n.booking_id] <= t)) answeredAt[n.booking_id] = t; }
+
+  const accepted = bookings.filter(b => ACCEPTED_STATES.includes(b.status) || answers.some(n => n.booking_id === b.id && n.type === 'booking_accepted'));
+  const waits = bookings.filter(b => answeredAt[b.id]).map(b => (answeredAt[b.id] - new Date(b.created_at).getTime()) / 60000).filter(m => m >= 0);
+  const reply = {
+    n: waits.length, median_min: quantile(waits, 0.5) == null ? null : Math.round(quantile(waits, 0.5)),
+    p90_min: quantile(waits, 0.9) == null ? null : Math.round(quantile(waits, 0.9)),
+    within_2h_pct: waits.length ? Math.round(100 * waits.filter(m => m <= 120).length / waits.length) : null,
+    waiting_over_24h: bookings.filter(b => b.status === 'pending' && !answeredAt[b.id] && now - new Date(b.created_at).getTime() > 24 * L.HOUR).length,
+  };
+
+  const fresh = users.filter(u => !team.has(u.id) && inWin(u.created_at));
+  const bookedBy = new Set(bookings.map(b => b.pet_parent_id));
+  const paidBy = new Set(bookings.filter(b => PAID_STATES.includes(b.payment_status)).map(b => b.pet_parent_id));
+  const landings = tally(events.filter(e => e.name === 'landing').map(e => e.src || 'untagged'));
+  const bySrc = {};
+  const row = (src) => (bySrc[src] = bySrc[src] || { src, landings: 0, signups: 0, requested: 0, paid: 0 });
+  for (const [src, n] of Object.entries(landings)) row(src).landings = n;
+  for (const u of fresh) {
+    const r = row(u.signup_source || 'untagged');
+    r.signups++; if (bookedBy.has(u.id)) r.requested++; if (paidBy.has(u.id)) r.paid++;
+  }
+
+  const hostRows = (await restAll('sitter_profiles?select=user_id,status')).filter(h => !team.has(h.user_id));
+  const allBookings = await restAll('bookings?select=pet_parent_id,status');
+  const parents = {};
+  for (const b of allBookings) {
+    if (team.has(b.pet_parent_id)) continue;
+    const p = (parents[b.pet_parent_id] = parents[b.pet_parent_id] || { done: 0, live: 0 });
+    if (b.status === 'completed') p.done++;
+    if (b.status !== 'cancelled') p.live++;
+  }
+  const finished = Object.values(parents).filter(p => p.done >= 1);
+  const setting = (await L.rest('app_settings?select=value&key=eq.online_payments&limit=1') || [])[0]?.value;
+
+  return {
+    ok: true, days, since: new Date(sinceMs).toISOString(), online_payments: setting === 'on' ? 'on' : 'off',
+    funnel: {
+      landed: sessionsOf('landing').size, profile_viewed: sessionsOf('profile_view').size, requested: bookings.length,
+      checkout: bookings.filter(b => b.razorpay_order_id).length, paid: bookings.filter(b => PAID_STATES.includes(b.payment_status)).length, accepted: accepted.length,
+    },
+    reply,
+    sources: Object.values(bySrc).sort((a, b) => b.signups - a.signups || b.landings - a.landings),
+    heard: tally(fresh.map(u => u.heard_from).filter(Boolean)),
+    picks: tally(events.filter(e => e.name === 'pick_reason').map(e => e.meta?.reason).filter(Boolean)),
+    hosts: tally(hostRows.map(h => h.status)),
+    people: { parents_joined: fresh.length, parents_requested: bookedBy.size, parents_paid: paidBy.size },
+    repeat: { completed_parents: finished.length, repeat_parents: finished.filter(p => p.live >= 2).length },
+    team: users.filter(isTeamUser).map(u => ({ id: u.id, name: u.name || u.email || 'Unnamed', locked: !u.is_team })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
 const actions = {
   async 'create-order'(req, body) {
     const caller = await L.callerFrom(req);
@@ -1218,6 +1344,7 @@ const actions = {
 
     try { out.nudged = await onboardingNudges(now); } catch (e) { out.errors.push('onboarding reminders: ' + e.message); }
     try { out.weeklyHost = await weeklyHostPending(now); } catch (e) { out.errors.push('weekly host reminder: ' + e.message); }
+    try { out.rebook = await rebookNudges(now); } catch (e) { out.errors.push('rebook reminders: ' + e.message); }
 
     try { out.milestones = await hostMilestones(now); } catch (e) {
       if (/host_milestones|badges|schema cache|does not exist/i.test(e.message)) out.milestones = { note: 'Run migration 051 to switch on host milestones' };
@@ -1265,6 +1392,44 @@ const actions = {
 
   // Receipts: each message to one person (delivered by email or phone, and when it was read) and
   // each group announcement (how many were reached, how many read).
+  async 'growth-report'(req, body) {
+    if (!(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
+    return growthReport(Math.min(90, Math.max(1, parseInt(body.days, 10) || 30)), Date.now());
+  },
+
+  async 'team-set'(req, body) {
+    const caller = await L.callerFrom(req);
+    if (!(await L.isAdmin(caller))) throw new L.HttpError(403, 'Admins only', 'forbidden');
+    const id = String(body.user_id || '');
+    if (!id) throw new L.HttpError(400, 'Choose a person', 'bad_request');
+    const flag = body.is_team === true;
+    const rows = await L.rest('users?id=eq.' + enc(id), 'PATCH', { is_team: flag });
+    if (!rows?.length) throw new L.HttpError(404, 'That person was not found', 'not_found');
+    try {
+      await L.rest('admin_audit_logs', 'POST', { admin_id: caller.id, action: flag ? 'mark_team_account' : 'unmark_team_account', resource_type: 'user', resource_id: id, reason: (rows[0].name || 'a person') + (flag ? ' left out of the growth numbers' : ' counted in the growth numbers again') }, 'return=minimal');
+    } catch (e) { console.error('audit log failed:', e.message); }
+    return { ok: true, is_team: flag };
+  },
+
+  // A host's own "bring your families" link is tagged host-<their share slug>; this counts who came through it.
+  async 'host-families'(req) {
+    const caller = await L.callerFrom(req);
+    const host = (await L.rest('sitter_profiles?select=id,share_slug&user_id=eq.' + enc(caller.id)))?.[0];
+    if (!host) throw new L.HttpError(403, 'Hosts only', 'forbidden');
+    const none = { ok: true, tag: null, joined: 0, booked: 0, completed: 0 };
+    if (!host.share_slug) return none;
+    const tag = ('host-' + host.share_slug).toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 60);
+    let joined;
+    try { joined = (await L.rest('users?select=id,email,is_admin,is_team&signup_source=eq.' + enc(tag)) || []).filter(u => !isTeamUser(u)); } catch (e) {
+      if (/signup_source|column/i.test(e.message)) return { ...none, tag };
+      throw e;
+    }
+    const mine = await L.rest('bookings?select=pet_parent_id,status&sitter_id=eq.' + enc(host.id)) || [];
+    const ids = new Set(joined.map(u => u.id));
+    const theirs = mine.filter(b => ids.has(b.pet_parent_id) && b.status !== 'cancelled');
+    return { ok: true, tag, joined: joined.length, booked: new Set(theirs.map(b => b.pet_parent_id)).size, completed: new Set(theirs.filter(b => b.status === 'completed').map(b => b.pet_parent_id)).size };
+  },
+
   async 'message-list'(req) {
     if (!(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Only Fursday can see sent messages', 'forbidden');
     const [direct, announced] = await Promise.all([
