@@ -3,11 +3,11 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { db } from '../testing/fakeSupabase';
 import { buildSeed, IDS } from '../testing/seed';
-import { getGrowthReport, setTeamAccount, getHostFamilies, runReleaseCheck } from '../paymentsClient';
+import { getGrowthReport, setTeamAccount, getHostFamilies, runReleaseCheck, setGrowthSpend } from '../paymentsClient';
 import { captureLanding, trackEvent, storedSource, cleanTag } from '../growth';
 import FirstLoginPrompt from '../FirstLoginPrompt';
 import PickReason from '../ui/PickReason';
-import { readout, wilson } from '../growthTargets';
+import { readout, wilson, HYPOTHESES } from '../growthTargets';
 
 jest.mock('../supabase', () => require('../testing/fakeSupabase'));
 jest.mock('../paymentsClient', () => require('../testing/fakePayments'));
@@ -107,7 +107,9 @@ describe('Admin growth report', () => {
     expect(r.funnel).toEqual({ landed: 3, profile_viewed: 2, requested: 3, checkout: 1, paid: 1, accepted: 1 });
     expect(r.reply.n).toBe(1);
     expect(r.reply.median_min).toBe(30);
-    expect(r.reply.within_2h_pct).toBe(100);
+    expect(r.reply.due_2h).toBe(3);
+    expect(r.reply.within_2h).toBe(1);
+    expect(r.reply.within_2h_pct).toBe(33);
     expect(r.reply.waiting_over_24h).toBe(2);
     expect(r.picks).toEqual({ price: 1 });
     const tagged = r.sources.find(x => x.src === 'wa-society-a');
@@ -214,11 +216,80 @@ describe('pass and kill readings', () => {
     expect(readout({ ...h, metric: () => ({ num: 190, den: 400 }) }, {}).verdict).toBe('Pass');
     expect(readout({ ...h, metric: () => ({ num: 1, den: 400 }) }, {}).verdict).toBe('Kill');
     expect(readout({ ...h, metric: () => ({ num: 0, den: 0 }) }, {}).verdict).toBe('No data');
-    expect(readout({ manual: true }, {}).verdict).toBe('Manual');
-    expect(readout({ untestable: true }, {}).verdict).toBe("Can't test yet");
+    expect(readout({ type: 'manual' }, {}).verdict).toBe('Manual');
+    expect(readout({ type: 'untestable' }, {}).verdict).toBe("Can't test yet");
     const w = wilson(6, 20);
     expect(Math.round(w.low * 100)).toBe(15);
     expect(Math.round(w.high * 100)).toBe(52);
+  });
+});
+
+describe('pass and kill lines H1 to H13', () => {
+  const h = (id) => HYPOTHESES.find(x => x.id === id);
+  const base = {
+    funnel: { paid: 0, checkout: 0 }, reply: { within_2h: 0, due_2h: 0, accepted: 0, answered: 0 }, sources: [],
+    measures: { boarding: { requested: 0, paid: 0, parents: 0 }, walk: { requested: 0, paid: 0, parents: 0 }, cluster: { hosts: 0 }, host_link_hosts: 0,
+      rebook30: { eligible: 0, rebooked: 0 }, leakage: { pairs: 0, leaked: 0 }, keep_per_400: { n: 0, rupees: null }, verified_lift: { views_v: 0, views_n: 0, req_v: 0, req_n: 0 } },
+  };
+  const rep = (over) => ({ ...base, ...over, measures: { ...base.measures, ...(over.measures || {}) } });
+
+  test('G14: all thirteen lines are listed, the survey and unbuilt ones show no verdict', () => {
+    expect(HYPOTHESES.map(x => x.id)).toEqual(['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H10', 'H11', 'H12', 'H13']);
+    expect(readout(h('H1'), base).verdict).toBe('Manual');
+    expect(readout(h('H8'), base).verdict).toBe('Manual');
+    expect(readout(h('H11'), base).verdict).toBe("Can't test yet");
+  });
+
+  test('G15: counts pass at the line and kill below the kill line (H2, H5, H6)', () => {
+    expect(readout(h('H2'), rep({ measures: { boarding: { parents: 20 } } })).verdict).toBe('Pass');
+    expect(readout(h('H2'), rep({ measures: { boarding: { parents: 4 } } })).verdict).toBe('Kill');
+    expect(readout(h('H2'), rep({ measures: { boarding: { parents: 9 } } })).verdict).toBe('Keep testing');
+    expect(readout(h('H5'), rep({ measures: { cluster: { hosts: 3, area: 'DLF Phase 3', live: 5 } } })).verdict).toBe('Kill');
+    expect(readout(h('H6'), rep({ measures: { host_link_hosts: 0 } })).verdict).toBe('Kill');
+    expect(readout(h('H6'), rep({ measures: { host_link_hosts: 3 } })).verdict).toBe('Pass');
+  });
+
+  test('G16: boarding against walks needs the whole range past the line (H3)', () => {
+    const big = rep({ measures: { boarding: { requested: 200, paid: 120 }, walk: { requested: 400, paid: 80 } } });
+    expect(readout(h('H3'), big).verdict).toBe('Pass');
+    const worse = rep({ measures: { boarding: { requested: 200, paid: 10 }, walk: { requested: 200, paid: 120 } } });
+    expect(readout(h('H3'), worse).verdict).toBe('Kill');
+    const small = rep({ measures: { boarding: { requested: 5, paid: 3 }, walk: { requested: 10, paid: 2 } } });
+    expect(readout(h('H3'), small).verdict).toBe('Keep testing');
+  });
+
+  test('G17: speed needs 80% in 2h and 70% accepted to pass (H7); lower leakage is better (H10)', () => {
+    const fast = { within_2h: 90, due_2h: 100, accepted: 80, answered: 100 };
+    expect(readout(h('H7'), rep({ reply: fast })).verdict).toBe('Pass');
+    expect(readout(h('H7'), rep({ reply: { ...fast, accepted: 30 } })).verdict).toBe('Keep testing');
+    expect(readout(h('H7'), rep({ reply: { within_2h: 20, due_2h: 100, accepted: 10, answered: 20 } })).verdict).toBe('Kill');
+    expect(readout(h('H10'), rep({ measures: { leakage: { pairs: 200, leaked: 10 } } })).verdict).toBe('Pass');
+    expect(readout(h('H10'), rep({ measures: { leakage: { pairs: 200, leaked: 100 } } })).verdict).toBe('Kill');
+  });
+
+  test('G18: margin needs 10 bookings (H12); cost per family reads the spend entered (H13)', () => {
+    expect(readout(h('H12'), rep({ measures: { keep_per_400: { n: 3, rupees: 80 } } })).verdict).toBe('Keep testing');
+    expect(readout(h('H12'), rep({ measures: { keep_per_400: { n: 30, rupees: 55 } } })).verdict).toBe('Pass');
+    expect(readout(h('H12'), rep({ measures: { keep_per_400: { n: 30, rupees: -5 } } })).verdict).toBe('Kill');
+    expect(readout(h('H13'), rep({})).verdict).toBe('No data');
+    expect(readout(h('H13'), rep({ sources: [{ src: 'a', spend: 4000, paid: 10 }] })).verdict).toBe('Pass');
+    expect(readout(h('H13'), rep({ sources: [{ src: 'a', spend: 4000, paid: 2 }] })).verdict).toBe('Kill');
+    expect(readout(h('H13'), rep({ sources: [{ src: 'a', spend: 4000, paid: 0 }] })).verdict).toBe('Keep testing');
+  });
+
+  test('G19: the report carries the new numbers, and an admin can enter spend per tag', async () => {
+    db.signInAs(IDS.admin);
+    db.one('users', { id: IDS.ananya }).created_at = ago(DAY);
+    db.one('users', { id: IDS.ananya }).signup_source = 'flyer-park';
+    db.insert('bookings', { id: 'k1', booking_ref: 'k1', pet_parent_id: IDS.ananya, sitter_id: IDS.priya, service_type: 'boarding', status: 'confirmed', payment_status: 'held', razorpay_order_id: 'o', created_at: ago(HOUR) });
+    db.insert('bookings', { id: 'k2', booking_ref: 'k2', pet_parent_id: IDS.ananya, sitter_id: IDS.priya, service_type: 'walk30', status: 'pending', payment_status: 'unpaid', created_at: ago(HOUR) });
+    await setGrowthSpend('flyer-park', 800);
+    const r = await getGrowthReport(30);
+    expect(r.measures.boarding).toEqual({ requested: 1, paid: 1, parents: 1 });
+    expect(r.measures.walk).toEqual({ requested: 1, paid: 0, parents: 0 });
+    expect(r.sources.find(x => x.src === 'flyer-park')).toMatchObject({ spend: 800, paid: 1 });
+    await setGrowthSpend('flyer-park', 0);
+    expect((await getGrowthReport(30)).sources.find(x => x.src === 'flyer-park').spend).toBe(0);
   });
 });
 

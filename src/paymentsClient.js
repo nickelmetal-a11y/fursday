@@ -62,6 +62,7 @@ export const listAdminMessages = () => call('message-list', {});
 export const getGrowthReport = (days) => call('growth-report', { days });
 export const setTeamAccount = (userId, isTeam) => call('team-set', { user_id: userId, is_team: isTeam });
 export const getHostFamilies = () => call('host-families', {});
+export const setGrowthSpend = (src, rupees) => call('growth-spend-set', { src, rupees });
 export const adjustMoney = (bookingId, changes, reason) => call('adjust', { booking_id: bookingId, changes, reason });
 export const startTip = (bookingId, amountPaise) => call('tip', { booking_id: bookingId, amount_paise: amountPaise });
 export const verifyTip = (bookingId, rz) => call('verify', { booking_id: bookingId, purpose: 'tip', ...rz });

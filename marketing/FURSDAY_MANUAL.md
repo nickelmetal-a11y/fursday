@@ -301,6 +301,8 @@ Three emails, about a day apart, from hello@fursday.in to anyone who started sig
 ### Where people come from (the Growth page)
 Give every link you post its own tag: `app.fursday.in/?src=wa-society-dlfphase3`. Whatever tag a person opens first is saved on their account at signup, together with their answer to "How did you hear about Fursday?". Admin, Growth shows, for 7, 30 or 90 days: how many opened the app, looked at a host, sent a request, opened checkout, paid and were accepted; how fast hosts answer; which tag brought whom; why parents picked their host; how many families booked again. People on the team (admins, family, test accounts) are left out: add family and friends under "Team accounts" on that page. A host's own link (Jobs screen, "Bring your own families") is tagged `host-<name>`. The public page `app.fursday.in/new-year-boarding` (31 Dec to 2 Jan) opens Explore on boarding for those dates; use `?src=` on the link you share. Needs migration 065.
 
+The table "Against the pass and kill lines" lists H1 to H13 with the live number, the pass line, the kill line and a reading (Pass, Kill or Keep testing). Under 100 people the reading is a range, and a verdict is shown only when the whole range is past a line. Lower is better for leakage (H10) and cost per family (H13). Type what you spent on a tag in the Spend (Rs) box in the Sources table and the page shows the cost per paying family. The two survey lines (H1, H8) show no verdict; backup cover (H11) cannot be tested yet.
+
 ## 21. Host badges and bonuses
 Shown on the host's Earnings screen ("Your journey") and as badges on host cards.
 | Step | When | Reward |

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { color, radius } from './theme';
-import { getGrowthReport, setTeamAccount } from './paymentsClient';
+import { getGrowthReport, setGrowthSpend, setTeamAccount } from './paymentsClient';
 import { A, Badge, ChipGroup, DataTable, EmptyState, KpiTile, Notice, SearchBox, SectionHeader, Skeleton } from './AdminUI';
 import { HYPOTHESES, readout } from './growthTargets';
 
@@ -25,6 +25,7 @@ export default function AdminGrowth({ users = [], showMsg = () => {} }) {
   const [error, setError] = useState('');
   const [find, setFind] = useState('');
   const [busy, setBusy] = useState(false);
+  const [spendDraft, setSpendDraft] = useState({});
 
   const load = useCallback(async () => {
     setReport(null); setError('');
@@ -46,6 +47,15 @@ export default function AdminGrowth({ users = [], showMsg = () => {} }) {
   const toggleTeam = async (id, on) => {
     setBusy(true);
     try { await setTeamAccount(id, on); showMsg(on ? 'Left out of the growth numbers' : 'Counted again'); setFind(''); await load(); }
+    catch (e) { showMsg(e.message || 'Could not save', 'error'); }
+    setBusy(false);
+  };
+
+  const saveSpend = async (src, value) => {
+    const rupees = Number(value);
+    if (!Number.isFinite(rupees) || rupees < 0) { showMsg('Enter an amount in rupees', 'error'); return; }
+    setBusy(true);
+    try { await setGrowthSpend(src, rupees); showMsg('Spend saved'); setSpendDraft(d => { const n = { ...d }; delete n[src]; return n; }); await load(); }
     catch (e) { showMsg(e.message || 'Could not save', 'error'); }
     setBusy(false);
   };
@@ -94,7 +104,7 @@ export default function AdminGrowth({ users = [], showMsg = () => {} }) {
           <SectionHeader title="Against the pass and kill lines" subtitle="Live number next to the lines you set before looking." />
           <DataTable label="Hypotheses" rows={HYPOTHESES} rowKey={h => h.id} columns={[
             { key: 'id', label: '#', width: 56 },
-            { key: 'name', label: 'Hypothesis' },
+            { key: 'name', label: 'Hypothesis', render: h => { const r = readout(h, report); return <span><strong>{h.name}</strong>{r.note ? <span style={{ ...A.muted, display: 'block', fontSize: 12 }}>{r.note}</span> : null}</span>; } },
             { key: 'now', label: 'Now', render: h => readout(h, report).text, nowrap: true },
             { key: 'pass', label: 'Pass line' },
             { key: 'kill', label: 'Kill line' },
@@ -112,6 +122,15 @@ export default function AdminGrowth({ users = [], showMsg = () => {} }) {
             { key: 'signups', label: 'Signed up', align: 'right' },
             { key: 'requested', label: 'Sent a request', align: 'right' },
             { key: 'paid', label: 'Paid', align: 'right' },
+            { key: 'spend', label: 'Spend (Rs)', align: 'right', render: r => (
+              <input type="number" min="0" inputMode="numeric" aria-label={'Spend on ' + r.src} disabled={busy}
+                value={spendDraft[r.src] ?? (r.spend || '')} placeholder="0"
+                onChange={e => setSpendDraft(d => ({ ...d, [r.src]: e.target.value }))}
+                onBlur={e => { if (spendDraft[r.src] !== undefined && Number(spendDraft[r.src]) !== (r.spend || 0)) saveSpend(r.src, e.target.value); }}
+                onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                style={{ width: 92, minHeight: 32, textAlign: 'right', border: '1px solid ' + color.line, borderRadius: radius.sm, background: color.surface, color: color.ink, padding: '0 8px' }} />
+            ) },
+            { key: 'cost', label: 'Per paying family', align: 'right', render: r => (r.spend && r.paid ? 'Rs.' + Math.round(r.spend / r.paid).toLocaleString('en-IN') : '—') },
           ]} />
         ) : <EmptyState icon="trendUp" title="Nothing yet" text="Links with ?src= will show here once people open them." />}
       </section>

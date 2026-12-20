@@ -590,6 +590,8 @@ async function restAll(path) {
   }
 }
 
+const WALK_TYPES = ['walk30', 'walk60'];
+
 async function growthReport(days, now) {
   const sinceMs = now - days * 24 * L.HOUR;
   const since = encodeURIComponent(new Date(sinceMs).toISOString());
@@ -607,35 +609,48 @@ async function growthReport(days, now) {
   }
   events = events.filter(e => inWin(e.created_at) && !(e.user_id && team.has(e.user_id)));
   const sessionsOf = (name) => new Set(events.filter(e => e.name === name).map(e => e.session_id || e.id));
-  const bookings = (await restAll('bookings?select=id,created_at,status,payment_status,razorpay_order_id,pet_parent_id,sitter_id,service_type&created_at=gte.' + since))
+  const bookings = (await restAll('bookings?select=id,created_at,status,payment_status,razorpay_order_id,pet_parent_id,sitter_id,service_type,commission_pct,service_fee_pct,gross_amount_paise,sitter_payout_paise,tip_paise&created_at=gte.' + since))
     .filter(b => inWin(b.created_at) && !team.has(b.pet_parent_id));
   const answers = (await restAll('notifications?select=booking_id,type,sent_at&type=in.(booking_accepted,booking_declined)')) || [];
   const answeredAt = {};
   for (const n of answers) { const t = sentAt(n.sent_at); if (n.booking_id && Number.isFinite(t) && !(answeredAt[n.booking_id] <= t)) answeredAt[n.booking_id] = t; }
+  const acceptedIds = new Set(answers.filter(n => n.type === 'booking_accepted').map(n => n.booking_id));
+  const paid = (b) => PAID_STATES.includes(b.payment_status);
 
-  const accepted = bookings.filter(b => ACCEPTED_STATES.includes(b.status) || answers.some(n => n.booking_id === b.id && n.type === 'booking_accepted'));
-  const waits = bookings.filter(b => answeredAt[b.id]).map(b => (answeredAt[b.id] - new Date(b.created_at).getTime()) / 60000).filter(m => m >= 0);
+  const accepted = bookings.filter(b => ACCEPTED_STATES.includes(b.status) || acceptedIds.has(b.id));
+  const answered = bookings.filter(b => answeredAt[b.id]);
+  const waits = answered.map(b => (answeredAt[b.id] - new Date(b.created_at).getTime()) / 60000).filter(m => m >= 0);
+  const waitingOver24h = bookings.filter(b => b.status === 'pending' && !answeredAt[b.id] && now - new Date(b.created_at).getTime() > 24 * L.HOUR).length;
+  // Requests the host could have answered by now: at least 2h old, not waiting on the parent's payment, not cancelled unanswered.
+  const due = bookings.filter(b => now - new Date(b.created_at).getTime() >= 2 * L.HOUR && !(b.razorpay_order_id && !paid(b)) && !(b.status === 'cancelled' && !answeredAt[b.id]));
+  const quick = due.filter(b => answeredAt[b.id] && answeredAt[b.id] - new Date(b.created_at).getTime() <= 2 * L.HOUR);
   const reply = {
     n: waits.length, median_min: quantile(waits, 0.5) == null ? null : Math.round(quantile(waits, 0.5)),
     p90_min: quantile(waits, 0.9) == null ? null : Math.round(quantile(waits, 0.9)),
-    within_2h_pct: waits.length ? Math.round(100 * waits.filter(m => m <= 120).length / waits.length) : null,
-    waiting_over_24h: bookings.filter(b => b.status === 'pending' && !answeredAt[b.id] && now - new Date(b.created_at).getTime() > 24 * L.HOUR).length,
+    due_2h: due.length, within_2h: quick.length,
+    within_2h_pct: due.length ? Math.round(100 * quick.length / due.length) : null,
+    answered: answered.length, accepted: answered.filter(b => acceptedIds.has(b.id)).length,
+    waiting_over_24h: waitingOver24h,
   };
 
   const fresh = users.filter(u => !team.has(u.id) && inWin(u.created_at));
   const bookedBy = new Set(bookings.map(b => b.pet_parent_id));
-  const paidBy = new Set(bookings.filter(b => PAID_STATES.includes(b.payment_status)).map(b => b.pet_parent_id));
+  const paidBy = new Set(bookings.filter(paid).map(b => b.pet_parent_id));
   const landings = tally(events.filter(e => e.name === 'landing').map(e => e.src || 'untagged'));
+  const spendSetting = (await L.rest('app_settings?select=value&key=eq.growth_spend&limit=1') || [])[0]?.value;
+  let spend = {};
+  try { spend = JSON.parse(spendSetting || '{}') || {}; } catch { spend = {}; }
   const bySrc = {};
-  const row = (src) => (bySrc[src] = bySrc[src] || { src, landings: 0, signups: 0, requested: 0, paid: 0 });
+  const row = (src) => (bySrc[src] = bySrc[src] || { src, landings: 0, signups: 0, requested: 0, paid: 0, spend: Number(spend[src]) || 0 });
   for (const [src, n] of Object.entries(landings)) row(src).landings = n;
   for (const u of fresh) {
     const r = row(u.signup_source || 'untagged');
     r.signups++; if (bookedBy.has(u.id)) r.requested++; if (paidBy.has(u.id)) r.paid++;
   }
+  for (const src of Object.keys(spend)) row(src);
 
-  const hostRows = (await restAll('sitter_profiles?select=user_id,status')).filter(h => !team.has(h.user_id));
-  const allBookings = await restAll('bookings?select=pet_parent_id,status');
+  const hostRows = (await restAll('sitter_profiles?select=*')).filter(h => !team.has(h.user_id));
+  const allBookings = await restAll('bookings?select=id,pet_parent_id,sitter_id,status,payment_status,booking_date,created_at');
   const parents = {};
   for (const b of allBookings) {
     if (team.has(b.pet_parent_id)) continue;
@@ -646,11 +661,61 @@ async function growthReport(days, now) {
   const finished = Object.values(parents).filter(p => p.done >= 1);
   const setting = (await L.rest('app_settings?select=value&key=eq.online_payments&limit=1') || [])[0]?.value;
 
+  // Boarding against walks: how many requests turn into a payment.
+  const rate = (types) => { const xs = bookings.filter(b => types.includes(b.service_type)); return { requested: xs.length, paid: xs.filter(paid).length, parents: new Set(xs.filter(paid).map(b => b.pet_parent_id)).size }; };
+  // Hosts in one area: live, not paused (approval needs every required item, so live means complete).
+  const live = hostRows.filter(h => h.status === 'active' && !h.is_paused);
+  const areas = tally(live.map(h => (h.base_area || 'No area set').trim()));
+  const bestArea = Object.entries(areas).filter(([a]) => a !== 'No area set').sort((a, b) => b[1] - a[1])[0];
+  // Hosts whose own link brought a family that then booked them.
+  const hostTag = {};
+  for (const h of hostRows) if (h.share_slug) hostTag[('host-' + h.share_slug).toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 60)] = h.id;
+  const familiesBy = {};
+  for (const u of users) if (!team.has(u.id) && hostTag[u.signup_source]) (familiesBy[hostTag[u.signup_source]] = familiesBy[hostTag[u.signup_source]] || new Set()).add(u.id);
+  const bringing = Object.entries(familiesBy).filter(([hostId, set]) => allBookings.some(b => b.sitter_id === hostId && set.has(b.pet_parent_id) && b.status !== 'cancelled')).length;
+  // Do families rebook within 30 days of their first finished booking?
+  const todayMs = dayMs(new Date(now + 5.5 * L.HOUR).toISOString());
+  const eligible = []; let rebooked = 0;
+  const byParent = {};
+  for (const b of allBookings) if (!team.has(b.pet_parent_id)) (byParent[b.pet_parent_id] = byParent[b.pet_parent_id] || []).push(b);
+  for (const list of Object.values(byParent)) {
+    const first = list.filter(b => b.status === 'completed' && Number.isFinite(dayMs(b.booking_date))).sort((a, b) => dayMs(a.booking_date) - dayMs(b.booking_date))[0];
+    if (!first || todayMs - dayMs(first.booking_date) < 30 * 24 * L.HOUR) continue;
+    eligible.push(first);
+    if (list.some(b => b.id !== first.id && (b.status === 'completed' || paid(b)) && dayMs(b.booking_date) > dayMs(first.booking_date) && dayMs(b.booking_date) <= dayMs(first.booking_date) + 30 * 24 * L.HOUR)) rebooked++;
+  }
+  // Leakage: pairs that booked twice or more, then went quiet for 45 days while both are still active.
+  const pairs = {};
+  for (const b of allBookings) if (!team.has(b.pet_parent_id) && b.sitter_id) (pairs[b.pet_parent_id + '|' + b.sitter_id] = pairs[b.pet_parent_id + '|' + b.sitter_id] || []).push(b);
+  const hostById = Object.fromEntries(hostRows.map(h => [h.id, h]));
+  const userById = Object.fromEntries(users.map(u => [u.id, u]));
+  let repeatPairs = 0, leaked = 0;
+  for (const [key, list] of Object.entries(pairs)) {
+    if (list.filter(b => b.status === 'completed').length < 2) continue;
+    const [parentId, hostId] = key.split('|');
+    if (hostById[hostId]?.status !== 'active' || userById[parentId]?.is_blocked) continue;
+    repeatPairs++;
+    const last = Math.max(...list.filter(b => b.status !== 'cancelled').map(b => dayMs(b.booking_date) || new Date(b.created_at).getTime()));
+    if (now - last > 45 * 24 * L.HOUR) leaked++;
+  }
+  // What Fursday keeps on a finished booking after the gateway, scaled to a Rs.400 host price.
+  const GATEWAY = 0.025;
+  const scaled = bookings.filter(b => b.status === 'completed' && b.sitter_payout_paise > 0).map(b => {
+    const hostNet = (b.sitter_payout_paise - (b.tip_paise || 0)) * (100 - (b.commission_pct ?? 15)) / 100;
+    const keeps = (b.gross_amount_paise || 0) - (b.tip_paise || 0) - hostNet - (b.gross_amount_paise || 0) * GATEWAY;
+    return keeps / (b.sitter_payout_paise - (b.tip_paise || 0)) * 40000 / 100;
+  });
+  // Do Fursday Verified hosts get more requests per profile view?
+  const verifiedIds = new Set(hostRows.filter(h => h.fursday_verified_at).map(h => h.id));
+  const views = events.filter(e => e.name === 'profile_view' && e.sitter_id);
+  const lift = { views_v: views.filter(e => verifiedIds.has(e.sitter_id)).length, views_n: views.filter(e => !verifiedIds.has(e.sitter_id)).length,
+    req_v: bookings.filter(b => verifiedIds.has(b.sitter_id)).length, req_n: bookings.filter(b => b.sitter_id && !verifiedIds.has(b.sitter_id)).length };
+
   return {
     ok: true, days, since: new Date(sinceMs).toISOString(), online_payments: setting === 'on' ? 'on' : 'off',
     funnel: {
       landed: sessionsOf('landing').size, profile_viewed: sessionsOf('profile_view').size, requested: bookings.length,
-      checkout: bookings.filter(b => b.razorpay_order_id).length, paid: bookings.filter(b => PAID_STATES.includes(b.payment_status)).length, accepted: accepted.length,
+      checkout: bookings.filter(b => b.razorpay_order_id).length, paid: bookings.filter(paid).length, accepted: accepted.length,
     },
     reply,
     sources: Object.values(bySrc).sort((a, b) => b.signups - a.signups || b.landings - a.landings),
@@ -659,6 +724,15 @@ async function growthReport(days, now) {
     hosts: tally(hostRows.map(h => h.status)),
     people: { parents_joined: fresh.length, parents_requested: bookedBy.size, parents_paid: paidBy.size },
     repeat: { completed_parents: finished.length, repeat_parents: finished.filter(p => p.live >= 2).length },
+    measures: {
+      boarding: rate(['boarding']), walk: rate(WALK_TYPES),
+      cluster: { area: bestArea ? bestArea[0] : null, hosts: bestArea ? bestArea[1] : 0, live: live.length },
+      host_link_hosts: bringing,
+      rebook30: { eligible: eligible.length, rebooked },
+      leakage: { pairs: repeatPairs, leaked },
+      keep_per_400: { n: scaled.length, rupees: scaled.length ? Math.round(scaled.reduce((a, x) => a + x, 0) / scaled.length) : null },
+      verified_lift: lift,
+    },
     team: users.filter(isTeamUser).map(u => ({ id: u.id, name: u.name || u.email || 'Unnamed', locked: !u.is_team })).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
@@ -1395,6 +1469,23 @@ const actions = {
   async 'growth-report'(req, body) {
     if (!(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     return growthReport(Math.min(90, Math.max(1, parseInt(body.days, 10) || 30)), Date.now());
+  },
+
+  // What was spent on a channel (a link tag), so Growth can show the cost of each first paying family.
+  async 'growth-spend-set'(req, body) {
+    const caller = await L.callerFrom(req);
+    if (!(await L.isAdmin(caller))) throw new L.HttpError(403, 'Admins only', 'forbidden');
+    const src = String(body.src || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 60);
+    const rupees = Number(body.rupees);
+    if (!src || !Number.isFinite(rupees) || rupees < 0 || rupees > 10000000) throw new L.HttpError(400, 'Enter a tag and an amount in rupees', 'bad_request');
+    const cur = (await L.rest('app_settings?select=value&key=eq.growth_spend&limit=1') || [])[0];
+    let map = {};
+    try { map = JSON.parse(cur?.value || '{}') || {}; } catch { map = {}; }
+    if (rupees === 0) delete map[src]; else map[src] = Math.round(rupees);
+    const value = JSON.stringify(map);
+    if (cur) await L.rest('app_settings?key=eq.growth_spend', 'PATCH', { value });
+    else await L.rest('app_settings', 'POST', { key: 'growth_spend', value }, 'return=minimal');
+    return { ok: true, src, rupees: map[src] || 0 };
   },
 
   async 'team-set'(req, body) {
