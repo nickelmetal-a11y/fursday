@@ -30,6 +30,8 @@ const reply = (status, body) => ({ ok: status < 400, status, text: async () => J
 function postgrest(url, opts) {
   const u = new URL(url);
   const table = u.pathname.replace('/rest/v1/', '');
+  // The real notifications table has sent_at but no created_at; asking for it fails in production.
+  if (table === 'notifications' && /(^|,)created_at(,|$)/.test(u.searchParams.get('select') || '')) return reply(400, { message: 'column notifications.created_at does not exist' });
   const filters = [...u.searchParams.entries()].filter(([k]) => k !== 'select');
   const match = (r) => filters.every(([k, v]) => v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('in.(') ? v.slice(4, -1).split(',').includes(String(r[k])) : true);
   const shape = (r) => (table === 'bookings' && payments.migrated ? { ...PAYMENT_COLUMNS, ...r } : { ...r });

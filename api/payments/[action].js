@@ -477,7 +477,7 @@ async function onboardingNudges(now) {
   const sent = { parent: 0, host: 0 };
   for (const p of people) {
     const types = [1, 2, 3].map(n => 'onboarding_' + p.kind + '_' + n);
-    const prior = await L.rest('notifications?select=type,sent_at,created_at&user_id=eq.' + q(p.userId) + '&type=in.(' + types.join(',') + ')') || [];
+    const prior = await L.rest('notifications?select=type,sent_at&user_id=eq.' + q(p.userId) + '&type=in.(' + types.join(',') + ')') || [];
     const step = prior.length + 1;
     if (step > 3) continue;
     const age = now - p.since;
@@ -509,7 +509,7 @@ async function weeklyHostPending(now) {
   for (const h of hosts) {
     const user = (await L.rest('users?select=*&id=eq.' + q(h.user_id)))?.[0];
     if (!user || user.is_admin || user.is_blocked || (user.email && L.TEST_EMAIL.test(user.email))) continue;
-    const prior = await L.rest('notifications?select=sent_at,created_at&user_id=eq.' + q(h.user_id) + '&type=eq.host_weekly_pending') || [];
+    const prior = await L.rest('notifications?select=sent_at&user_id=eq.' + q(h.user_id) + '&type=eq.host_weekly_pending') || [];
     if (prior.length >= WEEKLY_MAX) continue;
     const last = Math.max(0, ...prior.map(n => sentAt(n.sent_at || n.created_at)).filter(Number.isFinite));
     if (last && now - last < WEEKLY_GAP) continue;
