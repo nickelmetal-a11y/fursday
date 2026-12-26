@@ -5,6 +5,7 @@ import { isValidEmail, suggestEmail } from './emailCheck';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import SocialLinks from './ui/SocialLinks';
 
 // trustGps and bookingFlow_svcWalkDesc used to promise live GPS tracking,
 // which the app doesn't have.
@@ -240,6 +241,7 @@ export default function LoginScreen({ onLogin, onBrowse, reason }) {
         )}
 
         <div style={{ marginTop: 'auto', padding: '28px 0 calc(28px + env(safe-area-inset-bottom))', fontSize: font.xs, color: color.faint, textAlign: 'center', lineHeight: 1.6 }}>
+          <SocialLinks style={{ paddingTop: 0, paddingBottom: 14 }} />
           {tr('footerExpanding')}
         </div>
       </div>

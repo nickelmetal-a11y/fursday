@@ -13,6 +13,7 @@ import PromoBanner from './PromoBanner';
 import ReferralScreen from './ReferralScreen';
 import CareLevel from './ui/CareLevel';
 import ReferCard from './ui/ReferCard';
+import SocialLinks from './ui/SocialLinks';
 import { TourEntry } from './ui/Tour';
 import SitterDashboard from './SitterDashboard';
 import PaymentScreen from './PaymentScreen';
@@ -856,6 +857,7 @@ export default function App() {
           </span>
           <Icon name="chevronRight" size={18} color={color.faint} />
         </button>
+        <SocialLinks />
       </div>
     </div>
   );

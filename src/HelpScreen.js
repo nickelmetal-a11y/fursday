@@ -3,6 +3,7 @@ import { useLanguage } from './i18n';
 import { useSupportContact, openWhatsAppSupport, callSupport } from './supportContact';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import SocialLinks from './ui/SocialLinks';
 
 // Each answer is kept in both languages side by side so the two never drift apart.
 const FAQ = [
@@ -143,6 +144,7 @@ export default function HelpScreen({ onBack, city, isSitter }) {
             </div>
           )}
         </div>
+        <SocialLinks />
       </div>
     </div>
   );

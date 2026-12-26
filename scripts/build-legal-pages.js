@@ -10,6 +10,13 @@ const OPERATOR = 'Leela Mathur, sole proprietor of Fursday, Gurugram, Haryana';
 const UDYAM = 'UDYAM-HR-05-0219448';
 const UPDATED = '7 December 2026';
 
+const social = fs.readFileSync(path.join(root, 'src', 'socialLinks.js'), 'utf8');
+const socialUrl = name => (social.match(new RegExp(name + " = '([^']*)'")) || [])[1] || '';
+const SOCIAL_NAV = [['Instagram', socialUrl('INSTAGRAM_URL')], ['Facebook', socialUrl('FACEBOOK_URL')]]
+  .filter(([, url]) => url)
+  .map(([name, url]) => `  <a href="${url}" target="_blank" rel="noopener noreferrer">${name}</a>`)
+  .join('\n');
+
 function sectionsOf(file) {
   const src = fs.readFileSync(path.join(root, 'src', file), 'utf8');
   const start = src.indexOf('const SECTIONS = [');
@@ -50,7 +57,7 @@ ${body}
   <a href="/refund">Refund and Cancellation</a>
   <a href="/contact">Contact</a>
   <a href="/about">About</a>
-  <a href="/delete-account">Delete account</a>
+  <a href="/delete-account">Delete account</a>${SOCIAL_NAV ? "\n" + SOCIAL_NAV : ""}
 </nav>
 </main>
 </body>

@@ -9,6 +9,7 @@ import PhoneVerify from './PhoneVerify';
 import PasswordSetting from './PasswordSetting';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
+import SocialLinks from './ui/SocialLinks';
 import { phoneAvailable, isPhoneTaken } from './phoneCheck';
 import { idOnFile } from './hostId';
 import { enablePushNotifications, disablePushNotifications } from './pushNotifications';
@@ -466,6 +467,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
           </div>
         </div>
 
+        <SocialLinks />
         <div style={{ textAlign: 'center', marginTop: 8 }}>
           <div style={{ fontSize: font.xs, color: color.muted }}>Fursday v1.0.0</div>
           <div style={{ fontSize: font.xs, color: color.faint, marginTop: 4 }}>© 2026 Fursday</div>

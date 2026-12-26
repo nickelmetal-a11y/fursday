@@ -75,6 +75,8 @@ const P = {
   tree: <><path d="M12 3l6 8h-3l4 6H5l4-6H6z" /><path d="M12 17v4" /></>,
   bed: <><path d="M3 18V7M3 13h18v5M21 18v-5a3 3 0 00-3-3h-7v3" /><circle cx="7" cy="10.5" r="1.5" /></>,
   snowflake: <><path d="M12 2v20M4 7l16 10M4 17L20 7" /><path d="M9.5 4l2.5 2 2.5-2M9.5 20l2.5-2 2.5 2" /></>,
+  instagram: <><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="0.6" /></>,
+  facebook: <><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" /></>,
 };
 
 export default function Icon({ name, size = 22, color = 'currentColor', strokeWidth = 1.75, style, title }) {

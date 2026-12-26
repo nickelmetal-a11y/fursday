@@ -13,6 +13,7 @@ const L = require('./payments/_lib');
 const FROM = 'Fursday <noreply@fursday.in>';
 const WELCOME_FROM = 'Fursday <hello@fursday.in>';
 const APP_URL = 'https://app.fursday.in';
+const INSTAGRAM_URL = 'https://www.instagram.com/fursday4u/';
 const FRESH_MS = 5 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 const EMAILS_PER_HOUR = 12;
@@ -45,6 +46,8 @@ const parseTime = (v) => (v ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : v + 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const q = encodeURIComponent;
 
+const followLine = () => '<div style="margin-top:6px">Follow us on <a href="' + INSTAGRAM_URL + '" style="color:#8a90a2">Instagram</a>.</div>';
+
 function emailHtml(n, name) {
   return '<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;background:#ffffff;color:#15192a">'
     + '<div style="background:#1f2a5c;padding:22px 24px;border-radius:0 0 16px 16px"><div style="font-size:21px;font-weight:800;color:#ffffff">fursday</div></div>'
@@ -54,7 +57,7 @@ function emailHtml(n, name) {
     + (n.body ? '<p style="font-size:15px;line-height:1.6;color:#2b3145;margin:0 0 22px">' + esc(n.body) + '</p>' : '')
     + '<a href="' + APP_URL + '" style="display:inline-block;background:#1f2a5c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:12px">Open Fursday</a>'
     + '</div>'
-    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">You get this email because of your Fursday account. Turn emails off any time in the app: Account, then Email notifications.</div>'
+    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">You get this email because of your Fursday account. Turn emails off any time in the app: Account, then Email notifications.' + followLine() + '</div>'
     + '</div>';
 }
 
@@ -188,7 +191,7 @@ function welcomeHtml(t) {
     + '<p style="font-size:13px;line-height:1.6;color:#5b6275;margin:20px 0 0">Questions? Just reply to this email or write to support@fursday.in.'
     + (t.grievance ? ' Complaints can also go to our Grievance Officer at grievance@fursday.in.' : '') + '</p>'
     + '</div>'
-    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">' + esc(t.footer || 'You get this email because you joined Fursday.') + '</div>'
+    + '<div style="padding:16px 24px;border-top:1px solid #eceef3;font-size:12px;color:#8a90a2;line-height:1.5">' + esc(t.footer || 'You get this email because you joined Fursday.') + followLine() + '</div>'
     + '</div>';
 }
 

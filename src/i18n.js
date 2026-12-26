@@ -82,6 +82,9 @@ const translations = {
     outside_onList: 'You are on the list!',
     outside_willEmail: 'We will email you when Fursday launches in your city.',
     footerExpanding: 'Expanding to your city soon.',
+    social_follow: 'Follow us',
+    social_instagram: 'Fursday on Instagram',
+    social_facebook: 'Fursday on Facebook',
 
     // ── Explore screen ───────────────────────────────────────────────────
     explore_title: 'Hosts near you',
@@ -2671,6 +2674,9 @@ const translations = {
     outside_onList: 'आप लिस्ट में शामिल हो गए हैं!',
     outside_willEmail: 'जब फर्सडे आपके शहर में शुरू होगा, हम आपको ईमेल करेंगे।',
     footerExpanding: 'जल्द ही आपके शहर में भी।',
+    social_follow: 'हमें फॉलो करें',
+    social_instagram: 'इंस्टाग्राम पर Fursday',
+    social_facebook: 'फेसबुक पर Fursday',
 
     // ── Explore screen ───────────────────────────────────────────────────
     explore_title: 'आपके पास के होस्ट',

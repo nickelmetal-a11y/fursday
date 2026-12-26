@@ -306,6 +306,9 @@ The table "Against the pass and kill lines" lists H1 to H13 with the live number
 ### Signing in with a password (optional)
 The emailed code is the default. In Account, "Password for sign-in (optional)" lets anyone set a password (8 characters or more). The sign-in screen then shows "Have a password? Sign in with it"; "Forgot it? Use the email code instead" is the way back and also the way to reset. The admin site still needs the code plus the authenticator.
 
+### Instagram and Facebook links (2026-12-26)
+A small "Follow us" row with the Instagram icon (https://www.instagram.com/fursday4u/) shows on the sign-in screen, parent Home, host Jobs, Account and Help. The public pages (/terms, /privacy, /refund, /contact, /about, /delete-account, /new-year-boarding) carry an Instagram link in their footer row, and the footer of every email (alerts and welcome emails) says "Follow us on Instagram". The addresses live in one file, `src/socialLinks.js`; **Facebook is built but hidden until `FACEBOOK_URL` is filled in there** (the owner has no Facebook page address yet). After editing it, run `node scripts/build-legal-pages.js` and change `INSTAGRAM_URL` in `api/notify.js` if the Instagram address ever changes, then deploy.
+
 ## 21. Host badges and bonuses
 Shown on the host's Earnings screen ("Your journey") and as badges on host cards.
 | Step | When | Reward |
