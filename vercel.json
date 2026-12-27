@@ -18,6 +18,10 @@
     { "source": "/contact", "destination": "/contact.html" },
     { "source": "/about", "destination": "/about.html" },
     { "source": "/delete-account", "destination": "/delete-account.html" },
-    { "source": "/new-year-boarding", "destination": "/new-year-boarding.html" }
+    { "source": "/new-year-boarding", "destination": "/new-year-boarding.html" },
+    { "source": "/become-a-host", "destination": "/become-a-host.html" },
+    { "source": "/guides", "destination": "/guides/index.html" },
+    { "source": "/guides/:slug", "destination": "/guides/:slug.html" },
+    { "source": "/gurgaon/:slug", "destination": "/gurgaon/:slug.html" }
   ]
 }
