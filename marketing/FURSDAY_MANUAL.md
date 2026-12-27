@@ -150,6 +150,8 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 054 | `bookings.end_verified_at`, `end_code_skipped_at`: the finish-code check shown to admins | **Run 2026-12-10** |
 | 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Run 2026-12-10** (owner confirmed the four rules: read, add, change, delete; a check beforehand had found none) |
 | 062 | Markup pricing: `bookings.service_fee_pct`, the commission trigger and promo function that honour it | **Owner to run** (written 2026-12-16; then Admin, Settings, Markup pricing) |
+| 066 | Host KYC: private `kyc` bucket, `host_kyc`, `admin_decide_kyc`; resets every host's verified badge | **Run 2026-12-27** |
+| 067 | Checked by Fursday: `home_photos_reviewed_at`, pet `reviewed_at`/`reviewed_by`, `admin_review_pet`, guards | **Owner to approve and run** (written 2026-12-27; the app works without it, the two new badges just stay empty) |
 | 056 | Report and block: `user_blocks`, `content_reports`, and a trigger that stops messages and new bookings between two people when either has blocked the other | **Run 2026-12-10** (owner reported done; the check row was not seen) |
 
 Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-12-03_hourly_money_job.sql` (pg_cron job), `admin_2fa_recovery.sql`. In `supabase/cleanup/`: delete test accounts, delete all bookings.
@@ -179,12 +181,18 @@ Also in `supabase/setup/`: `2026-12-07_launch_promo.sql` (launch promo), `2026-1
 A parent can broadcast a request. Matching (`broadcastMatching.js`) considers service, calendar, dog size and radius, and invites hosts in waves of 5, 8 and 12 km every 15 minutes (top 8). Requests starting more than 24 hours away stay open until the service starts (maximum 7 days) and widen one wave a day. Hosts see requests under Jobs → Nearby; the parent compares offers and chooses one, which opens booking with the agreed time and price.
 
 ## 12. Trust and safety
-- Every host is **reviewed** by the team before going live. Fursday keeps only the ID type and last four characters, so approval is a presence-and-review check, not verification against the issuer.
+- Every host passes **KYC** before going live: the ID type and last four characters, plus a photo of the ID and a selfie that a team member compares by hand (not a government-database check). The photos are deleted after the decision. Parents see the result on the **Checked by Fursday** card on every host profile: KYC, phone verified, home photos reviewed (boarding hosts), and the blue tick for a visit by the team. Anything not done says "Not yet". There is no background check, and the app says so nowhere.
+- **Pet profiles** can be marked reviewed by an admin (Admin, Parents, "Pets to review"), shown to the parent as "Reviewed by Fursday" or "Under review by Fursday". It never blocks a booking.
 - The **4-digit start code**, walk photo reports, ratings and reviews (only from completed bookings), and two-way reviews (hosts rate parents and dogs).
 - **SOS** (call, WhatsApp with GPS, 112, nearest vet) for everyone. Fursday does not currently provide insurance.
 - **Disputes** from a booking within 24 hours; Fursday decides within 72 hours and may refund, withhold or redistribute payments.
 - **Suspend** a host (with a reason; upcoming bookings are cancelled with a full refund), **block** a parent, delete test accounts. Blocked people can sign in but cannot book, request, message or review.
 - Admin accounts need 2FA; every admin sign-in and money action is logged.
+
+### Why this host fits, Get ready and Care guides (2026-12-27)
+- **Why this host fits {pet}.** Signed-in parents with a pet see up to two plain reasons and one "worth asking" line on Explore cards, a full card on the host profile, and a **Best match** sort. Only facts we already store are used (vaccination rule, size, puppy or senior, medication, quiet home, other pets, garden). Nothing shows when nothing overlaps; visitors see nothing.
+- **Get ready.** A three-row checklist on a confirmed booking that has not started; ticks stay on the device.
+- **Care guides.** Nine short guides (the same text as the public /guides pages) in the app: Home teaser, Settings row, Help link. English only; rebuild the data with `node scripts/export-guides.js` after editing `scripts/content-data.js`.
 
 ## 13. Notifications and emails
 Every important event writes a `notifications` row (bell, in-app banner with sound, red unread badges) and, by the person's settings, an email from `hello@fursday.in` and a phone alert (once Firebase is set up). Types include booking requests, confirmations, reminders (day before and last 3 hours), reviews, payouts, milestones, bonuses, admin messages, welcome emails and onboarding reminder emails. Notification and email bodies stay in English on purpose. Tapping a notification opens the right screen.
@@ -364,7 +372,7 @@ There is no in-app way to make the first admin: set `is_admin` for the email in 
 4. If something is missing, click **Request missing items**. The host gets an in-app alert and an email, sees the reason on Edit Profile, and the status becomes **Needs changes**.
 5. When the host fixes it and resubmits, review again and approve.
 6. In **Hosts**, the "Missing required details" filter lists every host with gaps.
-No ID photo is collected. Real verification would need a licensed KYC provider (not built).
+**KYC review (Admin, Hosts, host drawer, Review KYC):** the photos open through 60-second links. Tick four checks (name matches, face matches, ID not expired and not a screen photo, type and last four match), then Approve KYC or Ask for another try (a reason of at least 10 characters, shown to the host). Approve (go live) stays disabled until KYC is approved. For boarding hosts you can also press **Mark home photos reviewed** after checking their photos or visiting, and the blue tick is **Give Fursday Verified** after a visit; each needs a short note.
 
 ## 28. Hosts and Parents tables
 **Hosts** shows type and area, status, checks (phone, ID, UPI), services and prices, earned (host share after commission), commission now, open requests, last job, joined, Done, Rating, Accepts, Cancels and Flags. **Parents** shows phone verified, pets, bookings, completed, cancelled, booked value, open bookings, last booking and joined. Open a row for contact details, pets, recent bookings and admin history. Buttons: **Message**, **Block / Unblock** (needs a reason; migration 044) and **Delete account** (migration 042; refuses admins, yourself and accounts with live charged bookings). Booking numbers use the latest 500 bookings.
@@ -482,6 +490,8 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-27 | Trust card is named "Checked by Fursday" (not "Trust Passport"); the old "Background checked" line was removed because no such check exists; in-app guides are called "Care guides" and live on Home, Settings and Help, not a fifth tab |
+| 2026-12-27 | Host KYC replaces the typed ID as the go-live gate: ID photo and selfie compared by hand, photos deleted after the decision |
 | 2026-12-16 | Markup pricing: hosts keep exactly what they quote, parents pay +15% on top (built behind an Admin switch, off until migration 062 is run and online payment is live; a promo comes off the parent's total, never the host's price) |
 | 2026-12-15 | Parent Home gets random paw trails walking across the screen (owner picked skin 11 of 14 previews; loading screen unchanged) |
 | 2026-12-16 | Paw trails made fainter and added to the host Jobs screen (forest green there) |

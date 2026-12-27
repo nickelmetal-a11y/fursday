@@ -11,6 +11,9 @@ import { loadSavedAddresses, addressLabelText } from './AddressBook';
 import { HOME_OPTIONS, homeOptionKey, homeSummary, isBoardingHost } from './BoardingHomeEditor';
 import { isSitterAvailable, toISODate } from './AvailabilityCalendar';
 import { SITTER_CARD_SELECT, toSitterCard } from './sitterCard';
+import { matchReasons } from './matching';
+import { useMatchPet } from './useMatchPet';
+import MatchReasons from './ui/MatchReasons';
 import SitterRating from './SitterRating';
 import HostBadges from './HostBadges';
 import { badgeScore } from './hostMilestones';
@@ -70,6 +73,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   const [showFilters, setShowFilters] = useState(false);
   const [availability, setAvailability] = useState([]);
   const [view, setView] = useState('list');
+  const { pets: myPets, pet: matchPet, choose: choosePet } = useMatchPet();
 
   useEffect(() => {
     let cancelled = false;
@@ -208,10 +212,12 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
     ...s,
     paused: s.profile?.is_paused === true,
     busyOnDates: days.length > 0 && !days.every(d => isSitterAvailable(s.profile, availability.filter(r => r.sitter_id === s.id), d)),
+    reasons: matchReasons(matchPet, s),
   }));
   if (effectiveSort === 'distance') filtered.sort((a, b) => (a.distance ?? 1e9) - (b.distance ?? 1e9));
   else if (effectiveSort === 'rating') filtered.sort((a, b) => ((b.rating ?? 0) - (a.rating ?? 0)) || (badgeScore(b.badges) - badgeScore(a.badges)) || (b.reviewCount - a.reviewCount));
   else if (effectiveSort === 'price') filtered.sort((a, b) => a.minPrice - b.minPrice);
+  else if (effectiveSort === 'match') filtered.sort((a, b) => (b.reasons.score - a.reasons.score) || ((b.rating ?? 0) - (a.rating ?? 0)));
   filtered = [...filtered.filter(s => !s.paused && !s.busyOnDates), ...filtered.filter(s => s.paused || s.busyOnDates)];
 
   const languageLabel = (l) => { const key = 'sitterEdit_lang' + l; const v = tr(key); return v === key ? l : v; };
@@ -316,7 +322,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
 
         <div style={{ display:'flex', gap:6, marginBottom:16, alignItems:'center', flexWrap:'wrap' }}>
           <span style={{ fontSize:font.sm, color:color.muted, marginRight:2 }}>{tr('explore_sortLabel')}</span>
-          {[['distance','explore_sortNearest'],['rating','explore_sortTopRated'],['price','explore_sortLowestPrice']].map(([val,labelKey]) => {
+          {[['distance','explore_sortNearest'],['rating','explore_sortTopRated'],['price','explore_sortLowestPrice'], ...(matchPet ? [['match','explore_sortBestMatch']] : [])].map(([val,labelKey]) => {
             const on = effectiveSort === val;
             const off = val === 'distance' && !refPoint;
             return (
@@ -327,6 +333,21 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
             );
           })}
         </div>
+
+        {myPets.length > 1 && (
+          <div style={{ display:'flex', gap:6, marginBottom:16, alignItems:'center', flexWrap:'wrap' }}>
+            <span style={{ fontSize:font.sm, color:color.muted, marginRight:2 }}>{tr('explore_matchingFor')}</span>
+            {myPets.map(p => {
+              const on = matchPet && matchPet.id === p.id;
+              return (
+                <button key={p.id} type="button" onClick={() => choosePet(p.id)} aria-pressed={on}
+                  style={{ minHeight:36, padding:'0 12px', borderRadius:radius.pill, border:`1px solid ${on ? color.navy : color.line}`, background:on ? color.navySoft : color.surface, color:on ? color.navy : color.text, fontSize:font.sm, fontWeight:600, cursor:'pointer', fontFamily:'inherit' }}>
+                  {p.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {refPoint && (
           <button type="button" role="switch" aria-checked={onlyMyArea} onClick={() => setOnlyMyArea(v => !v)}
@@ -415,6 +436,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
                   )}
                 </div>
               </div>
+              <MatchReasons reasons={s.reasons} pet={matchPet} compact />
               {s.bio ? (
                 <div style={{ fontSize:13, color:color.muted, lineHeight:1.5, marginBottom:12 }}>{s.bio.slice(0,100)}{s.bio.length>100?'...':''}</div>
               ) : null}

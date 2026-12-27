@@ -11,6 +11,7 @@ import WalkReportCard from './WalkReportCard';
 import BookingsDashboard from './BookingsDashboard';
 import PromoBanner from './PromoBanner';
 import ReferralScreen from './ReferralScreen';
+import GuidesScreen, { GuidesTeaser } from './GuidesScreen';
 import CareLevel from './ui/CareLevel';
 import ReferCard from './ui/ReferCard';
 import SocialLinks from './ui/SocialLinks';
@@ -110,6 +111,7 @@ export default function App() {
   const [showSitterEdit, setShowSitterEdit] = useState(false);
   const [showSettings, setShowSettings]   = useState(false);
   const [showRefer, setShowRefer]         = useState(false);
+  const [guides, setGuides]               = useState(null);
   const [outsideCity, setOutsideCity]     = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState('');
   const [waitlistSent, setWaitlistSent]   = useState(false);
@@ -153,7 +155,7 @@ export default function App() {
   const { t: tr } = useLanguage();
 
   const goHome = () => { setActiveNav('home'); };
-  const closeTabScreens = () => { setShowBookings(false); setShowExplore(false); setShowUserProfile(false); setShowSettings(false); setShowRefer(false); };
+  const closeTabScreens = () => { setShowBookings(false); setShowExplore(false); setShowUserProfile(false); setShowSettings(false); setShowRefer(false); setGuides(null); };
   // Screens still call onNav with their old ids ('book', 'profile', 'settings').
   const TAB_ALIASES = { book: 'bookings', profile: 'pets', settings: 'account' };
   const goParentTab = (raw) => {
@@ -589,6 +591,8 @@ export default function App() {
   );
 
 
+  if (guides) { navMode = isSitterMode ? 'sitter' : 'parent'; return <GuidesScreen initialSlug={guides.slug} onBack={() => setGuides(null)} />; }
+
   if (isGuest && (showSettings || showUserProfile || showBookings)) {
     navMode = 'parent';
     const tab = showSettings ? 'account' : showUserProfile ? 'pets' : 'bookings';
@@ -828,7 +832,7 @@ export default function App() {
                 <span style={{ display:'flex', alignItems:'center', gap:6, fontSize:14, fontWeight:600, color:color.ink }}>
                   <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</span>
                   {s.fursdayVerified && <VerifiedTick size={15} />}
-                  {s.verified && <Icon name="shield" size={14} color={color.success} title={tr('home_trustVerified')} />}
+                  {s.verified && <Icon name="shield" size={14} color={color.success} title={tr('kyc_verified')} />}
                 </span>
                 <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:12, color:color.muted, marginTop:2 }}>
                   <SitterRating rating={s.rating} count={s.reviewCount} /> · {tr('home_sitterWalks', { n: s.walks })} · {s.price}
@@ -842,6 +846,8 @@ export default function App() {
           </div>
         ))}
       </section>
+
+      <GuidesTeaser onOpen={slug => setGuides({ slug })} onSeeAll={() => setGuides({ slug: null })} />
 
       <div style={{ padding:'20px 16px 8px' }}>
         <button type="button" onClick={() => { if (isGuest) requireSignIn({ type: 'becomeSitter' }); else if (isSitter) { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); } else setShowOnboarding(true); }}

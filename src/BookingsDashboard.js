@@ -12,6 +12,7 @@ import TipSheet from './TipSheet';
 import StayTimeline from './StayTimeline';
 import BookingProgress from './ui/BookingProgress';
 import { AddToCalendar, RefundTimeline } from './ui/BookingExtras';
+import PreStayChecklist from './ui/PreStayChecklist';
 import { RescheduleBlock, NoShowBlock } from './ui/BookingChanges';
 import { moneyLine, moneyInHand, moneyCaptured, needsAdminConfirm, requestCancel, checkPayment, cancelBooking as cancelOnServer, serverUnavailable } from './paymentsClient';
 import { useOnlinePayments } from './onlinePayments';
@@ -463,6 +464,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
                   )}
                 </div>
                 <BookingProgress booking={b} />
+                {b.status === 'confirmed' && !b.start_verified_at && <PreStayChecklist booking={b} hostName={sitterName} />}
                 {['confirmed', 'active'].includes(b.status) && arrivals[b.id] && (
                   <div role="status" style={{ marginTop:10, background:color.successSoft, borderRadius:radius.md, padding:'9px 12px', display:'flex', alignItems:'center', gap:8 }}>
                     <span style={{ width:8, height:8, borderRadius:radius.pill, background:color.success, flexShrink:0 }} />

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './supabase';
 import { useLanguage } from './i18n';
 import HelpScreen from './HelpScreen';
+import GuidesScreen from './GuidesScreen';
 import SosSheet from './SosSheet';
 import ReferralScreen from './ReferralScreen';
 import AppTour from './ui/Tour';
@@ -196,7 +197,8 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
 
   if (screen === 'refer') return <ReferralScreen onBack={() => setScreen(null)} />;
   if (screen === 'blocked') { const B = require('./BlockedPeople').default; return <B onBack={() => setScreen(null)} />; }
-  if (screen === 'help') return <HelpScreen onBack={() => setScreen(null)} city={city} isSitter={!!sitter} />;
+  if (screen === 'guides') return <GuidesScreen onBack={() => setScreen(null)} />;
+  if (screen === 'help') return <HelpScreen onBack={() => setScreen(null)} onOpenGuides={() => setScreen('guides')} city={city} isSitter={!!sitter} />;
   if (screen === 'terms') { const T = require('./TermsAndConditions').default; return <T onBack={() => setScreen(null)} city={city} />; }
   if (screen === 'privacy') { const P = require('./PrivacyPolicy').default; return <P onBack={() => setScreen(null)} city={city} />; }
 
@@ -419,6 +421,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
             <Row icon="sos" label={tr('settings_sos')} onClick={() => setShowSos(true)} sos />
             {tourRole && <Row icon="sparkle" label={tr('tour_settingsRow')} onClick={() => setShowTour(true)} />}
             <Row icon="message" label={tr('settings_help')} onClick={() => setScreen('help')} />
+            <Row icon="bulb" label={tr('guides_title')} onClick={() => setScreen('guides')} />
             <Row icon="shield" label={tr('settings_blockedPeople')} onClick={() => setScreen('blocked')} />
             <Row icon="fileText" label={tr('settings_terms')} onClick={() => setScreen('terms')} />
             <Row icon="shield" label={tr('settings_privacy')} onClick={() => setScreen('privacy')} />

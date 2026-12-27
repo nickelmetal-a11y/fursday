@@ -222,6 +222,13 @@ const defaultRpcs = {
     return u ? [{ phone: u.phone || null, email: u.email || null }] : [];
   },
   // Mirrors 066: only an admin decides; approving marks the host KYC verified, rejecting needs a reason.
+  admin_review_pet: ({ p_id, p_reviewed }) => {
+    const me = currentUser && db.one('users', { id: currentUser.id });
+    if (!me || !me.is_admin) throw new Error('Only admins can review pet profiles');
+    const pet = db.one('pet_profiles', { id: p_id });
+    if (pet) Object.assign(pet, { reviewed_at: p_reviewed ? new Date().toISOString() : null, reviewed_by: p_reviewed ? me.id : null });
+    return null;
+  },
   admin_decide_kyc: ({ p_id, p_approve, p_reason }) => {
     const me = currentUser && db.one('users', { id: currentUser.id });
     if (!me || !me.is_admin) throw new Error('Only admins can decide KYC');

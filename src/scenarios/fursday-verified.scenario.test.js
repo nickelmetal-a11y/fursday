@@ -35,19 +35,20 @@ describe('Fursday Verified: what parents see', () => {
     expect(tick()[0].parentElement.textContent).toContain('Priya Kapoor');
   });
 
-  test('V3: a verified host profile shows the tick and a plain explanation; an unverified one shows neither', async () => {
+  test('V3: a verified host profile shows the tick and a plain explanation; an unverified one shows the visit check as not yet', async () => {
     const verified = toSitterCard({ ...priya(), fursday_verified_at: new Date().toISOString(), users: { name: 'Priya Kapoor' } }, 'Gurgaon');
     const view = render(<SitterProfile sitter={verified} city="Gurgaon" onBack={jest.fn()} onBook={jest.fn()} />);
     await screen.findByText('Priya Kapoor');
     expect(tick().length).toBeGreaterThan(0);
-    expect(screen.getByText(/A Fursday team member has met this host or seen their home in person/)).toBeInTheDocument();
+    expect(screen.getByText(/A team member met the host or saw their home in person/)).toBeInTheDocument();
     view.unmount();
 
     const plain = toSitterCard({ ...priya(), users: { name: 'Priya Kapoor' } }, 'Gurgaon');
     render(<SitterProfile sitter={plain} city="Gurgaon" onBack={jest.fn()} onBook={jest.fn()} />);
     await screen.findByText('Priya Kapoor');
     expect(tick()).toHaveLength(0);
-    expect(screen.queryByText(/A Fursday team member has met this host/)).toBeNull();
+    expect(screen.getByText('Visited by Fursday')).toBeInTheDocument();
+    expect(screen.getAllByText('Not yet').length).toBeGreaterThan(0);
   });
 });
 

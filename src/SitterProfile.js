@@ -10,6 +10,10 @@ import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfil
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import VerifiedTick from './ui/VerifiedTick';
+import CheckedByFursday from './ui/CheckedByFursday';
+import MatchReasons from './ui/MatchReasons';
+import { matchReasons } from './matching';
+import { useMatchPet } from './useMatchPet';
 import HostBadges from './HostBadges';
 import AvailabilityView from './AvailabilityView';
 import { trackEvent } from './growth';
@@ -51,6 +55,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
   const [shareSheet, setShareSheet] = useState(null);
   const [meId, setMeId] = useState(null);
   const [reportSheet, setReportSheet] = useState(null);
+  const { pet: matchPet } = useMatchPet();
   const s = sitter || {};
 
   useEffect(() => {
@@ -238,32 +243,9 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
 
         {s.id && !paused && <AvailabilityView sitterId={s.id} profile={weekly} />}
 
-        {s.fursdayVerified && (
-          <div style={{ ...ui.card, display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-            <VerifiedTick size={28} />
-            <div style={{ minWidth: 0 }}>
-              <h2 style={{ ...ui.sectionTitle, margin: 0 }}>{tr('verified_label')}</h2>
-              <div style={{ fontSize: font.sm, color: color.text, lineHeight: 1.5, marginTop: 4 }}>{tr('verified_explain')}</div>
-            </div>
-          </div>
-        )}
+        <MatchReasons reasons={matchReasons(matchPet, { ...s, provider_type: providerType, home_details: homeDetails, highlights })} pet={matchPet} />
 
-        {s.verified && (
-          <div style={ui.card}>
-            <h2 style={ui.sectionTitle}>{tr('sitterProfile_verifiedTitle')}</h2>
-            {[
-              { icon: 'check', text: tr('sitterProfile_aadhaarVerifiedText') },
-              { icon: 'shield', text: tr('sitterProfile_backgroundCheckedText') },
-            ].map((item, i) => (
-              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
-                <span style={{ width: 28, height: 28, borderRadius: radius.pill, background: color.successSoft, color: color.success, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Icon name={item.icon} size={16} />
-                </span>
-                <span style={{ fontSize: font.md, color: color.text }}>{item.text}</span>
-              </div>
-            ))}
-          </div>
-        )}
+        {s.id && <CheckedByFursday card={{ ...s, provider_type: providerType, homePhotosReviewedAt: s.homePhotosReviewedAt ?? extra?.home_photos_reviewed_at ?? null }} memberSince={s.memberSince ?? extra?.approved_at ?? extra?.created_at} />}
 
         {showHome && (
           <section aria-label={tr('boardingProfile_title')} style={ui.card}>

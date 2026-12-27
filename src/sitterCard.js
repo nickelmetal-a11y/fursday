@@ -1,7 +1,7 @@
 import { translate } from './i18n';
 import { parentRupees, parentPaise, serviceFeeOn } from './serviceFee';
 
-export const SITTER_CARD_SELECT = '*, users(name), sitter_services(service_type, price_paise)';
+export const SITTER_CARD_SELECT = '*, users(name, phone_verified_at), sitter_services(service_type, price_paise)';
 
 // A sitter's rating is only shown once someone has reviewed them. The
 // sitter_profiles defaults (avg_rating 5.00, rating 0) would otherwise show a
@@ -38,6 +38,12 @@ export function toSitterCard(s, city) {
     tags: services.map(sv => sv.service_type),
     verified: s.aadhaar_verified || false,
     fursdayVerified: !!s.fursday_verified_at,
+    fursdayVerifiedAt: s.fursday_verified_at || null,
+    requiresVaccination: !!s.requires_vaccination,
+    kycAt: s.aadhaar_verified_at || null,
+    phoneVerifiedAt: s.users?.phone_verified_at || null,
+    homePhotosReviewedAt: s.home_photos_reviewed_at || null,
+    memberSince: s.approved_at || s.created_at || null,
     emoji: (s.users?.name || 'S')[0].toUpperCase(),
     isTopSitter: s.is_top_sitter || false,
     badges: s.badges || [],

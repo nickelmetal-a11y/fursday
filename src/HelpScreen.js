@@ -12,7 +12,11 @@ const FAQ = [
   { group: 'parent', q: { en: 'How do I get my baby ready for a host?', hi: 'होस्ट के लिए अपने बेबी को कैसे तैयार करें?' },
     a: { en: 'Keep a collar with an ID tag on, leave fresh water out, and tell the host honestly if your baby can be nervous or aggressive (you confirm this when booking). Mention any medicines in the booking notes, and share the 4-digit start code only when the host is at your door.', hi: 'पहचान टैग वाला पट्टा पहनाकर रखें, ताज़ा पानी रखें, और अगर आपका बेबी घबराता या आक्रामक हो सकता है तो होस्ट को सच बताएँ (बुकिंग के समय आप इसकी पुष्टि करते हैं)। कोई दवा हो तो बुकिंग नोट्स में लिखें, और 4 अंकों का स्टार्ट कोड तभी बताएँ जब होस्ट आपके दरवाज़े पर हो।' } },
   { group: 'parent', q: { en: 'How are hosts verified?', hi: 'होस्ट का सत्यापन कैसे होता है?' },
-    a: { en: 'Every host completes KYC before going live: an ID document (PAN, driving licence or voter ID) plus a photo of it and a selfie, which a Fursday team member compares by hand. A KYC verified badge on a profile means that check was done. The photos are deleted after the decision. Reviews come only from parents who completed a booking.', hi: 'हर होस्ट लाइव होने से पहले केवाईसी पूरा करता है: पहचान पत्र (पैन, ड्राइविंग लाइसेंस या वोटर आईडी), उसकी फ़ोटो और एक सेल्फ़ी, जिसे Fursday टीम का सदस्य हाथ से मिलाता है। प्रोफ़ाइल पर "केवाईसी सत्यापित" बैज का मतलब है कि यह जाँच हो चुकी है। फ़ैसले के बाद फ़ोटो मिटा दी जाती हैं। रिव्यू केवल उन्हीं माता-पिता के होते हैं जिन्होंने बुकिंग पूरी की।' } },
+    a: { en: 'Every host completes KYC before going live: an ID document (PAN, driving licence or voter ID) plus a photo of it and a selfie, which a Fursday team member compares by hand. The photos are deleted after the decision. Every profile has a "Checked by Fursday" card that lists what is done (KYC, phone, home photos for boarding hosts, a visit by our team) and says "Not yet" for anything that is not. A blue tick means a team member met the host or saw their home in person. Reviews come only from parents who completed a booking.', hi: 'हर होस्ट लाइव होने से पहले केवाईसी पूरा करता है: पहचान पत्र (पैन, ड्राइविंग लाइसेंस या वोटर आईडी), उसकी फ़ोटो और एक सेल्फ़ी, जिसे Fursday टीम का सदस्य हाथ से मिलाता है। फ़ैसले के बाद फ़ोटो मिटा दी जाती हैं। हर प्रोफ़ाइल पर "Fursday की जाँच" कार्ड होता है, जो बताता है कि क्या पूरा हुआ है (केवाईसी, फ़ोन, बोर्डिंग होस्ट के घर की फ़ोटो, हमारी टीम की मुलाक़ात) और जो बाकी है उसके आगे "अभी नहीं" लिखा होता है। नीले टिक का मतलब है कि टीम का कोई सदस्य होस्ट से मिला है या उनका घर देखा है। रिव्यू केवल उन्हीं माता-पिता के होते हैं जिन्होंने बुकिंग पूरी की।' } },
+  { group: 'parent', q: { en: 'Is the price fair?', hi: 'क्या कीमत सही है?' },
+    a: { en: 'Each host sets their own price and you see it before you book. The price on a card or profile is what you pay for that service; nothing is added at checkout. Weekends, holidays, more than one pet and long stays can change it, and the review screen shows the exact total before you pay. Use "Lowest price" in Explore to compare.', hi: 'हर होस्ट अपनी कीमत खुद तय करता है और बुकिंग से पहले आपको दिख जाती है। कार्ड या प्रोफ़ाइल पर दिखी कीमत ही उस सेवा के लिए आप देते हैं; चेकआउट पर कुछ नहीं जुड़ता। वीकेंड, छुट्टी, एक से ज़्यादा बेबी और लंबे ठहराव पर कीमत बदल सकती है, और भुगतान से पहले रिव्यू स्क्रीन पर पूरी रकम दिखती है। तुलना के लिए Explore में "सबसे कम कीमत" चुनें।' } },
+  { group: 'parent', q: { en: 'What happens after I report someone?', hi: 'किसी की शिकायत करने के बाद क्या होता है?' },
+    a: { en: 'Every report goes to the Fursday safety team. We read it and reply within 72 hours. Depending on what we find, we can warn, pause or remove a host. You can also block the person straight away, so they cannot message or book you.', hi: 'हर शिकायत Fursday की सुरक्षा टीम तक पहुँचती है। हम उसे पढ़ते हैं और 72 घंटे में जवाब देते हैं। जो मिलता है उसके हिसाब से हम होस्ट को चेतावनी दे सकते हैं, रोक सकते हैं या हटा सकते हैं। आप उस व्यक्ति को तुरंत ब्लॉक भी कर सकते हैं, फिर वे आपको मैसेज या बुक नहीं कर पाएँगे।' } },
   { group: 'parent', q: { en: 'What is the refund policy if I cancel?', hi: 'रद्द करने पर रिफ़ंड नीति क्या है?' },
     a: { en: '72 hours or more before the service: 100% refund. 24 to 72 hours before: 75%. Less than 24 hours: no refund. If the host cancels, you always get 100% back. Refunds on online payments reach you in 5 to 7 working days. If you paid your host directly, you and the host settle the refund between you using the same percentages, and we help if you ask.', hi: 'सेवा से 72 घंटे या उससे पहले: 100% रिफ़ंड। 24 से 72 घंटे पहले: 75%। 24 घंटे से कम: कोई रिफ़ंड नहीं। अगर होस्ट रद्द करता है, तो आपको हमेशा 100% वापस मिलता है। ऑनलाइन भुगतान का रिफ़ंड 5 से 7 कार्यदिवस में आता है। अगर आपने होस्ट को सीधे भुगतान किया है, तो रिफ़ंड आप और होस्ट इन्हीं प्रतिशतों से आपस में तय करते हैं, और कहने पर हम मदद करते हैं।' } },
   { group: 'parent', q: { en: 'I paid online. Where is my money?', hi: 'मैंने ऑनलाइन भुगतान किया। मेरा पैसा कहाँ है?' },
@@ -53,8 +57,8 @@ const GROUPS = [
   { id: 'account', label: { en: 'Account', hi: 'खाता' } },
 ];
 
-export default function HelpScreen({ onBack, city, isSitter }) {
-  const { lang } = useLanguage();
+export default function HelpScreen({ onBack, onOpenGuides, city, isSitter }) {
+  const { lang, t: tr } = useLanguage();
   const L = (o) => o[lang] || o.en;
   const { whatsapp, phone } = useSupportContact();
   const [query, setQuery] = useState('');
@@ -106,6 +110,14 @@ export default function HelpScreen({ onBack, city, isSitter }) {
           </div>
           <div style={{ fontSize: font.sm, color: color.muted, marginTop: 8, lineHeight: 1.5 }}>{hi ? 'हम आमतौर पर 24 घंटे में जवाब देते हैं। आपात स्थिति में Settings में SOS दबाएँ।' : 'We usually reply within 24 hours. In an emergency, use SOS in Settings.'}</div>
         </div>
+
+        {onOpenGuides && !query && (
+          <button type="button" onClick={onOpenGuides} style={{ ...ui.card, display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: font.family, minHeight: 56 }}>
+            <span style={{ ...ui.iconTile, flexShrink: 0 }}><Icon name="bulb" size={20} /></span>
+            <span style={{ flex: 1, fontSize: font.md, fontWeight: 600, color: color.ink }}>{tr('guides_helpLink')}</span>
+            <Icon name="chevronRight" size={18} color={color.muted} />
+          </button>
+        )}
 
         <div>
           {!query && (

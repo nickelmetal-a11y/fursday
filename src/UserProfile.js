@@ -4,6 +4,7 @@ import { useSupportContact, openWhatsAppSupport } from './supportContact';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui, navPadding } from './theme';
 import Icon from './ui/Icon';
+import PetReviewBadge from './ui/PetReviewBadge';
 
 export default function UserProfile({ onBack, city, onAddPet, onEditPet, onSignOut, onNav }) {
   const { t: tr } = useLanguage();
@@ -118,12 +119,11 @@ export default function UserProfile({ onBack, city, onAddPet, onEditPet, onSignO
                     <div style={{ fontSize:font.sm, color:color.muted, marginTop:2 }}>
                       {[pet.breed, pet.age_years ? pet.age_years + ' ' + tr('profile_yearsUnit') : null, pet.weight_kg ? pet.weight_kg + ' ' + tr('profile_weightUnit') : null].filter(Boolean).join(' · ')}
                     </div>
-                    {(pet.vaccinated === 'yes' || pet.gender) && (
-                      <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
-                        {pet.vaccinated === 'yes' && <span style={ui.badge('success')}>{tr('profile_vaccinatedBadge')}</span>}
-                        {pet.gender && <span style={{ ...ui.badge(), background:color.navySoft, color:color.navy }}>{pet.gender === 'male' ? tr('profile_genderMale') : pet.gender === 'female' ? tr('profile_genderFemale') : pet.gender}</span>}
-                      </div>
-                    )}
+                    <div style={{ display:'flex', gap:6, marginTop:6, flexWrap:'wrap' }}>
+                      <PetReviewBadge pet={pet} />
+                      {pet.vaccinated === 'yes' && <span style={ui.badge('success')}>{tr('profile_vaccinatedBadge')}</span>}
+                      {pet.gender && <span style={{ ...ui.badge(), background:color.navySoft, color:color.navy }}>{pet.gender === 'male' ? tr('profile_genderMale') : pet.gender === 'female' ? tr('profile_genderFemale') : pet.gender}</span>}
+                    </div>
                   </div>
                   <button type="button" aria-label={tr('profile_editPetAria', { name: pet.name })} onClick={() => onEditPet && onEditPet(pet)}
                     style={{ width:44, height:44, borderRadius:radius.md, border:`1px solid ${color.line}`, padding:0, background:color.surface, color:color.navy, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', flexShrink:0 }}>

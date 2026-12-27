@@ -4,6 +4,7 @@ import { choosePhoto } from './photoPicker';
 import { useLanguage } from './i18n';
 import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
+import PetReviewBadge from './ui/PetReviewBadge';
 import { writeWithFallback } from './schemaFallback';
 
 // Health columns from migration 038; dropped from the save until it runs.
@@ -37,6 +38,7 @@ export default function PetProfile({ onBack, city, onSave, petId }) {
   const { t: tr } = useLanguage();
   const [step, setStep] = useState(0);
   const [photos, setPhotos] = useState([]);
+  const [reviewedAt, setReviewedAt] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef(null);
@@ -65,6 +67,7 @@ export default function PetProfile({ onBack, city, onSave, petId }) {
             vetName: data.vet_name || '', vetPhone: data.vet_phone || '', feeding: data.feeding_notes || '', medication: data.medication_notes || '', vetConsent: !!data.emergency_vet_consent,
           });
           if (data.photo_url) setPhotos([data.photo_url]);
+          setReviewedAt(data.reviewed_at || null);
         }
       };
       loadPet();
@@ -297,6 +300,12 @@ export default function PetProfile({ onBack, city, onSave, petId }) {
         {step === 2 && (
           <div style={{ ...ui.card, marginBottom:16 }}>
             <h2 style={{ ...ui.sectionTitle, display:'flex', alignItems:'center', gap:8 }}><Icon name="stethoscope" size={18} color={color.navy} />{tr('pet_healthHeading')}</h2>
+            {petId && (
+              <div style={{ marginBottom:12 }}>
+                <PetReviewBadge pet={{ reviewed_at: reviewedAt }} />
+                <div style={{ fontSize:font.sm, color:color.muted, marginTop:6, lineHeight:1.5 }}>{tr('pet_reviewNote')}</div>
+              </div>
+            )}
 
             <div style={fieldLabel}>{tr('pet_vaccineCertLabel')}</div>
             <div style={{ fontSize:font.sm, color:color.muted, marginBottom:8 }}>{tr('pet_vaccineCertHint')}</div>

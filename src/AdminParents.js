@@ -15,6 +15,7 @@ const FILTERS = [
   { id: 'new', label: 'No bookings yet' },
   { id: 'upcoming', label: 'Has open bookings' },
   { id: 'blocked', label: 'Blocked' },
+  { id: 'pets', label: 'Pets to review' },
 ];
 
 // Pet parents: everyone who is not a host. Hosts and parents use the same shape: a table for scanning
@@ -45,6 +46,13 @@ export default function AdminParents({ users = [], sitters = [], bookings = [], 
   };
   useEffect(() => { load(); }, []);
 
+  const reviewPet = async (pet, reviewed) => {
+    const { error } = await supabase.rpc('admin_review_pet', { p_id: pet.id, p_reviewed: reviewed });
+    if (error) { setMsg({ error: true, text: /admin_review_pet|reviewed_at/.test(error.message || '') ? 'Run migration 067 (Checked by Fursday) first, then try again.' : 'Could not save: ' + error.message }); return; }
+    setMsg({ error: false, text: reviewed ? pet.name + ' marked as reviewed ✓' : 'Review mark removed from ' + pet.name });
+    load();
+  };
+
   const deleter = useAccountDelete({ onMessage: (text, isError) => setMsg(text ? { error: !!isError, text } : null), onDone: () => { setOpenId(null); onChanged && onChanged(); } });
 
   const stats = useMemo(() => Object.fromEntries(parents.map(u => [u.id, parentStats(u.id, bookings)])), [parents, bookings]);
@@ -55,6 +63,7 @@ export default function AdminParents({ users = [], sitters = [], bookings = [], 
     if (filter === 'new' && stats[u.id].total > 0) return false;
     if (filter === 'upcoming' && stats[u.id].upcoming === 0) return false;
     if (filter === 'blocked' && !flags.byId[u.id]?.is_blocked) return false;
+    if (filter === 'pets' && !petsOf(u.id).some(p => !p.reviewed_at)) return false;
     return !q || (u.name || '').toLowerCase().includes(q) || petsOf(u.id).some(p => (p.name || '').toLowerCase().includes(q));
   });
   const paged = usePaged(filtered, 25, [q, filter, city].join('|'));
@@ -127,7 +136,7 @@ export default function AdminParents({ users = [], sitters = [], bookings = [], 
           <LoadMore paged={paged} total={filtered.length} />
         </>}
 
-      {open && <ParentDrawer user={open} cityName={cityName(open.city_id)} pets={petsOf(open.id)} stats={stats[open.id]} flag={flags.byId[open.id]}
+      {open && <ParentDrawer user={open} cityName={cityName(open.city_id)} pets={petsOf(open.id)} onReviewPet={reviewPet} stats={stats[open.id]} flag={flags.byId[open.id]}
         bookings={bookings.filter(b => b.pet_parent_id === open.id)} onMessage={onMessage}
         onBlock={() => { setBlockReason(''); setBlockDialog({ kind: 'block', user: open }); }} onUnblock={() => setBlockDialog({ kind: 'unblock', user: open })}
         onDelete={() => deleter.start([open], 'Delete ' + (open.name || 'this account') + '?')} onClose={() => setOpenId(null)} />}
@@ -147,7 +156,7 @@ export default function AdminParents({ users = [], sitters = [], bookings = [], 
   );
 }
 
-function ParentDrawer({ user: u, cityName, pets, stats, flag, bookings, onMessage, onBlock, onUnblock, onDelete, onClose }) {
+function ParentDrawer({ user: u, cityName, pets, onReviewPet, stats, flag, bookings, onMessage, onBlock, onUnblock, onDelete, onClose }) {
   const [contact, setContact] = useState(null);
   const [history, setHistory] = useState(null);
   useEffect(() => {
@@ -199,7 +208,16 @@ function ParentDrawer({ user: u, cityName, pets, stats, flag, bookings, onMessag
         <SectionHeader title={'Pets (' + pets.length + ')'} />
         {pets.length === 0 ? <div style={A.muted}>No pets added yet.</div> : pets.map((p, i) => (
           <div key={p.id} style={{ padding: '8px 0', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
-            <div style={{ fontSize: font.md, fontWeight: 600 }}>{p.name}{p.breed ? ' · ' + p.breed : ''}</div>
+            <div style={{ ...A.row(8), justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+              <div style={{ fontSize: font.md, fontWeight: 600, minWidth: 0 }}>{p.name}{p.breed ? ' · ' + p.breed : ''}</div>
+              <div style={{ ...A.row(8), flexWrap: 'nowrap' }}>
+                {p.reviewed_at ? <Badge tone="success" icon="check">Reviewed {fmtDate(p.reviewed_at)}</Badge> : <Badge tone="warning" icon="clock">To review</Badge>}
+                <button onClick={() => onReviewPet(p, !p.reviewed_at)} style={A.small} aria-label={(p.reviewed_at ? 'Remove review from ' : 'Mark reviewed ') + p.name}>{p.reviewed_at ? 'Remove' : 'Mark reviewed'}</button>
+              </div>
+            </div>
+            {p.vaccination_cert_url
+              ? <div style={{ fontSize: font.sm, marginTop: 2 }}><a href={p.vaccination_cert_url} target="_blank" rel="noreferrer" style={{ color: color.navy, fontWeight: 600 }}>Open vaccination record</a>{p.vaccinated_until ? <span style={A.muted}> · valid until {fmtDate(p.vaccinated_until)}</span> : null}</div>
+              : <div style={{ ...A.muted, marginTop: 2 }}>No vaccination record uploaded</div>}
             <div style={A.muted}>
               {[p.age_years != null ? p.age_years + ' yrs' : null, p.weight_kg ? p.weight_kg + ' kg' : null, p.gender,
                 p.vaccinated ? 'Vaccinated: ' + humanize(String(p.vaccinated)) : null,

@@ -4,7 +4,7 @@ import { color, font, radius, ui } from './theme';
 import Icon from './ui/Icon';
 import { sitterScorecard } from './adminInsights';
 import { foundingConfig, foundingEnded, foundingPlan, foundingSummary, nextFoundingTier } from './foundingTiers';
-import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled, logHostVerified } from './auditService';
+import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled, logHostVerified, logHomePhotosReviewed } from './auditService';
 import VerifiedTick from './ui/VerifiedTick';
 import KycReview from './AdminKyc';
 import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
@@ -189,6 +189,20 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
+  // Boarding hosts: the team has looked at the photos of the home. Only the date is public.
+  const toggleHomePhotos = async (id, current) => {
+    const note = (window.prompt(current
+      ? 'Why is the home photos check being removed? (kept in the admin history)'
+      : 'What did you check in the home photos? For example: "6 clear photos, balcony is fenced, matches the description" (kept in the admin history)') || '').trim();
+    if (note.length < 10) { if (note) showMsg('Please write at least 10 characters so the history is useful.', 'error'); return; }
+    const user = await currentAdmin();
+    const { error } = await saveHost(id, { home_photos_reviewed_at: current ? null : new Date().toISOString() });
+    if (error) { showMsg(/home_photos_reviewed_at/.test(error.message || '') ? 'Run migration 067 (Checked by Fursday) first, then try again.' : 'Could not update: ' + error.message, 'error'); return; }
+    if (user) await logHomePhotosReviewed(user.id, id, !current, note);
+    showMsg(current ? 'Home photos check removed' : 'Home photos marked as reviewed ✓');
+    reload();
+  };
+
   // Granting picks the first batch with a free slot and copies its rate and end date onto the host.
   const toggleFounding = async (id, current) => {
     let patch = { is_founding_sitter: false, founding_tier: null, founding_pct: null, founding_until: null };
@@ -210,7 +224,7 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     reload();
   };
 
-  return { approve, requestChanges, reject, suspend, reinstate, toggleTop, toggleFounding, toggleVerified, showMsg, reload };
+  return { approve, requestChanges, reject, suspend, reinstate, toggleTop, toggleFounding, toggleVerified, toggleHomePhotos, showMsg, reload };
 }
 
 const Avatar = ({ sitter, size = 48 }) => (sitter.profile_photo_url
@@ -442,7 +456,7 @@ export default function SitterDirectory({ sitters, bookings, actions, onMessage 
   );
 }
 
-const AUDIT_LABELS = { approve_sitter: 'Approved', reject_sitter: 'Rejected', suspend_sitter: 'Suspended', reinstate_sitter: 'Reinstated', toggle_top_sitter: 'Top Host badge changed', grant_fursday_verified: 'Fursday Verified given', remove_fursday_verified: 'Fursday Verified removed', request_sitter_changes: 'Sent back for changes' };
+const AUDIT_LABELS = { approve_sitter: 'Approved', reject_sitter: 'Rejected', suspend_sitter: 'Suspended', reinstate_sitter: 'Reinstated', toggle_top_sitter: 'Top Host badge changed', grant_fursday_verified: 'Fursday Verified given', remove_fursday_verified: 'Fursday Verified removed', review_home_photos: 'Home photos reviewed', remove_home_photos_review: 'Home photos check removed', request_sitter_changes: 'Sent back for changes' };
 
 function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookings, actions, foundingFull, onSuspendOrReinstate, onDelete, onMessage, onClose }) {
   const [history, setHistory] = useState(null);
@@ -470,6 +484,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
             {s.is_founding_sitter && <Badge tone="navy" icon="award">{foundingBadgeText(s)}</Badge>}
             {s.aadhaar_verified && <Badge tone="success" icon="shield">KYC verified</Badge>}
             {s.fursday_verified_at && <Badge tone="navy" icon="check">Fursday Verified {fmtDate(s.fursday_verified_at)}</Badge>}
+            {s.home_photos_reviewed_at && <Badge tone="success" icon="home">Home photos reviewed {fmtDate(s.home_photos_reviewed_at)}</Badge>}
             <PhoneBadge verifiedAt={phoneVerifiedAt} />
           </div>
           {s.headline && <div style={{ fontSize: font.md, color: color.text }}>{s.headline}</div>}
@@ -496,6 +511,11 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
         {s.status === 'active' && (
           <button onClick={() => actions.toggleVerified(s.id, !!s.fursday_verified_at)} style={A.small}>
             <Icon name="check" size={14} />{s.fursday_verified_at ? 'Remove Fursday Verified' : 'Give Fursday Verified'}
+          </button>
+        )}
+        {s.status === 'active' && (s.provider_type === 'boarding' || s.provider_type === 'both') && (
+          <button onClick={() => actions.toggleHomePhotos(s.id, !!s.home_photos_reviewed_at)} style={A.small}>
+            <Icon name="home" size={14} />{s.home_photos_reviewed_at ? 'Remove home photos check' : 'Mark home photos reviewed'}
           </button>
         )}
         {onMessage && <button onClick={onMessage} style={A.small}><Icon name="send" size={14} />Message</button>}
