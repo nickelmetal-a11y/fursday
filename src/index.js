@@ -14,6 +14,11 @@ if (process.env.REACT_APP_TARGET === 'admin') {
     window.location.replace(process.env.REACT_APP_ADMIN_URL || 'https://fursday-admin.vercel.app');
   }
   Root = require('./App').default;
+  // Offline page only (public/sw.js). Skipped in the native shells and on localhost.
+  const web = window.location.protocol === 'https:' && window.location.hostname !== 'localhost' && !(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (web && 'serviceWorker' in navigator) {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  }
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
