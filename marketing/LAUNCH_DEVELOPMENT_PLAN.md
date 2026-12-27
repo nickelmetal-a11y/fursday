@@ -60,3 +60,12 @@ Surge or demand pricing, insurance claims, store submission (web launch first), 
 2. Days 1 to 3: B1, B2, B3 (with 067), then B4 to B7.
 3. Day 4 to 5: full rehearsal on two phones (host signs up, KYC, approved; parent books, pays, completes), fix what breaks.
 4. Then the invite-only Gurgaon launch from `LAUNCH_PLAN.md` (gates G1 to G3).
+
+## 6. UI direction taken from the PawSure screenshots (read 2026-12-27)
+What makes their screens feel professional, and how Fursday does it in its own colours (navy and cream for parents, forest green and sage for hosts, tokens from `src/theme.js`, rules in `src/ui/DESIGN.md`, no emoji icons):
+- **Editorial headlines**: a serif display face with one italic accent word ("Matched to *your pet*"). Add one serif face for page titles and hero lines only; body text stays as it is.
+- **Example cards before words**: the tour and empty states show a mock card (a named pet, a named host, the reasons) instead of an icon and a paragraph. We do this in B2, B3 and B6.
+- **Chip rows**: small rounded chips with a tiny icon for personality, health and host checks. Reuse them for the Trust Passport (B1) and match reasons (B2).
+- **Status stamps**: "Approved", "Under review, live within 24 h". Use the same idea for host KYC and pet review.
+- **One soft gradient hero card** per key screen, everything else flat and quiet.
+- Do not copy their purple, their wording or their screenshots. The screenshots stay internal in `marketing/pawsure-screenshots/` and must never go on a public page.
