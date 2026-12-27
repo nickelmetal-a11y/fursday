@@ -90,7 +90,7 @@ describe('sitter profile', () => {
     expect(screen.queryByText('0% (Founding Host)')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Public/ }));
     expect(screen.getByText('Founding Host')).toBeInTheDocument();
-    expect(screen.getByText('ID checked')).toBeInTheDocument();
+    expect(screen.getByText('KYC verified')).toBeInTheDocument();
   });
 
   test('a sitter under review sees the status and what is missing', async () => {

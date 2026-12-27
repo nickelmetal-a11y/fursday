@@ -221,6 +221,17 @@ const defaultRpcs = {
     const u = db.one('users', { id: target_id });
     return u ? [{ phone: u.phone || null, email: u.email || null }] : [];
   },
+  // Mirrors 066: only an admin decides; approving marks the host KYC verified, rejecting needs a reason.
+  admin_decide_kyc: ({ p_id, p_approve, p_reason }) => {
+    const me = currentUser && db.one('users', { id: currentUser.id });
+    if (!me || !me.is_admin) throw new Error('Only admins can decide KYC');
+    if (!p_approve && String(p_reason || '').trim().length < 10) throw new Error('Give the host a reason of at least 10 characters');
+    const r = db.one('host_kyc', { id: p_id });
+    if (!r || r.status !== 'submitted') throw new Error('This KYC submission is not waiting for a decision');
+    Object.assign(r, { status: p_approve ? 'approved' : 'rejected', reason: p_approve ? null : String(p_reason).trim(), decided_at: new Date().toISOString(), decided_by: me.id });
+    if (p_approve) { const sp = db.one('sitter_profiles', { user_id: r.host_user_id }); if (sp) Object.assign(sp, { aadhaar_verified: true, aadhaar_verified_at: new Date().toISOString() }); }
+    return r;
+  },
   // Mirrors 065: only a blank is filled, tags are cleaned to [a-z0-9_.-] and cut to 60 / 40 characters.
   record_signup_source: ({ p_src, p_heard }) => {
     const u = currentUser && db.one('users', { id: currentUser.id });
@@ -323,6 +334,8 @@ export const supabase = {
   storage: {
     from: (bucket) => ({
       upload: (path) => { db.insert('_storage', { bucket, path }); return Promise.resolve({ data: { path }, error: null }); },
+      createSignedUrl: (path) => Promise.resolve(db.one('_storage', { bucket, path }) ? { data: { signedUrl: 'https://storage.test/signed/' + bucket + '/' + path }, error: null } : { data: null, error: { message: 'Object not found' } }),
+      remove: (paths) => { (paths || []).forEach(path => { const o = db.one('_storage', { bucket, path }); if (o) db.table('_storage').splice(db.table('_storage').indexOf(o), 1); }); return Promise.resolve({ data: paths, error: null }); },
       getPublicUrl: (path) => ({ data: { publicUrl: 'https://storage.test/' + bucket + '/' + path } }),
     }),
   },

@@ -74,7 +74,7 @@ const pages = {
 <h2>How it works</h2>
 <p>A pet parent finds a host, sends a booking request and agrees the details. The host accepts or declines. For a walk, the pet parent gives the host a 4-digit code to start the job, and the host sends a photo report when it is done.</p>
 <h2>Who the hosts are</h2>
-<p>Every host applies through the app. Our team reviews each application and approves a host only when the profile is complete, with a phone number, an ID document (PAN, driving licence or voter ID) and payout details on file. Hosts can be paused or removed. Pet parents can rate and review every completed job.</p>
+<p>Every host applies through the app. Our team reviews each application and approves a host only when the profile is complete, with a phone number, an ID document (PAN, driving licence or voter ID), a KYC check (a photo of the ID and a selfie, compared by hand by our team and then deleted) and payout details on file. Hosts can be paused or removed. Pet parents can rate and review every completed job.</p>
 <h2>Safety and support</h2>
 <p>The app has an SOS button, a support line and a dispute process. Our cancellation and refund rules are published on the <a href="/refund">Refund and Cancellation</a> page.</p>
 <h2>How Fursday earns</h2>
@@ -96,7 +96,7 @@ const pages = {
 <h2>Cannot open the app?</h2>
 <p>Email <a href="mailto:support@fursday.in">support@fursday.in</a> from the email address you use on Fursday, with the subject line "Delete my account". We will confirm it is you and start the deletion.</p>
 <h2>What we delete</h2>
-<p>Within 30 days we delete your profile, pet profiles, photos, saved addresses, chat messages and notification settings. Hosts' ID details (document type and last four characters) and bank or UPI details are deleted too.</p>
+<p>Within 30 days we delete your profile, pet profiles, photos, saved addresses, chat messages and notification settings. Hosts' ID details (document type and last four characters), any KYC photos still held and bank or UPI details are deleted too.</p>
 <h2>What we keep, and why</h2>
 <p>Payment, refund and payout records are kept for the period the tax and accounting laws require. Records of reports about unsafe behaviour are kept so that a banned person cannot simply return. We keep these only for those purposes.</p>
 <h2>Before you delete</h2>

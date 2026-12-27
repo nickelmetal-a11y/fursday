@@ -12,6 +12,7 @@ import BoardingHomeEditor, { PROVIDER_TYPES, MAX_GUEST_DOGS } from './BoardingHo
 import { compressImage } from './compressImage';
 import { nearestLocality } from './geo';
 import HostIdField from './HostIdField';
+import KycUpload from './KycUpload';
 import { useServiceFee } from './serviceFee';
 import { idLast4, idOnFile, isValidId } from './hostId';
 
@@ -988,6 +989,9 @@ export default function SitterOnboarding({ onDone, city }) {
           <div style={{ color: color.muted, fontSize: font.sm }}>{tr('sitterOnboarding_phoneWhenApproved', { phone })}</div>
         </div>
         <Icon name="check" size={20} color={color.success} style={{ marginLeft: 'auto' }} />
+      </div>
+      <div style={{ width: '100%', textAlign: 'left' }}>
+        <KycUpload profile={idNumber && isValidId(idType, idNumber) ? { id_type: idType, id_last4: idLast4(idNumber) } : idSaved ? { id_type: idSaved.type, id_last4: idSaved.last4 } : null} />
       </div>
       <button onClick={() => { if(window.confirm) { onDone('sitter'); } else { onDone(); } }}
         style={{ ...ui.primaryButton, width: '100%' }}>

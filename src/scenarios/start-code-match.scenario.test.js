@@ -43,23 +43,23 @@ describe('Parent code card matches the booked service', () => {
     expect(within(card).queryByText(service === 'walk30' ? /for the visit|start the stay/ : /to start the walk/)).toBeNull();
   });
 
-  test('C2: the card shows the host\'s photo, name and "ID reviewed" so the parent can check who arrives', async () => {
+  test('C2: the card shows the host\'s photo, name and "KYC verified" so the parent can check who arrives', async () => {
     const code = await openParentBookings('walk30');
     const card = code.parentElement;
     expect(within(card).getByAltText('Photo of Priya Kapoor')).toHaveAttribute('src', 'https://storage.test/p.jpg');
     expect(within(card).getByText('Priya Kapoor')).toBeInTheDocument();
-    expect(within(card).getByText('ID reviewed by Fursday')).toBeInTheDocument();
+    expect(within(card).getByText('KYC verified by Fursday')).toBeInTheDocument();
     expect(within(card).getByText('Check that this is Priya Kapoor before you share the code.')).toBeInTheDocument();
   });
 
-  test('C3: a host without a photo or an approved ID shows an initial and "ID not reviewed yet", never a false claim', async () => {
+  test('C3: a host without a photo or an approved ID shows an initial and "KYC not completed yet", never a false claim', async () => {
     Object.assign(db.one('sitter_profiles', { id: IDS.priya }), { profile_photo_url: null, aadhaar_verified: false });
     const code = await openParentBookings('walk30');
     const card = code.parentElement;
     expect(within(card).queryByRole('img')).toBeNull();
     expect(within(card).getByText('P')).toBeInTheDocument();
-    expect(within(card).getByText('ID not reviewed yet')).toBeInTheDocument();
-    expect(within(card).queryByText('ID reviewed by Fursday')).toBeNull();
+    expect(within(card).getByText('KYC not completed yet')).toBeInTheDocument();
+    expect(within(card).queryByText('KYC verified by Fursday')).toBeNull();
   });
 });
 

@@ -429,7 +429,7 @@ export default function App() {
       if (!b?.sitter_profiles?.id) { goParentTab('bookings'); return; }
       setSelectedSitter({ id: b.sitter_profiles.id, name: b.sitter_profiles.users?.name || tr('bookings_sitterFallback'), area: city }); setRepeatBookingData(b); setShowBooking(true);
     });
-    if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved') return isSitter ? openSitter('profile') : null;
+    if (n.type === 'sitter_needs_changes' || n.type === 'sitter_approved' || n.type === 'kyc_approved' || n.type === 'kyc_rejected') return isSitter ? openSitter('profile') : null;
     if (n.type === 'conversation_message') return sitterSide ? openSitter('messages') : null;
     if (n.type === 'broadcast_offer') return openParent(() => { closeTabScreens(); setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); });
     if (BOOKING_NOTIFICATIONS.includes(n.type)) return sitterSide ? openSitter('jobs', n.type === 'booking_request' || n.type === 'broadcast_chosen' ? 'new' : null) : openParent(() => goParentTab('bookings'));

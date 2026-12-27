@@ -761,6 +761,17 @@ Owner: "give option to all to either login via password or OTP". The emailed cod
 
 ---
 
+## 🪪 HOST KYC + LAUNCH DEVELOPMENT PLAN (2026-12-27; migration `066_host_kyc.sql` WRITTEN, NOT YET RUN; next number is 067)
+Owner: "rename verification as KYC, put that process in place". **"KYC verified" now means an admin compared a photo of the ID and a selfie by hand** (not a government-database check). The column names stay `aadhaar_verified` / `aadhaar_verified_at`.
+- **Flow:** host types the ID (type + last 4, as before), then in Edit Profile or the last signup screen adds an ID photo and a selfie (`src/KycUpload.js`, private storage bucket `kyc`, row in `host_kyc`). Admin, Hosts, host drawer (or Pending card) shows **Review KYC** (`src/AdminKyc.js`): photos open through 60-second signed links, four checks (name matches, face matches, ID not expired and not a screen photo, type and last 4 match), then **Approve KYC** or **Ask for another try** (reason of at least 10 characters, shown to the host). The RPC `admin_decide_kyc` sets the host verified, then the photos are deleted from storage and the paths nulled (`files_removed_at`). Audit rows `kyc_approved` / `kyc_rejected`; the host gets `kyc_approved` / `kyc_rejected` notifications (both emailed).
+- **Checklist:** `kyc` is a new REQUIRED item in `hostChecklist`, so Approve (go live) stays disabled until KYC is approved. Admin **Approve no longer sets `aadhaar_verified`**; only the KYC decision does. Hosts table shows a KYC tick; badge text reads "KYC verified" (EN/HI) on the host profile, cards, bookings (start-code card) and Settings.
+- **Migration 066 also resets `aadhaar_verified` to false for every host** (the old flag only meant "ID number typed"), so existing hosts must pass KYC. **Run 066 BEFORE deploying this code** or nobody can upload.
+- **Wording:** Terms 6, Privacy, Help FAQ, onboarding text, public /terms /privacy /about /delete-account rebuilt (photos kept only until the decision, only admins can open them). **Neha Pathak should review.**
+- **Tests:** `src/scenarios/host-kyc.scenario.test.js` (K1 to K7); older suites updated for the new required item. Full suite 1090/1090 plus build clean at the time of writing.
+- **Launch development plan:** `marketing/LAUNCH_DEVELOPMENT_PLAN.md` (written from the Mac session's `marketing/PAWSURE_COMPETITIVE_ANALYSIS.md`): Wave B before launch = Trust Passport, "Why this host fits" reasons (no migration), pet profile review status, pre-stay checklist, visitor Home redesign, example-driven tour, copy; Wave C after launch = host compatibility interview, daily update promise, emergency card, 24h contact reveal (audit first), per-host share previews, demand/supply panel. **The PawSure document assumed migration 066 was free; it is KYC. Use 067 next.** Business model for the new market: later, by owner decision.
+
+---
+
 ## 📝 KEY LOCATIONS
 
 | What | Where |

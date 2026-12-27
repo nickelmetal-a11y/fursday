@@ -48,7 +48,7 @@ const notesFor = (userId, type) => db.rows('notifications', { user_id: userId, .
 // ---------------------------------------------------------------------------
 
 // A pending host needs every required checklist item before approval.
-const completeVikram = () => Object.assign(db.one('sitter_profiles', { id: IDS.vikram }), { profile_photo_url: 'vikram.jpg', base_area: 'Baner' });
+const completeVikram = () => Object.assign(db.one('sitter_profiles', { id: IDS.vikram }), { profile_photo_url: 'vikram.jpg', base_area: 'Baner', aadhaar_verified: true });
 
 describe('Admin trust & safety scenarios', () => {
   test('S7: Sitter verification failed — no Aadhaar blocks approval, admin requests changes, sitter sees reason', async () => {

@@ -107,7 +107,7 @@ describe('Admin Hosts table: the details an admin needs', () => {
     const priya = cellsOf(rowOf('Hosts', 'Priya Kapoor')).join(' | ');
     expect(priya).toContain('Walk');
     expect(priya).toContain('Phone ✗');
-    expect(priya).toContain('ID ✓');
+    expect(priya).toContain('KYC ✓');
     expect(priya).toContain('UPI ✓');
     expect(priya).toContain('30-min walk Rs.400 · Boarding Rs.1,200');
     expect(priya).toContain('Rs.340');

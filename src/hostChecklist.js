@@ -9,6 +9,7 @@ export function hostChecklist(s, phoneVerifiedAt) {
     { id: 'photo', label: 'Profile photo', required: true, done: !!s.profile_photo_url, ask: 'a clear profile photo of your face' },
     { id: 'bio', label: 'About you (bio)', required: true, done: (s.bio || '').trim().length >= 20, ask: 'an About you section of at least a couple of sentences' },
     { id: 'id', label: 'ID document', required: true, done: !!idOnFile(s), ask: 'your PAN, driving licence or voter ID number (Edit Profile)' },
+    { id: 'kyc', label: 'KYC (ID photo and selfie)', required: true, done: !!s.aadhaar_verified, ask: 'your KYC: a photo of your ID and a selfie (Edit Profile)' },
     { id: 'upi', label: 'UPI ID for payouts', required: true, done: !!(s.upi_id || '').trim(), ask: 'your UPI ID for payouts (Edit Profile, Payout tab)' },
     { id: 'services', label: 'Services and prices', required: true, done: services.length > 0, ask: 'at least one service with a price' },
     { id: 'area', label: 'Base area', required: true, done: !!(s.base_area || s.base_pincode), ask: 'your base area and how far you travel' },

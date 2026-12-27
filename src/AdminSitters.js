@@ -6,6 +6,7 @@ import { sitterScorecard } from './adminInsights';
 import { foundingConfig, foundingEnded, foundingPlan, foundingSummary, nextFoundingTier } from './foundingTiers';
 import { logSitterApproved, logSitterRejected, logSitterSuspended, logSitterNeedsChanges, logTopSitterToggled, logHostVerified } from './auditService';
 import VerifiedTick from './ui/VerifiedTick';
+import KycReview from './AdminKyc';
 import { SuspendDialog, useAccountDelete } from './AdminAccountActions';
 import { cancelForFursday } from './AdminBookings';
 import { commissionText, hostStats, hostType } from './adminDirectory';
@@ -81,10 +82,10 @@ export function makeSitterActions({ sitters, showMsg, reload }) {
     const missing = host ? missingRequired(hostChecklist(host, null)) : [];
     if (missing.length) { showMsg('Cannot approve yet. Missing: ' + missing.map(i => i.label).join(', ') + '. Use "Request missing items" to ask the host.', 'error'); return; }
     const now = new Date().toISOString();
-    let { error } = await saveHost(id, { status: 'active', aadhaar_verified: true, approved_at: now, aadhaar_verified_at: now });
-    // Before migration 032 the two date columns don't exist yet; approve without them.
-    if (error && /approved_at|aadhaar_verified_at|column/i.test(error.message || '')) {
-      ({ error } = await saveHost(id, { status: 'active', aadhaar_verified: true }));
+    let { error } = await saveHost(id, { status: 'active', approved_at: now });
+    // Before migration 032 approved_at doesn't exist yet; approve without it.
+    if (error && /approved_at|column/i.test(error.message || '')) {
+      ({ error } = await saveHost(id, { status: 'active' }));
     }
     if (error) { showMsg('Could not approve: ' + error.message, 'error'); return; }
     if (user) await logSitterApproved(user.id, id);
@@ -238,6 +239,11 @@ function ChecklistPanel({ sitter: s, phoneVerifiedAt, actions }) {
           </span>
         ))}
       </div>
+      {s.user_id && (
+        <div style={{ marginTop: 10 }}>
+          <KycReview sitter={s} onDecided={(approved, cleaned) => { actions.showMsg(approved ? 'KYC approved. The host is told.' : 'KYC sent back to the host.' + (cleaned ? '' : ' Delete the photos by hand.'), cleaned ? 'success' : 'error'); actions.reload(); }} />
+        </div>
+      )}
       {gaps.length > 0 && (
         <button onClick={() => actions.requestChanges(s.id, requestText(items))} style={{ ...A.small, marginTop: 10 }}>Request missing items</button>
       )}
@@ -364,7 +370,7 @@ export default function SitterDirectory({ sitters, bookings, actions, onMessage 
     { key: 'checks', label: 'Checks', render: s => (
       <div style={A.stack(2)}>
         {check(!!phoneVerifiedAt(s), 'Phone')}
-        {check(!!(s.aadhaar_verified || idOnFile(s)), 'ID')}
+        {check(!!s.aadhaar_verified, 'KYC')}
         {check(!!s.upi_id, 'UPI')}
       </div>
     ) },
@@ -462,7 +468,7 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
             {s.is_paused && <Badge tone="warning" icon="pause">Paused by host</Badge>}
             {s.is_top_sitter && <Badge tone="saffron" icon="star">Top Host</Badge>}
             {s.is_founding_sitter && <Badge tone="navy" icon="award">{foundingBadgeText(s)}</Badge>}
-            {s.aadhaar_verified && <Badge tone="success" icon="shield">ID checked</Badge>}
+            {s.aadhaar_verified && <Badge tone="success" icon="shield">KYC verified</Badge>}
             {s.fursday_verified_at && <Badge tone="navy" icon="check">Fursday Verified {fmtDate(s.fursday_verified_at)}</Badge>}
             <PhoneBadge verifiedAt={phoneVerifiedAt} />
           </div>
@@ -529,10 +535,10 @@ function SitterDrawer({ sitter: s, phoneVerifiedAt, scorecard: sc, stats, bookin
       </section>
 
       <section style={ui.card}>
-        <SectionHeader title="Documents and payout" subtitle="Fursday keeps only the ID type and its last four characters." />
+        <SectionHeader title="KYC, documents and payout" subtitle="Fursday keeps the ID type and its last four characters. KYC photos are deleted once you decide." />
         <Facts items={[
           ['ID document', idText(s) || 'Not submitted'],
-          ['ID checked', s.aadhaar_verified ? 'Yes' + (s.aadhaar_verified_at ? ', ' + fmtDate(s.aadhaar_verified_at) : '') : 'No'],
+          ['KYC verified', s.aadhaar_verified ? 'Yes' + (s.aadhaar_verified_at ? ', ' + fmtDate(s.aadhaar_verified_at) : '') : 'No'],
           ['UPI', s.upi_id || 'Not set'],
         ]} />
       </section>

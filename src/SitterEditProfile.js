@@ -11,6 +11,7 @@ import BoardingHomeEditor, { PROVIDER_TYPES, HOME_OPTIONS, homeOptionKey, homeSt
 import { compressImage } from './compressImage';
 import ShareProfileCard from './ShareProfileCard';
 import HostIdField from './HostIdField';
+import KycUpload from './KycUpload';
 import { idLast4, idOnFile, isValidId } from './hostId';
 import { useServiceFee } from './serviceFee';
 import HostSettings, { RULE_FIELDS, DEFAULT_POLICY, CANCELLATION_POLICIES, upcomingHolidays, formatHoliday } from './HostSettings';
@@ -616,6 +617,7 @@ export default function SitterEditProfile({ onBack, city }) {
                 <HostIdField idPrefix="sitter-edit" type={idType} onType={setIdType} value={idNumber} onValue={setIdNumber} onFile={sitterProfile} />
               </div>
             )}
+            {sitterProfile && <KycUpload profile={sitterProfile} />}
             <div style={card}>
               <label htmlFor="sitter-edit-headline" style={{ ...cardTitle, display: 'block', marginBottom: 4 }}>{t('sitterEdit_headlineLabel')}</label>
               <div style={{ fontSize: font.sm, color: color.muted, marginBottom: 8 }}>{t('sitterEdit_headlineHint')}</div>

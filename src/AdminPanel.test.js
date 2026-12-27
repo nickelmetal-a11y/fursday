@@ -160,7 +160,7 @@ describe('AdminPanel sitter actions', () => {
       users: { name: 'Priya' },
       cities: { name: 'Gurgaon' },
       sitter_services: [{ service_type: 'walk30', price_paise: 30000, is_active: true }],
-      profile_photo_url: 'priya.jpg', bio: 'Ten years of looking after dogs.', base_area: 'Baner',
+      profile_photo_url: 'priya.jpg', bio: 'Ten years of looking after dogs.', base_area: 'Baner', aadhaar_verified: true,
       created_at: new Date().toISOString(),
     }];
     global.__pii = [{ sitter_id: 'sitter-profile-9', id_type: 'pan', id_last4: '234F', upi_id: 'priya@upi' }];
@@ -173,7 +173,7 @@ describe('AdminPanel sitter actions', () => {
     await waitFor(() => expect(createNotification).toHaveBeenCalledWith(
       'sitter-user-9', 'sitter_approved', 'You are live on Fursday', expect.any(String)
     ));
-    expect(updateCalls).toContainEqual({ table: 'sitter_profiles', fields: expect.objectContaining({ status: 'active', aadhaar_verified: true, approved_at: expect.any(String) }) });
+    expect(updateCalls).toContainEqual({ table: 'sitter_profiles', fields: expect.objectContaining({ status: 'active', approved_at: expect.any(String) }) });
   });
 
   test('a sitter with no ID document cannot be approved', async () => {

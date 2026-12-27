@@ -31,7 +31,7 @@ const EMAIL_TYPES = new Set([
   'stay_checked_in', 'stay_checked_out', 'stay_update',
   'message_received', 'conversation_message',
   'payout_ready', 'payout_marked', 'tip_received', 'admin_payout_due', 'payout_confirm_prompt', 'admin_payout_not_received', 'admin_payout_unconfirmed',
-  'sitter_approved', 'sitter_needs_changes', 'job_failed', 'email_test',
+  'sitter_approved', 'sitter_needs_changes', 'kyc_approved', 'kyc_rejected', 'job_failed', 'email_test',
   'welcome_parent', 'host_application_received',
   'milestone_reached', 'bonus_unlocked', 'bonus_paid', 'admin_message',
   'onboarding_parent_1', 'onboarding_parent_2', 'onboarding_parent_3', 'onboarding_host_1', 'onboarding_host_2', 'onboarding_host_3',
