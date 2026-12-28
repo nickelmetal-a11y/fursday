@@ -1,15 +1,18 @@
 // Visitor Home: a visitor describes their pet in a few taps and sees which real hosts fit, with reasons,
 // before signing up. Answers stay in the browser. A short card shows what the 4-digit code looks like.
-import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { db } from '../testing/fakeSupabase';
 import { buildSeed, IDS } from '../testing/seed';
 import App from '../App';
 import PetMatcher from '../ui/PetMatcher';
 import HandshakeCard from '../ui/HandshakeCard';
 import HostPhoto from '../ui/HostPhoto';
+import ExploreScreen from '../ExploreScreen';
+import { payments } from '../testing/fakePayments';
 import { useLanguage } from '../i18n';
 
 jest.mock('../supabase', () => require('../testing/fakeSupabase'));
+jest.mock('../paymentsClient', () => require('../testing/fakePayments'));
 jest.mock('../geolocationService', () => ({
   checkLocationRestriction: () => Promise.resolve({ allowed: true, ip: '127.0.0.1' }),
   getLocationRestrictedMessage: () => 'Coming soon to your area',
@@ -19,7 +22,7 @@ const SLOW = { timeout: 8000 };
 let setLang;
 function Probe() { setLang = useLanguage().setLang; return null; }
 afterEach(() => { if (setLang) act(() => setLang('en')); });
-beforeEach(() => { localStorage.clear(); db.reset(buildSeed()); window.history.replaceState(null, '', '/'); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); payments.reset(); db.reset(buildSeed()); window.history.replaceState(null, '', '/'); });
 
 const homeHost = {
   id: 'h1', name: 'Meera Rao', rating: 4.8, reviewCount: 5, price: 'Rs.600/night', verified: true, fursdayVerified: false, profilePhoto: null,
@@ -64,7 +67,7 @@ describe('Pet matcher for visitors', () => {
     const onBrowse = jest.fn();
     render(<PetMatcher {...props({ onBrowse })} />);
     tap('Small');
-    expect(screen.getByText('No host stands out for this pet yet. Browse everyone to see all options.')).toBeInTheDocument();
+    expect(screen.getByText('No host is an obvious fit for your baby yet. The Fursday team has been told and is working on it. You can still browse everyone.')).toBeInTheDocument();
     expect(screen.queryByRole('article')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Browse all hosts' }));
     expect(onBrowse).toHaveBeenCalled();
@@ -73,7 +76,7 @@ describe('Pet matcher for visitors', () => {
   test('M5: with no hosts yet it says hosts are joining', () => {
     render(<PetMatcher {...props({ hosts: [] })} />);
     tap('Large');
-    expect(screen.getByText('Hosts are joining in your area. Check back soon.')).toBeInTheDocument();
+    expect(screen.getByText('No host is available in your area yet. The Fursday team has been told and is working on it.')).toBeInTheDocument();
   });
 
   test('M6: the answers survive a reload and a second tap clears a choice', () => {
@@ -139,4 +142,76 @@ describe('Home for a visitor and for a signed-in parent', () => {
     expect(screen.queryByRole('heading', { name: 'Tell us about your pet. See who fits.' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'The 4-digit handshake' })).toBeNull();
   }, 20000);
+});
+
+describe('No host available: the Fursday team is told, the parent is reassured', () => {
+  const noHostCalls = () => payments.calls.filter(c => c.action === 'no-host');
+  const adminAlerts = () => db.rows('notifications', { user_id: IDS.admin, type: 'admin_no_host' });
+
+  test('N1: a search with no hosts tells the admins once and tells the parent the team is working on it', async () => {
+    render(<PetMatcher {...props({ hosts: [] })} city="Gurgaon" />);
+    tap('Large');
+    expect(screen.getByText('No host is available in your area yet. The Fursday team has been told and is working on it.')).toBeInTheDocument();
+    await waitFor(() => expect(noHostCalls()).toHaveLength(1));
+    expect(noHostCalls()[0]).toMatchObject({ context: 'matcher', city: 'Gurgaon', pet: 'large' });
+    await waitFor(() => expect(adminAlerts()).toHaveLength(1));
+    expect(adminAlerts()[0].title).toBe('A parent could not find a host');
+    expect(adminAlerts()[0].body).toMatch(/Gurgaon/);
+  });
+
+  test('N2: the same search again in one session sends nothing more, and a different one within 12 hours does not alert twice', async () => {
+    const { unmount } = render(<PetMatcher {...props({ hosts: [] })} city="Gurgaon" />);
+    tap('Large');
+    await waitFor(() => expect(noHostCalls()).toHaveLength(1));
+    unmount();
+    render(<PetMatcher {...props({ hosts: [] })} city="Gurgaon" />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(noHostCalls()).toHaveLength(1);
+    tap('Shy');
+    await waitFor(() => expect(noHostCalls()).toHaveLength(2));
+    await waitFor(() => expect(adminAlerts()).toHaveLength(1));
+  });
+
+  test('N3: when a host fits, nobody is told', async () => {
+    render(<PetMatcher {...props()} city="Gurgaon" />);
+    tap('Medium');
+    expect(screen.getByRole('article', { name: 'Meera Rao' })).toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 50));
+    expect(noHostCalls()).toHaveLength(0);
+  });
+
+  test('N4: hosts exist but none fits: the parent is told, the team is told, Browse still works', async () => {
+    const onBrowse = jest.fn();
+    render(<PetMatcher {...props({ hosts: [walker], onBrowse })} city="Gurgaon" />);
+    tap('Giant');
+    expect(screen.getByRole('status')).toHaveTextContent('The Fursday team has been told and is working on it.');
+    await waitFor(() => expect(noHostCalls()).toHaveLength(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Browse all hosts' }));
+    expect(onBrowse).toHaveBeenCalled();
+  });
+
+  test('N5: Explore with no hosts in the area says the team is working on it and tells the admins', async () => {
+    const seed = buildSeed();
+    seed.sitter_profiles = [];
+    db.reset(seed);
+    render(<ExploreScreen onBack={jest.fn()} city="Gurgaon" isGuest onRequireSignIn={jest.fn()} />);
+    expect(await screen.findByText('No hosts found', {}, SLOW)).toBeInTheDocument();
+    expect(screen.getByText('The Fursday team has been told and is working on it.')).toBeInTheDocument();
+    await waitFor(() => expect(noHostCalls()).toHaveLength(1));
+    expect(noHostCalls()[0]).toMatchObject({ context: 'explore', city: 'Gurgaon' });
+  });
+
+  test('N6: Explore with hosts but a narrow filter does not alert anyone', async () => {
+    render(<ExploreScreen onBack={jest.fn()} city="Gurgaon" isGuest onRequireSignIn={jest.fn()} />);
+    expect(await screen.findByText(/Priya Kapoor/, {}, SLOW)).toBeInTheDocument();
+    await new Promise(r => setTimeout(r, 50));
+    expect(noHostCalls()).toHaveLength(0);
+  });
+
+  test('N7: in Hindi the reassurance is in Hindi', () => {
+    render(<><Probe /><PetMatcher {...props({ hosts: [] })} city="Gurgaon" /></>);
+    tap('Large');
+    act(() => setLang('hi'));
+    expect(screen.getByText('आपके इलाके में अभी कोई होस्ट उपलब्ध नहीं है। Fursday टीम को बता दिया गया है और वह इस पर काम कर रही है।')).toBeInTheDocument();
+  });
 });

@@ -1466,6 +1466,24 @@ const actions = {
 
   // Receipts: each message to one person (delivered by email or phone, and when it was read) and
   // each group announcement (how many were reached, how many read).
+  // Public on purpose: a parent who finds no host may not be signed in. It only tells the admins, at most once every 12 hours.
+  async 'no-host'(req, body) {
+    const clean = (v, n) => String(v == null ? '' : v).replace(/[^\p{L}\p{N} ._/,-]/gu, '').trim().slice(0, n);
+    const city = clean(body.city, 40) || 'an unknown city';
+    const service = clean(body.service, 24);
+    const pet = clean(body.pet, 60);
+    const where = ({ matcher: 'the pet matcher on Home', explore: 'Explore' })[body.context] || 'the app';
+    let n = 1;
+    try {
+      const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+      n = (await L.rest('app_events?select=id&name=eq.no_host&created_at=gte.' + encodeURIComponent(since) + '&limit=200'))?.length || 1;
+    } catch { /* events table missing: still tell them once */ }
+    await L.alertAdminsOnce('admin_no_host', 'A parent could not find a host',
+      n + (n === 1 ? ' search' : ' searches') + ' in the last 24 hours found no host. Latest: ' + city + ', from ' + where
+        + (service ? ', service ' + service : '') + (pet ? ', pet ' + pet : '') + '. Invite or approve a host there. The parent was told the team is working on it.', 12);
+    return { ok: true };
+  },
+
   async 'growth-report'(req, body) {
     if (!(await L.isAdmin(await L.callerFrom(req)))) throw new L.HttpError(403, 'Admins only', 'forbidden');
     return growthReport(Math.min(90, Math.max(1, parseInt(body.days, 10) || 30)), Date.now());

@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '../i18n';
 import { color, font, radius, ui } from '../theme';
 import { matchReasons } from '../matching';
+import { tellTeamNoHost } from '../noHost';
 import Icon from './Icon';
 import HostPhoto from './HostPhoto';
 import MatchReasons from './MatchReasons';
@@ -25,7 +26,7 @@ function readSaved() {
 
 // Visitors describe their pet in four taps and see which real hosts fit, with reasons, before signing up.
 // Nothing is sent anywhere: the answers stay in this browser.
-export default function PetMatcher({ hosts, loading, onOpenHost, onBrowse, onSignIn }) {
+export default function PetMatcher({ hosts, loading, city, onOpenHost, onBrowse, onSignIn }) {
   const { t: tr } = useLanguage();
   const [pet, setPet] = useState(readSaved);
   const [name, setName] = useState(() => readSaved().name || '');
@@ -54,6 +55,9 @@ export default function PetMatcher({ hosts, loading, onOpenHost, onBrowse, onSig
 
   const fits = results.filter(r => r.reasons.good.length > 0).slice(0, 4);
   const checked = (hosts || []).filter(h => h.verified).length;
+  const noneAvailable = !loading && chosen.length > 0 && fits.length === 0;
+  const traits = chosen.map(g => pet[g.id]).join('/');
+  useEffect(() => { if (noneAvailable) tellTeamNoHost({ context: 'matcher', city, pet: traits }); }, [noneAvailable, city, traits]);
   const summary = chosen.map(g => tr(g.options.find(o => o[0] === pet[g.id])[1])).join(' · ');
 
   return (
@@ -89,8 +93,8 @@ export default function PetMatcher({ hosts, loading, onOpenHost, onBrowse, onSig
             <div style={{ fontSize: font.sm, color: color.muted, margin: '2px 0 10px' }}>{summary}</div>
 
             {loading && <div style={{ height: 120, borderRadius: radius.md, background: color.tile }} />}
-            {!loading && (hosts || []).length === 0 && <div style={{ ...ui.card, fontSize: font.md, color: color.muted }}>{tr('matcher_noHosts')}</div>}
-            {!loading && (hosts || []).length > 0 && fits.length === 0 && <div style={{ ...ui.card, fontSize: font.md, color: color.muted }}>{tr('matcher_none')}</div>}
+            {!loading && (hosts || []).length === 0 && <div role="status" style={{ ...ui.card, fontSize: font.md, color: color.muted }}>{tr('matcher_noHosts')}</div>}
+            {!loading && (hosts || []).length > 0 && fits.length === 0 && <div role="status" style={{ ...ui.card, fontSize: font.md, color: color.muted }}>{tr('matcher_none', { pet: display })}</div>}
 
             {fits.length > 0 && (
               <div style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory', margin: '0 -16px', padding: '2px 16px 6px' }}>

@@ -19,6 +19,7 @@ import HostBadges from './HostBadges';
 import { badgeScore } from './hostMilestones';
 import SitterMap from './SitterMap';
 import { loadServiceFeeModel, parentRupees } from './serviceFee';
+import { tellTeamNoHost } from './noHost';
 
 const BOARDING_REACH_KM = 15;
 const MAX_RANGE_DAYS = 31;
@@ -61,6 +62,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
   const { t: tr, lang } = useLanguage();
   const [sitters, setSitters] = useState([]);
   const [loading, setLoading] = useState(true);
+  useEffect(() => { if (!loading && sitters.length === 0) tellTeamNoHost({ context: 'explore', city, service: initialService }); }, [loading, sitters.length, city, initialService]);
   const [search, setSearch] = useState('');
   const [activeService, setActiveService] = useState(SERVICES.some(s => s.id === initialService) ? initialService : 'all');
   const [sortBy, setSortBy] = useState(null);
@@ -379,6 +381,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
             <div style={{ ...ui.iconTile, margin:'0 auto 12px' }}><Icon name="search" /></div>
             <div style={{ fontSize:font.lg, fontWeight:600, color:color.ink, marginBottom:4 }}>{tr('explore_noResultsTitle')}</div>
             <div style={{ fontSize:font.md, color:color.muted }}>{tr('explore_noResultsBody')}</div>
+            {sitters.length === 0 && <div role="status" style={{ fontSize:font.md, color:color.text, marginTop:10 }}>{tr('nohost_team')}</div>}
           </div>
         )}
 

@@ -774,7 +774,7 @@ export default function App() {
 
       {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
 
-      {isGuest && <PetMatcher hosts={realSitters} loading={sittersLoading} onOpenHost={setSelectedSitter} onBrowse={() => goParentTab('explore')} onSignIn={() => requireSignIn(null)} />}
+      {isGuest && <PetMatcher hosts={realSitters} loading={sittersLoading} city={city} onOpenHost={setSelectedSitter} onBrowse={() => goParentTab('explore')} onSignIn={() => requireSignIn(null)} />}
 
       <section style={{ padding:'20px 16px 4px' }}>
         <h2 style={ui.sectionTitle}>{tr('home_bookService')}</h2>
