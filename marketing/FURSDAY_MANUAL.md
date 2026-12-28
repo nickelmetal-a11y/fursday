@@ -151,6 +151,7 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Run 2026-12-10** (owner confirmed the four rules: read, add, change, delete; a check beforehand had found none) |
 | 062 | Markup pricing: `bookings.service_fee_pct`, the commission trigger and promo function that honour it | **Owner to run** (written 2026-12-16; then Admin, Settings, Markup pricing) |
 | 066 | Host KYC: private `kyc` bucket, `host_kyc`, `admin_decide_kyc`; resets every host's verified badge | **Run 2026-12-27** |
+| 068 | Admin authenticator switch: `app_settings.admin_require_2fa` read by `is_admin_user()` | **Run 2026-12-28** (owner's yes; set to `off` for now; turn on with `update public.app_settings set value = 'on' where key = 'admin_require_2fa';`) |
 | 067 | Checked by Fursday: `home_photos_reviewed_at`, pet `reviewed_at`/`reviewed_by`, `admin_review_pet`, guards | **Run 2026-12-28** (owner's yes, through the CLI; check row: 1 host column, 2 pet columns, 2 functions, 1 trigger) |
 | 056 | Report and block: `user_blocks`, `content_reports`, and a trigger that stops messages and new bookings between two people when either has blocked the other | **Run 2026-12-10** (owner reported done; the check row was not seen) |
 
