@@ -142,6 +142,33 @@ describe('create-order', () => {
       expect(res.body).toMatchObject({ ok: true, mode: 'live' });
     });
 
+    describe('admin powers and the authenticator switch (migration 068)', () => {
+      afterEach(() => { delete process.env.ADMIN_REQUIRE_2FA; });
+
+      test('with two-step required and no switch row, an email-code-only admin session is refused', async () => {
+        process.env.ADMIN_REQUIRE_2FA = 'true';
+        expect((await call('gateway-check', 'tok-admin', {})).statusCode).toBe(403);
+      });
+
+      test('with admin_require_2fa off, the same session is allowed', async () => {
+        process.env.ADMIN_REQUIRE_2FA = 'true';
+        db.app_settings = [{ key: 'admin_require_2fa', value: 'off' }];
+        expect((await call('gateway-check', 'tok-admin', {})).statusCode).toBe(200);
+      });
+
+      test('any other value keeps two-step required', async () => {
+        process.env.ADMIN_REQUIRE_2FA = 'true';
+        db.app_settings = [{ key: 'admin_require_2fa', value: 'on' }];
+        expect((await call('gateway-check', 'tok-admin', {})).statusCode).toBe(403);
+      });
+
+      test('a non-admin is refused whatever the switch says', async () => {
+        process.env.ADMIN_REQUIRE_2FA = 'true';
+        db.app_settings = [{ key: 'admin_require_2fa', value: 'off' }];
+        expect((await call('gateway-check', 'tok-parent', {})).statusCode).toBe(403);
+      });
+    });
+
     test('any switch value except on counts as off', async () => {
       withLiveKeys();
       db.app_settings = [{ key: 'online_payments', value: 'yes' }];

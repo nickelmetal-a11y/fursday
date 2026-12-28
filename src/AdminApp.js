@@ -133,10 +133,18 @@ export const REQUIRE_TWO_FACTOR = process.env.REACT_APP_ADMIN_REQUIRE_2FA === 't
 export default function AdminApp() {
   const [session, setSession] = useState(undefined);
   const [aal, setAal] = useState(null);
+  const [needsAal2, setNeedsAal2] = useState(REQUIRE_TWO_FACTOR);
 
   const refreshAal = async () => {
-    if (!REQUIRE_TWO_FACTOR) { setAal('aal1'); return; }
+    if (!REQUIRE_TWO_FACTOR) { setNeedsAal2(false); setAal('aal1'); return; }
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    // app_settings.admin_require_2fa = 'off' (migration 068) skips the authenticator; anything else keeps it.
+    let off = false;
+    try {
+      const { data: row } = await supabase.from('app_settings').select('value').eq('key', 'admin_require_2fa').maybeSingle();
+      off = row?.value === 'off';
+    } catch { /* unreadable: keep the authenticator required */ }
+    setNeedsAal2(!off);
     setAal(data?.currentLevel || 'aal1');
   };
 
@@ -163,16 +171,16 @@ export default function AdminApp() {
 
   // Record each admin sign-in (at two-factor level once that is required).
   useEffect(() => {
-    if (!session || !aal || (REQUIRE_TWO_FACTOR && aal !== 'aal2')) return;
+    if (!session || !aal || (needsAal2 && aal !== 'aal2')) return;
     const key = 'fursday_admin_login_logged_' + session.user.id;
     try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { /* storage unavailable */ }
     supabase.from('admin_audit_logs').insert({ admin_id: session.user.id, action: 'admin_sign_in', resource_type: 'auth', resource_id: session.user.id, status: 'success', reason: navigator.userAgent.slice(0, 200) }).then(() => {});
-  }, [aal, session]);
+  }, [aal, session, needsAal2]);
 
   if (session === undefined) return <Loading />;
   if (!session) return <AdminLogin />;
   if (aal === null) return <Loading />;
-  if (REQUIRE_TWO_FACTOR && aal !== 'aal2') return <AdminTwoFactor key={session.user.id} onDone={refreshAal} />;
+  if (needsAal2 && aal !== 'aal2') return <AdminTwoFactor key={session.user.id} onDone={refreshAal} />;
   // key: remount on account switch so the is_admin check reruns for the new user.
   return <AdminPanel key={session.user.id} onSignOut={() => supabase.auth.signOut()} />;
 }

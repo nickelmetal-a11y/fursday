@@ -21,13 +21,16 @@ jest.mock('./supabase', () => ({
       },
     },
     rpc: (fn) => Promise.resolve({ data: fn === 'is_admin_account' ? global.__isAdmin : null, error: null }),
-    from: () => ({ insert: (row) => { (global.__audit = global.__audit || []).push(row); return Promise.resolve({ error: null }); } }),
+    from: () => ({
+      insert: (row) => { (global.__audit = global.__audit || []).push(row); return Promise.resolve({ error: null }); },
+      select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: global.__twoFactorSetting ? { value: global.__twoFactorSetting } : null, error: null }) }) }),
+    }),
   },
 }));
 
 const AdminApp = require('./AdminApp').default;
 
-beforeEach(() => { global.__session = null; global.__otpCalls = []; global.__otpError = null; global.__aal = 'aal1'; global.__factors = []; global.__isAdmin = true; global.__verified = []; });
+beforeEach(() => { global.__session = null; global.__otpCalls = []; global.__otpError = null; global.__aal = 'aal1'; global.__factors = []; global.__isAdmin = true; global.__verified = []; global.__twoFactorSetting = null; });
 
 test('signed out: shows the admin email login', async () => {
   render(<AdminApp />);
@@ -58,6 +61,23 @@ test('signed in with email only: an admin must set up two-step sign-in first', a
   expect(screen.getByAltText(/QR code/)).toBeInTheDocument();
   expect(screen.getByText('SECRET123')).toBeInTheDocument();
   expect(screen.queryByText(/Admin dashboard/)).toBeNull();
+});
+
+test('with the authenticator switched off in settings, the emailed code alone opens the dashboard', async () => {
+  global.__session = { user: { id: 'admin-1' } };
+  global.__twoFactorSetting = 'off';
+  global.__factors = [{ id: 'f-1', status: 'verified' }];
+  render(<AdminApp />);
+  expect(await screen.findByText(/Admin dashboard with sign-out/)).toBeInTheDocument();
+  expect(screen.queryByLabelText('Authenticator code')).toBeNull();
+});
+
+test('any other switch value keeps the authenticator step', async () => {
+  global.__session = { user: { id: 'admin-1' } };
+  global.__twoFactorSetting = 'on';
+  global.__factors = [{ id: 'f-1', status: 'verified' }];
+  render(<AdminApp />);
+  expect(await screen.findByLabelText('Authenticator code')).toBeInTheDocument();
 });
 
 test('an admin with an authenticator is asked for its code; a wrong code is refused', async () => {

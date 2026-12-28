@@ -47,6 +47,9 @@ import SitterEarningsDashboard from './SitterEarningsDashboard';
 import NotificationCenter from './NotificationCenter';
 import WalkingPaws from './ui/WalkingPaws';
 import PawTrails from './ui/PawTrails';
+import PetMatcher from './ui/PetMatcher';
+import HandshakeCard from './ui/HandshakeCard';
+import HostPhoto from './ui/HostPhoto';
 import AddressBook, { loadSavedAddresses, makeDefaultAddress, addressIcon, addressLabelText, addressLine } from './AddressBook';
 import { nearestLocality } from './geo';
 import { badgeScore } from './hostMilestones';
@@ -771,6 +774,8 @@ export default function App() {
 
       {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
 
+      {isGuest && <PetMatcher hosts={realSitters} loading={sittersLoading} onOpenHost={setSelectedSitter} onBrowse={() => goParentTab('explore')} onSignIn={() => requireSignIn(null)} />}
+
       <section style={{ padding:'20px 16px 4px' }}>
         <h2 style={ui.sectionTitle}>{tr('home_bookService')}</h2>
         <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:8 }}>
@@ -825,9 +830,7 @@ export default function App() {
           <div key={s.id} role="group" aria-label={s.name} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 0', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
             <button type="button" onClick={() => setSelectedSitter(s)} aria-label={s.name}
               style={{ display:'flex', alignItems:'center', gap:12, flex:1, minWidth:0, background:'none', border:'none', padding:0, cursor:'pointer', textAlign:'left', fontFamily:font.family }}>
-              <span style={{ width:52, height:52, borderRadius:radius.md, background:color.navySoft, color:color.navy, display:'flex', alignItems:'center', justifyContent:'center', fontWeight:700, fontSize:18, overflow:'hidden', flexShrink:0 }}>
-                {s.profilePhoto ? <img src={s.profilePhoto} alt="" style={{ width:'100%', height:'100%', objectFit:'cover' }} /> : s.emoji}
-              </span>
+              <HostPhoto host={s} size={68} />
               <span style={{ minWidth:0 }}>
                 <span style={{ display:'flex', alignItems:'center', gap:6, fontSize:14, fontWeight:600, color:color.ink }}>
                   <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</span>
@@ -846,6 +849,8 @@ export default function App() {
           </div>
         ))}
       </section>
+
+      {isGuest && <HandshakeCard />}
 
       <GuidesTeaser onOpen={slug => setGuides({ slug })} onSeeAll={() => setGuides({ slug: null })} />
 

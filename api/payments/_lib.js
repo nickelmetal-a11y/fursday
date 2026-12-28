@@ -93,7 +93,12 @@ async function callerFrom(req) {
 async function isAdmin(caller) {
   const rows = await rest('users?select=is_admin&id=eq.' + encodeURIComponent(caller.id));
   if (!rows?.[0]?.is_admin) return false;
-  return !(process.env.ADMIN_REQUIRE_2FA === 'true' && caller.aal !== 'aal2');
+  if (process.env.ADMIN_REQUIRE_2FA !== 'true' || caller.aal === 'aal2') return true;
+  // The owner can switch the authenticator off in app_settings (migration 068); any doubt means it stays required.
+  try {
+    const s = await rest('app_settings?select=value&key=eq.admin_require_2fa');
+    return s?.[0]?.value === 'off';
+  } catch { return false; }
 }
 
 // Is this account flagged as an admin? Unlike isAdmin it does not ask for a two-factor session, so it is only
