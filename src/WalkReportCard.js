@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { supabase } from './supabase';
 import { choosePhoto } from './photoPicker';
 import { useLanguage } from './i18n';
-import { color, font, radius, ui } from './theme';
+import { color, font, radius, ui, PAGE_W } from './theme';
 import Icon from './ui/Icon';
 
 
@@ -395,7 +395,7 @@ export default function WalkReportCard({ onBack, city, booking, mode }) {
       </div>
 
       <div style={{ position:'fixed', left:0, right:0, bottom:0, zIndex: 60, background: color.surface, borderTop: `1px solid ${color.line}` }}>
-        <div style={{ maxWidth: 480, margin: '0 auto', padding:'12px 16px calc(12px + env(safe-area-inset-bottom))', display:'flex', gap:10, boxSizing: 'border-box' }}>
+        <div style={{ maxWidth: PAGE_W, margin: '0 auto', padding:'12px 16px calc(12px + env(safe-area-inset-bottom))', display:'flex', gap:10, boxSizing: 'border-box' }}>
           {step>0 && (
             <button onClick={()=>setStep(s=>s-1)} style={{ ...ui.secondaryButton, flex:1 }}>
               {tr('common_back')}

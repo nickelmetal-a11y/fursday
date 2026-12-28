@@ -39,6 +39,9 @@ import { BlockedBanner, HostSuspendedScreen } from './AccountNotices';
 import { useLanguage } from './i18n';
 import { checkLocationRestriction } from './geolocationService';
 import BottomNav, { PARENT_TABS, SITTER_TABS } from './ui/BottomNav';
+import useWide from './web/useWide';
+import WebNav from './web/WebNav';
+import WebLanding from './web/WebLanding';
 import Icon from './ui/Icon';
 import VerifiedTick from './ui/VerifiedTick';
 import { color, font, radius, shadow, ui, navPadding } from './theme';
@@ -156,6 +159,7 @@ export default function App() {
     bookSitter(null, 'boarding');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { t: tr } = useLanguage();
+  const wide = useWide();
 
   const goHome = () => { setActiveNav('home'); };
   const closeTabScreens = () => { setShowBookings(false); setShowExplore(false); setShowUserProfile(false); setShowSettings(false); setShowRefer(false); setGuides(null); };
@@ -514,6 +518,8 @@ export default function App() {
   // Wrapped in an IIFE (rather than converting every branch below to
   // else-if) so a single <LanguageToggle/> can render on top of whichever
   // screen comes out, instead of each screen needing its own copy.
+  // Website layout (computer-sized screens): the top bar replaces the phone bottom bar on every screen except the loading splash.
+  const barOn = wide && !loading && splashDone && !(user && nameFor !== user.id);
   let navMode = null;
   let floatingToggle = true;
   const screen = (function renderScreen() {
@@ -676,7 +682,16 @@ export default function App() {
     if (id === 'broadcast') { if (isGuest) requireSignIn({ type: 'broadcast' }); else setShowBroadcast(true); return; }
     bookSitter(null, id);
   };
-  const topSitters = [...realSitters].sort((x, y) => (y.isTopSitter - x.isTopSitter) || ((y.rating ?? 0) - (x.rating ?? 0)) || (badgeScore(y.badges) - badgeScore(x.badges)) || (y.reviewCount - x.reviewCount)).slice(0, 3);
+  const sortedSitters = [...realSitters].sort((x, y) => (y.isTopSitter - x.isTopSitter) || ((y.rating ?? 0) - (x.rating ?? 0)) || (badgeScore(y.badges) - badgeScore(x.badges)) || (y.reviewCount - x.reviewCount));
+  const topSitters = sortedSitters.slice(0, 3);
+
+  // Visitors on a computer get the website front page instead of the phone Home.
+  if (barOn && isGuest) return (
+    <WebLanding hosts={sortedSitters.slice(0, 10)} loading={sittersLoading} promo={featuredPromo}
+      onFind={() => goParentTab('explore')} onService={openService} onOpenHost={setSelectedSitter} onSignIn={() => requireSignIn(null)}
+      onBecomeHost={() => requireSignIn({ type: 'becomeSitter' })} onUsePromo={() => { setPromoForBooking(featuredPromo.code); bookSitter(null); }}
+      onOpenGuide={slug => setGuides({ slug })} onAllGuides={() => setGuides({ slug: null })} />
+  );
 
   // ── Home ─────────────────────────────────────────────────────────────────
   return (
@@ -880,15 +895,28 @@ export default function App() {
     : selectedSitter ? 'sitter_profile' : 'home';
   const showFeedback = user && splashDone && !loading && !regionRestricted && !outsideCity && !showPayment
     && userName && userName.trim().toLowerCase() !== user.email?.toLowerCase();
+  useEffect(() => {
+    document.documentElement.classList.toggle('fw-wide', barOn);
+    return () => document.documentElement.classList.remove('fw-wide');
+  }, [barOn]);
+  const webGo = (id) => {
+    setShowBooking(false); setSelectedSitter(null); setProfileFromExplore(false); setShowChat(false); setShowPayment(false); setShowReceipt(false); setShowBroadcast(false);
+    setShowPetProfile(false); setShowSitterEdit(false); setShowOnboarding(false); setAskSitter(null); setShowAddressBook(false); setShowWalkReport(false); setShowLogin(false);
+    setSitterConversation(null); setSitterJobsTab(null); setShowRefer(false); setShowNotifications(false);
+    if (isSitterMode) setSitterTab(id); else goParentTab(id);
+  };
   const parentTab = showSettings ? 'account' : showUserProfile ? 'pets' : showExplore ? 'explore' : showBookings ? 'bookings' : 'home';
   return (
     <>
       {screen}
       {accountBlock && <BlockedBanner reason={accountBlock.reason} />}
-      {navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} badges={{ bookings: unreadChats }} />}
-      {navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setShowRefer(false); setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
+      {barOn && <WebNav guest={isGuest} tabs={isSitterMode ? SITTER_TABS : PARENT_TABS} active={navMode === 'sitter' ? sitterTab : navMode === 'parent' ? parentTab : null}
+        badges={isSitterMode ? { messages: unreadChats } : { bookings: unreadChats }} onSelect={webGo} onHome={() => webGo(isSitterMode ? 'jobs' : 'home')} onSignIn={() => requireSignIn(null)}
+        onFindCare={() => { webGo('explore'); }} onBecomeHost={() => requireSignIn({ type: 'becomeSitter' })} onGuides={() => { webGo('home'); setGuides({ slug: null }); }} />}
+      {!barOn && navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} badges={{ bookings: unreadChats }} />}
+      {!barOn && navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setShowRefer(false); setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
-      {floatingToggle && <LanguageToggle />}
+      {floatingToggle && !barOn && <LanguageToggle />}
       {user && <IncomingAlert userId={user.id} onOpen={notificationLink}
         muteFor={n => showChat && !!chatBooking?.id && n.booking_id === chatBooking.id && n.type === 'message_received'} />}
       {showFeedback && <FeedbackTab screen={feedbackScreen} role={isSitterMode ? 'sitter' : 'parent'} userId={user.id} userName={userName} />}

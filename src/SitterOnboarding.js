@@ -5,7 +5,7 @@ import { phoneAvailable, isPhoneTaken } from './phoneCheck';
 import { writeWithFallback } from './schemaFallback';
 import { choosePhoto } from './photoPicker';
 import { useLanguage } from './i18n';
-import { color, font, radius, ui } from './theme';
+import { color, font, radius, ui, PAGE_W } from './theme';
 import Icon from './ui/Icon';
 import ServiceAreaPicker from './ServiceAreaPicker';
 import BoardingHomeEditor, { PROVIDER_TYPES, MAX_GUEST_DOGS } from './BoardingHomeEditor';
@@ -417,7 +417,7 @@ export default function SitterOnboarding({ onDone, city }) {
 
   const bottomBar = (label, onClick, disabled) => (
     <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 60, background: color.surface, borderTop: `1px solid ${color.line}` }}>
-      <div style={{ maxWidth: 480, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', boxSizing: 'border-box' }}>
+      <div style={{ maxWidth: PAGE_W, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', boxSizing: 'border-box' }}>
         <button onClick={onClick} disabled={disabled}
           style={{ ...ui.primaryButton, width: '100%', background: disabled ? color.tile : color.navy, color: disabled ? color.faint : color.surface, cursor: disabled ? 'not-allowed' : 'pointer' }}>
           {label}

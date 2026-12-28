@@ -7,7 +7,7 @@ import { sitterRating } from './sitterCard';
 import { useServiceFee, parentPaise } from './serviceFee';
 import SitterRating from './SitterRating';
 import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfileCard';
-import { color, font, radius, ui } from './theme';
+import { color, font, radius, ui, PAGE_W } from './theme';
 import Icon from './ui/Icon';
 import VerifiedTick from './ui/VerifiedTick';
 import CheckedByFursday from './ui/CheckedByFursday';
@@ -360,7 +360,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
       </div>
 
       <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: color.surface, borderTop: `1px solid ${color.line}`, zIndex: 100 }}>
-        <div style={{ maxWidth: 480, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ maxWidth: PAGE_W, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: font.xs, color: color.muted }}>{tr('sitterProfile_statFromLabel')}</div>
             <div style={{ fontSize: font.lg, fontWeight: 700, color: color.ink, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{shownPrice}</div>
