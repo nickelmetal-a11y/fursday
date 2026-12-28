@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /bookings
+Disallow: /pets
+Disallow: /account
+Disallow: /host/
 
 Sitemap: https://app.fursday.in/sitemap.xml

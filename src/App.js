@@ -40,6 +40,7 @@ import { useLanguage } from './i18n';
 import { checkLocationRestriction } from './geolocationService';
 import BottomNav, { PARENT_TABS, SITTER_TABS } from './ui/BottomNav';
 import useWide from './web/useWide';
+import useTabUrl from './web/useTabUrl';
 import WebNav from './web/WebNav';
 import WebLanding from './web/WebLanding';
 import Icon from './ui/Icon';
@@ -906,6 +907,12 @@ export default function App() {
     if (isSitterMode) setSitterTab(id); else goParentTab(id);
   };
   const parentTab = showSettings ? 'account' : showUserProfile ? 'pets' : showExplore ? 'explore' : showBookings ? 'bookings' : 'home';
+  useTabUrl({
+    tab: navMode && !guides && !showRefer ? (navMode === 'sitter' ? 'host-' + sitterTab : parentTab) : null,
+    ready: !Capacitor.isNativePlatform() && !loading && splashDone && !(user && nameFor !== user.id),
+    isGuest, isHost: isSitterMode,
+    go: (t) => webGo(t.replace(/^host-/, '')),
+  });
   return (
     <>
       {screen}
