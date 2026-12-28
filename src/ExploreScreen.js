@@ -19,6 +19,8 @@ import HostBadges from './HostBadges';
 import { badgeScore } from './hostMilestones';
 import SitterMap from './SitterMap';
 import { loadServiceFeeModel, parentRupees } from './serviceFee';
+import useWide from './web/useWide';
+import HostGridCard from './web/HostGridCard';
 
 const BOARDING_REACH_KM = 15;
 const MAX_RANGE_DAYS = 31;
@@ -59,6 +61,7 @@ const toggleIn = (list, v) => (list.includes(v) ? list.filter(x => x !== v) : [.
 
 export default function ExploreScreen({ onBack, city, userLocation, onBook, onViewProfile, isGuest, onRequireSignIn, initialService, onServiceChange, initialDates }) {
   const { t: tr, lang } = useLanguage();
+  const wide = useWide();
   const [sitters, setSitters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -249,13 +252,93 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
     </fieldset>
   );
 
-  return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
-      <div style={{ ...ui.header, flexDirection:'column', alignItems:'stretch', gap:12 }}>
-        <div style={{ display:'flex', alignItems:'center', gap:12 }}>
-          <button type="button" onClick={onBack} aria-label={tr('common_back')} style={ui.backButton}>
-            <Icon name="arrowLeft" size={20} />
+  const filterBody = (
+    <>
+      <fieldset style={{ border:'none', margin:'0 0 18px', padding:0, minWidth:0 }}>
+        <legend style={{ ...ui.label, padding:0 }}>{tr('explore_freeOn')}</legend>
+        <div style={{ display:'grid', gridTemplateColumns: wide ? '1fr' : '1fr 1fr', gap:10 }}>
+          <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_dateFrom')}
+            <input type="date" value={filters.dateFrom} min={toISODate(new Date())} onChange={e => setF({ dateFrom: e.target.value, dateTo: filters.dateTo && filters.dateTo < e.target.value ? '' : filters.dateTo })}
+              style={{ ...ui.input, marginTop:4, minHeight:44 }} />
+          </label>
+          <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_dateTo')}
+            <input type="date" value={filters.dateTo} min={filters.dateFrom || toISODate(new Date())} disabled={!filters.dateFrom} onChange={e => setF({ dateTo: e.target.value })}
+              style={{ ...ui.input, marginTop:4, minHeight:44 }} />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset style={{ border:'none', margin:'0 0 18px', padding:0, minWidth:0 }}>
+        <legend style={{ ...ui.label, padding:0 }}>{tr('explore_priceRange')}</legend>
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
+          <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_priceMin')}
+            <input type="number" inputMode="numeric" min="0" value={filters.priceMin} onChange={e => setF({ priceMin: e.target.value.replace(/\D/g, '') })}
+              style={{ ...ui.input, marginTop:4, minHeight:44 }} />
+          </label>
+          <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_priceMax')}
+            <input type="number" inputMode="numeric" min="0" value={filters.priceMax} onChange={e => setF({ priceMax: e.target.value.replace(/\D/g, '') })}
+              style={{ ...ui.input, marginTop:4, minHeight:44 }} />
+          </label>
+        </div>
+      </fieldset>
+
+      {optionGroup(tr('explore_dogSize'), 'sizes', HOME_OPTIONS.sizes, z => tr(homeOptionKey('sizes', z)))}
+      {optionGroup(tr('explore_homeType'), 'homeTypes', HOME_OPTIONS.home_type, h => tr(homeOptionKey('home_type', h)))}
+      {optionGroup(tr('explore_outdoor'), 'outdoor', HOME_OPTIONS.outdoor, o => tr(homeOptionKey('outdoor', o)))}
+      {optionGroup(tr('explore_languages'), 'languages', allLanguages, languageLabel)}
+    </>
+  );
+
+  const petRow = myPets.length > 1 && (
+    <div style={{ display:'flex', gap:6, marginBottom:16, alignItems:'center', flexWrap:'wrap' }}>
+      <span style={{ fontSize:font.sm, color:color.muted, marginRight:2 }}>{tr('explore_matchingFor')}</span>
+      {myPets.map(p => {
+        const on = matchPet && matchPet.id === p.id;
+        return (
+          <button key={p.id} type="button" onClick={() => choosePet(p.id)} aria-pressed={on}
+            style={{ minHeight:36, padding:'0 12px', borderRadius:radius.pill, border:`1px solid ${on ? color.navy : color.line}`, background:on ? color.navySoft : color.surface, color:on ? color.navy : color.text, fontSize:font.sm, fontWeight:600, cursor:'pointer', fontFamily:'inherit' }}>
+            {p.name}
           </button>
+        );
+      })}
+    </div>
+  );
+
+  const areaSwitch = refPoint && (
+    <button type="button" role="switch" aria-checked={onlyMyArea} onClick={() => setOnlyMyArea(v => !v)}
+      style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, minHeight:44, padding:'0 2px', marginBottom:14, background:'none', border:'none', cursor:'pointer', fontFamily:'inherit', textAlign:'left' }}>
+      <span style={{ fontSize:font.md, color:color.text, fontWeight:600 }}>{tr('explore_onlyMyArea')}</span>
+      <span aria-hidden="true" style={{ width:40, height:24, borderRadius:radius.pill, background:onlyMyArea ? color.navy : color.line, position:'relative', flexShrink:0, transition:'background 0.15s' }}>
+        <span style={{ position:'absolute', top:3, left:onlyMyArea ? 19 : 3, width:18, height:18, borderRadius:radius.pill, background:color.surface, transition:'left 0.15s' }} />
+      </span>
+    </button>
+  );
+
+  const sortRow = (
+    <div style={{ display:'flex', gap:6, marginBottom: wide ? 0 : 16, alignItems:'center', flexWrap:'wrap' }}>
+      <span style={{ fontSize:font.sm, color:color.muted, marginRight:2 }}>{tr('explore_sortLabel')}</span>
+      {[['distance','explore_sortNearest'],['rating','explore_sortTopRated'],['price','explore_sortLowestPrice'], ...(matchPet ? [['match','explore_sortBestMatch']] : [])].map(([val,labelKey]) => {
+        const on = effectiveSort === val;
+        const off = val === 'distance' && !refPoint;
+        return (
+          <button key={val} type="button" onClick={() => setSortBy(val)} aria-pressed={on} disabled={off}
+            style={{ minHeight:36, padding:'0 12px', borderRadius:radius.pill, border:`1px solid ${on ? color.navy : color.line}`, background:on ? color.navySoft : color.surface, color:on ? color.navy : off ? color.faint : color.text, fontSize:font.sm, fontWeight:600, cursor:off ? 'default' : 'pointer', fontFamily:'inherit' }}>
+            {tr(labelKey)}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div style={{ ...ui.page, paddingBottom: navPadding, ...(wide ? { maxWidth: 1160 } : null) }}>
+      <div style={{ ...ui.header, flexDirection:'column', alignItems:'stretch', gap:12, ...(wide ? { padding:'20px 24px 14px', position:'static', borderBottom:'none' } : null) }}>
+        <div style={{ display:'flex', alignItems:'center', gap:12 }}>
+          {!wide && (
+            <button type="button" onClick={onBack} aria-label={tr('common_back')} style={ui.backButton}>
+              <Icon name="arrowLeft" size={20} />
+            </button>
+          )}
           <div style={{ minWidth:0 }}>
             <h1 style={ui.headerTitle}>{tr('explore_title', { city })}</h1>
             {refLabel && (
@@ -274,7 +357,17 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
         </label>
       </div>
 
-      <div style={{ padding:'12px 16px 0' }}>
+      <div style={wide ? { display:'grid', gridTemplateColumns:'280px minmax(0, 1fr)', gap:32, padding:'8px 24px 0', alignItems:'start' } : { padding:'12px 16px 0' }}>
+        {wide && (
+          <aside aria-label={tr('explore_filtersTitle')} style={{ position:'sticky', top:16, maxHeight:'calc(100vh - var(--fw-bar-h, 0px) - 32px)', overflowY:'auto', ...ui.card, padding:20 }}>
+            <h2 style={{ fontSize:font.lg, fontWeight:700, color:color.ink, margin:'0 0 16px' }}>{tr('explore_filtersTitle')}</h2>
+            {areaSwitch}
+            {petRow}
+            {filterBody}
+            <button type="button" onClick={() => setFilters(NO_FILTERS)} style={{ ...ui.secondaryButton, width:'100%' }}>{tr('explore_clearAll')}</button>
+          </aside>
+        )}
+        <div style={{ minWidth:0 }}>
         <div style={{ display:'flex', gap:8, overflowX:'auto', marginBottom:12, paddingBottom:4 }}>
           {SERVICES.map(s => {
             const on = activeService === s.id;
@@ -287,11 +380,12 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
           })}
         </div>
 
-        <div style={{ display:'flex', gap:8, marginBottom:12, alignItems:'center', justifyContent:'space-between' }}>
-          <button type="button" onClick={() => setShowFilters(true)} aria-haspopup="dialog"
+        <div style={{ display:'flex', gap:8, marginBottom:12, alignItems:'center', justifyContent:'space-between', flexWrap:'wrap' }}>
+          {wide && sortRow}
+          {!wide && <button type="button" onClick={() => setShowFilters(true)} aria-haspopup="dialog"
             style={{ ...ui.secondaryButton, minHeight:44, padding:'0 14px', fontSize:14, borderColor: chips.length ? color.navy : color.line, color: chips.length ? color.navy : color.ink }}>
             <Icon name="filter" size={16} />{chips.length ? tr('explore_filtersCount', { n: chips.length }) : tr('explore_filters')}
-          </button>
+          </button>}
           <div role="group" aria-label={tr('explore_viewLabel')} style={{ display:'flex', border:`1px solid ${color.line}`, borderRadius:radius.md, overflow:'hidden', background:color.surface }}>
             {[['list', 'explore_viewList', 'fileText'], ['map', 'explore_viewMap', 'map']].map(([id, key, icon]) => {
               const on = view === id;
@@ -320,44 +414,9 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
           </div>
         )}
 
-        <div style={{ display:'flex', gap:6, marginBottom:16, alignItems:'center', flexWrap:'wrap' }}>
-          <span style={{ fontSize:font.sm, color:color.muted, marginRight:2 }}>{tr('explore_sortLabel')}</span>
-          {[['distance','explore_sortNearest'],['rating','explore_sortTopRated'],['price','explore_sortLowestPrice'], ...(matchPet ? [['match','explore_sortBestMatch']] : [])].map(([val,labelKey]) => {
-            const on = effectiveSort === val;
-            const off = val === 'distance' && !refPoint;
-            return (
-              <button key={val} type="button" onClick={() => setSortBy(val)} aria-pressed={on} disabled={off}
-                style={{ minHeight:36, padding:'0 12px', borderRadius:radius.pill, border:`1px solid ${on ? color.navy : color.line}`, background:on ? color.navySoft : color.surface, color:on ? color.navy : off ? color.faint : color.text, fontSize:font.sm, fontWeight:600, cursor:off ? 'default' : 'pointer', fontFamily:'inherit' }}>
-                {tr(labelKey)}
-              </button>
-            );
-          })}
-        </div>
-
-        {myPets.length > 1 && (
-          <div style={{ display:'flex', gap:6, marginBottom:16, alignItems:'center', flexWrap:'wrap' }}>
-            <span style={{ fontSize:font.sm, color:color.muted, marginRight:2 }}>{tr('explore_matchingFor')}</span>
-            {myPets.map(p => {
-              const on = matchPet && matchPet.id === p.id;
-              return (
-                <button key={p.id} type="button" onClick={() => choosePet(p.id)} aria-pressed={on}
-                  style={{ minHeight:36, padding:'0 12px', borderRadius:radius.pill, border:`1px solid ${on ? color.navy : color.line}`, background:on ? color.navySoft : color.surface, color:on ? color.navy : color.text, fontSize:font.sm, fontWeight:600, cursor:'pointer', fontFamily:'inherit' }}>
-                  {p.name}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {refPoint && (
-          <button type="button" role="switch" aria-checked={onlyMyArea} onClick={() => setOnlyMyArea(v => !v)}
-            style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'space-between', gap:12, minHeight:44, padding:'0 2px', marginBottom:14, background:'none', border:'none', cursor:'pointer', fontFamily:'inherit', textAlign:'left' }}>
-            <span style={{ fontSize:font.md, color:color.text, fontWeight:600 }}>{tr('explore_onlyMyArea')}</span>
-            <span aria-hidden="true" style={{ width:40, height:24, borderRadius:radius.pill, background:onlyMyArea ? color.navy : color.line, position:'relative', flexShrink:0, transition:'background 0.15s' }}>
-              <span style={{ position:'absolute', top:3, left:onlyMyArea ? 19 : 3, width:18, height:18, borderRadius:radius.pill, background:color.surface, transition:'left 0.15s' }} />
-            </span>
-          </button>
-        )}
+        {!wide && sortRow}
+        {!wide && petRow}
+        {!wide && areaSwitch}
 
         {loading && (
           <div aria-busy="true">
@@ -386,7 +445,17 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
           <SitterMap sitters={filtered} center={refPoint || cityCentre(city)} onOpen={s => (onViewProfile ? onViewProfile(s) : onBook && onBook(s))} />
         )}
 
-        {!loading && view === 'list' && filtered.map(s => {
+        {!loading && view === 'list' && wide && filtered.length > 0 && (
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))', gap:20, alignItems:'stretch' }}>
+            {filtered.map(s => (
+              <HostGridCard key={s.id} s={s} tr={tr} fav={favorites.includes(s.id)} onFav={toggleFavorite} onOpen={onViewProfile} onBook={onBook}
+                days={days} matchPet={matchPet} serviceNames={SERVICE_NAME_KEYS}
+                home={isBoardingHost(s.provider_type) && (activeService === 'boarding' || s.provider_type === 'boarding') ? homeSummary(tr, s.home_details) : ''} />
+            ))}
+          </div>
+        )}
+
+        {!loading && view === 'list' && !wide && filtered.map(s => {
           const fav = favorites.includes(s.id);
           const home = isBoardingHost(s.provider_type) && (activeService === 'boarding' || s.provider_type === 'boarding') ? homeSummary(tr, s.home_details) : '';
           return (
@@ -458,6 +527,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
             </div>
           );
         })}
+        </div>
       </div>
 
       {showFilters && (
@@ -472,38 +542,7 @@ export default function ExploreScreen({ onBack, city, userLocation, onBook, onVi
               </button>
             </div>
 
-            <fieldset style={{ border:'none', margin:'0 0 18px', padding:0 }}>
-              <legend style={{ ...ui.label, padding:0 }}>{tr('explore_freeOn')}</legend>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-                <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_dateFrom')}
-                  <input type="date" value={filters.dateFrom} min={toISODate(new Date())} onChange={e => setF({ dateFrom: e.target.value, dateTo: filters.dateTo && filters.dateTo < e.target.value ? '' : filters.dateTo })}
-                    style={{ ...ui.input, marginTop:4, minHeight:44 }} />
-                </label>
-                <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_dateTo')}
-                  <input type="date" value={filters.dateTo} min={filters.dateFrom || toISODate(new Date())} disabled={!filters.dateFrom} onChange={e => setF({ dateTo: e.target.value })}
-                    style={{ ...ui.input, marginTop:4, minHeight:44 }} />
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset style={{ border:'none', margin:'0 0 18px', padding:0 }}>
-              <legend style={{ ...ui.label, padding:0 }}>{tr('explore_priceRange')}</legend>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10 }}>
-                <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_priceMin')}
-                  <input type="number" inputMode="numeric" min="0" value={filters.priceMin} onChange={e => setF({ priceMin: e.target.value.replace(/\D/g, '') })}
-                    style={{ ...ui.input, marginTop:4, minHeight:44 }} />
-                </label>
-                <label style={{ fontSize:font.sm, color:color.muted }}>{tr('explore_priceMax')}
-                  <input type="number" inputMode="numeric" min="0" value={filters.priceMax} onChange={e => setF({ priceMax: e.target.value.replace(/\D/g, '') })}
-                    style={{ ...ui.input, marginTop:4, minHeight:44 }} />
-                </label>
-              </div>
-            </fieldset>
-
-            {optionGroup(tr('explore_dogSize'), 'sizes', HOME_OPTIONS.sizes, z => tr(homeOptionKey('sizes', z)))}
-            {optionGroup(tr('explore_homeType'), 'homeTypes', HOME_OPTIONS.home_type, h => tr(homeOptionKey('home_type', h)))}
-            {optionGroup(tr('explore_outdoor'), 'outdoor', HOME_OPTIONS.outdoor, o => tr(homeOptionKey('outdoor', o)))}
-            {optionGroup(tr('explore_languages'), 'languages', allLanguages, languageLabel)}
+            {filterBody}
 
             <div style={{ display:'flex', gap:10, marginTop:4 }}>
               <button type="button" onClick={() => setFilters(NO_FILTERS)} style={{ ...ui.secondaryButton, flex:1 }}>{tr('explore_clearAll')}</button>

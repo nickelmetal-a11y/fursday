@@ -7,6 +7,7 @@ import { sitterRating } from './sitterCard';
 import { useServiceFee, parentPaise } from './serviceFee';
 import SitterRating from './SitterRating';
 import { ShareSheet, shareLink, shareUrlFor, slugForSitter } from './ShareProfileCard';
+import useWide from './web/useWide';
 import { color, font, radius, ui, PAGE_W } from './theme';
 import Icon from './ui/Icon';
 import VerifiedTick from './ui/VerifiedTick';
@@ -47,6 +48,7 @@ function Stars({ n, size = 13 }) {
 
 export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, onRequireSignIn, onAskQuestion }) {
   const { t: tr, lang } = useLanguage();
+  const wide = useWide();
   const feeOn = useServiceFee();
   const TAG_LABELS = { walk30: tr('sitterProfile_tagWalk30'), boarding: tr('sitterProfile_tagBoarding'), daycare: tr('sitterProfile_tagDaycare') };
   const [liked, setLiked] = useState(false);
@@ -169,9 +171,39 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
     if ((await shareLink(payload)) === 'fallback') setShareSheet(payload);
   };
 
+
+  const askCard = onAskQuestion && (
+    <div style={{ ...ui.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ fontSize: font.md, color: color.text, lineHeight: 1.5 }}>{tr('sitterProfile_askHint', { name: firstName })}</div>
+      <button type="button" onClick={() => onAskQuestion(s)} style={{ ...ui.secondaryButton, width: '100%' }}>
+        <Icon name="message" size={18} />{tr('sitterProfile_askQuestion')}
+      </button>
+    </div>
+  );
+
+  const pausedCard = paused && (
+    <div role="status" style={{ ...ui.card, display: 'flex', gap: 10, alignItems: 'flex-start', background: color.warningSoft, color: color.warning, fontSize: font.md, fontWeight: 600, lineHeight: 1.5 }}>
+      <Icon name="info" size={20} style={{ flexShrink: 0, marginTop: 1 }} />
+      <span>{tr('sitterProfile_pausedNotice', { name: firstName })}</span>
+    </div>
+  );
+
+  const bookPanel = (
+    <div style={{ ...ui.card, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div>
+        <div style={{ fontSize: font.xs, color: color.muted }}>{tr('sitterProfile_statFromLabel')}</div>
+        <div style={{ fontSize: font.xxl, fontWeight: 700, color: color.ink, fontVariantNumeric: 'tabular-nums' }}>{shownPrice}</div>
+      </div>
+      <SitterRating rating={rating} count={reviewCount} size={14} />
+      <button type="button" onClick={onBook} disabled={paused} style={{ ...ui.primaryButton, width: '100%', opacity: paused ? 0.5 : 1, cursor: paused ? 'not-allowed' : 'pointer' }}>
+        {tr(paused ? 'sitterProfile_pausedButton' : 'sitterProfile_bookNowButton')}
+      </button>
+    </div>
+  );
+
   return (
-    <div style={{ ...ui.page, paddingBottom: 'calc(96px + env(safe-area-inset-bottom))' }}>
-      <div style={{ ...ui.header, justifyContent: 'space-between' }}>
+    <div style={{ ...ui.page, paddingBottom: wide ? 48 : 'calc(96px + env(safe-area-inset-bottom))', ...(wide ? { maxWidth: 1160 } : null) }}>
+      <div style={{ ...ui.header, justifyContent: 'space-between', ...(wide ? { padding: '20px 24px 8px', position: 'static', borderBottom: 'none' } : null) }}>
         <button type="button" onClick={onBack} aria-label={tr('common_back')} style={ui.backButton}>
           <Icon name="arrowLeft" size={20} />
         </button>
@@ -186,8 +218,10 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
         </div>
       </div>
 
-      <div style={{ background: color.surface, padding: '20px 16px', borderBottom: `1px solid ${color.line}`, display: 'flex', gap: 16, alignItems: 'center' }}>
-        <div style={{ width: 80, height: 80, borderRadius: radius.lg, background: color.navySoft, color: color.navy, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: font.xxl, fontWeight: 700, overflow: 'hidden', flexShrink: 0 }}>
+      <div style={wide ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: 32, padding: '0 24px', alignItems: 'start' } : undefined}>
+      <div style={{ minWidth: 0 }}>
+      <div style={{ background: color.surface, padding: '20px 16px', borderBottom: `1px solid ${color.line}`, display: 'flex', gap: 16, alignItems: 'center', ...(wide ? { padding: 24, border: `1px solid ${color.line}`, borderRadius: radius.lg, gap: 24 } : null) }}>
+        <div style={{ width: wide ? 132 : 80, height: wide ? 132 : 80, borderRadius: radius.lg, background: color.navySoft, color: color.navy, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: font.xxl, fontWeight: 700, overflow: 'hidden', flexShrink: 0 }}>
           {s.profilePhoto ? <img src={s.profilePhoto} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (s.emoji || name[0].toUpperCase())}
         </div>
         <div style={{ minWidth: 0 }}>
@@ -211,7 +245,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
         </div>
       </div>
 
-      <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ padding: wide ? '16px 0 0' : 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ ...ui.card, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)' }}>
           {[
             { val: rating != null ? tr('sitterProfile_ratingValue', { rating: rating.toFixed(1) }) : tr('rating_new'), lbl: tr('sitterProfile_statRatingLabel') },
@@ -225,21 +259,9 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
           ))}
         </div>
 
-        {onAskQuestion && (
-          <div style={{ ...ui.card, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: font.md, color: color.text, lineHeight: 1.5 }}>{tr('sitterProfile_askHint', { name: firstName })}</div>
-            <button type="button" onClick={() => onAskQuestion(s)} style={{ ...ui.secondaryButton, width: '100%' }}>
-              <Icon name="message" size={18} />{tr('sitterProfile_askQuestion')}
-            </button>
-          </div>
-        )}
+        {!wide && askCard}
 
-        {paused && (
-          <div role="status" style={{ ...ui.card, display: 'flex', gap: 10, alignItems: 'flex-start', background: color.warningSoft, color: color.warning, fontSize: font.md, fontWeight: 600, lineHeight: 1.5 }}>
-            <Icon name="info" size={20} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{tr('sitterProfile_pausedNotice', { name: firstName })}</span>
-          </div>
-        )}
+        {!wide && pausedCard}
 
         {s.id && !paused && <AvailabilityView sitterId={s.id} profile={weekly} />}
 
@@ -353,13 +375,22 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
 
         {meId && s.user_id && s.user_id !== meId && (
           <button type="button" onClick={() => setReportSheet({ target: { id: s.user_id, name: firstName }, kind: 'profile', refId: s.id })}
-            style={{ ...ui.secondaryButton, width: '100%', marginBottom: 90 }}>
+            style={{ ...ui.secondaryButton, width: '100%', marginBottom: wide ? 0 : 90 }}>
             <Icon name="shield" size={18} />{tr('report_menuTitle')}
           </button>
         )}
       </div>
+      </div>
+      {wide && (
+        <aside style={{ position: 'sticky', top: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {bookPanel}
+          {askCard}
+          {pausedCard}
+        </aside>
+      )}
+      </div>
 
-      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: color.surface, borderTop: `1px solid ${color.line}`, zIndex: 100 }}>
+      {!wide && <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: color.surface, borderTop: `1px solid ${color.line}`, zIndex: 100 }}>
         <div style={{ maxWidth: PAGE_W, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: font.xs, color: color.muted }}>{tr('sitterProfile_statFromLabel')}</div>
@@ -369,7 +400,7 @@ export default function SitterProfile({ onBack, onBook, sitter, city, isGuest, o
             {tr(paused ? 'sitterProfile_pausedButton' : 'sitterProfile_bookNowButton')}
           </button>
         </div>
-      </div>
+      </div>}
       {reportSheet && meId && (
         <ReportBlockSheet myId={meId} target={reportSheet.target} kind={reportSheet.kind} refId={reportSheet.refId}
           start={reportSheet.kind === 'review' ? 'report' : 'menu'} canBlock={reportSheet.kind !== 'review'} onClose={() => setReportSheet(null)} />
