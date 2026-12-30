@@ -12,6 +12,7 @@ import CareLevel from './ui/CareLevel';
 import PawTrails from './ui/PawTrails';
 import ReferCard from './ui/ReferCard';
 import BringFamilies from './ui/BringFamilies';
+import InstallPrompt from './ui/InstallPrompt';
 import SocialLinks from './ui/SocialLinks';
 import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
@@ -669,6 +670,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
 
       <div style={{ padding: '16px 16px 0' }}>
         {sitterProfile?.user_id && <TourEntry role="host" userId={sitterProfile.user_id} style={{ marginBottom: 14 }} />}
+        <InstallPrompt style={{ marginBottom: 14 }} />
         {onRefer && <div style={{ marginBottom: 14 }}><ReferCard onClick={onRefer} /></div>}
         {sitterProfile?.status === 'active' && <BringFamilies profile={sitterProfile} />}
         {sitterProfile?.status === 'active' && sitterProfile.is_paused && tab !== 'requests' && (

@@ -16,6 +16,7 @@ import CareLevel from './ui/CareLevel';
 import ReferCard from './ui/ReferCard';
 import SocialLinks from './ui/SocialLinks';
 import { TourEntry } from './ui/Tour';
+import InstallPrompt from './ui/InstallPrompt';
 import SitterDashboard from './SitterDashboard';
 import PaymentScreen from './PaymentScreen';
 import UserProfile from './UserProfile';
@@ -789,6 +790,8 @@ export default function App() {
       </header>
 
       {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
+
+      <InstallPrompt style={{ margin: '12px 16px 0' }} />
 
       {isGuest && <PetMatcher hosts={realSitters} loading={sittersLoading} city={city} onOpenHost={setSelectedSitter} onBrowse={() => goParentTab('explore')} onSignIn={() => requireSignIn(null)} />}
 
