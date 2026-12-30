@@ -60,6 +60,7 @@ import AddressBook, { loadSavedAddresses, makeDefaultAddress, addressIcon, addre
 import { nearestLocality } from './geo';
 import { badgeScore } from './hostMilestones';
 import { captureLanding } from './growth';
+import { SERVICE_PHOTOS } from './web/photos';
 
 const readRole = (id) => { try { return localStorage.getItem('fursday_role_' + id); } catch { return null; } };
 const writeRole = (id, role) => { try { localStorage.setItem('fursday_role_' + id, role); } catch { /* private window */ } };
@@ -676,10 +677,10 @@ export default function App() {
   const place = homeAddress ? homeAddress.area
     : neighbourhood && cityForCoords(userLocation?.lat, userLocation?.lng) === city ? neighbourhood : tr(city === 'Pune' ? 'city_pune' : 'city_ncr');
   const services = [
-    { id: 'walk30', icon: 'walk', label: tr('home_svcWalk') },
-    { id: 'boarding', icon: 'boarding', label: tr('home_svcBoarding') },
-    { id: 'daycare', icon: 'sun', label: tr('home_svcDaycare') },
-    { id: 'broadcast', icon: 'megaphone', label: tr('home_svcAnyone') },
+    { id: 'walk30', photo: SERVICE_PHOTOS.walk30, label: tr('home_svcWalk') },
+    { id: 'boarding', photo: SERVICE_PHOTOS.boarding, label: tr('home_svcBoarding') },
+    { id: 'daycare', photo: SERVICE_PHOTOS.daycare, label: tr('home_svcDaycare') },
+    { id: 'broadcast', photo: SERVICE_PHOTOS.broadcast, label: tr('home_svcAnyone') },
   ];
   const openService = (id) => {
     if (id === 'broadcast') { if (isGuest) requireSignIn({ type: 'broadcast' }); else setShowBroadcast(true); return; }
@@ -757,8 +758,8 @@ export default function App() {
           {services.map(svc => (
             <button key={svc.id} type="button" onClick={() => openService(svc.id)}
               style={wide ? { background:color.surface, border:`1px solid ${color.line}`, borderRadius:radius.lg, padding:14, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'flex-start', gap:12, fontFamily:font.family, textAlign:'left' } : { background:'none', border:'none', padding:'4px 0', cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:8, fontFamily:font.family }}>
-              <span style={{ width:60, height:60, borderRadius:radius.lg, background:color.tile, display:'flex', alignItems:'center', justifyContent:'center', color:color.navy }}>
-                <Icon name={svc.icon} size={26} />
+              <span style={{ width:'100%', aspectRatio: wide ? '4 / 3' : '1 / 1', borderRadius:radius.lg, background:color.tile, overflow:'hidden', display:'block' }}>
+                <img src={svc.photo} alt="" loading="lazy" decoding="async" style={{ width:'100%', height:'100%', objectFit:'cover', display:'block' }} />
               </span>
               <span style={{ fontSize: wide ? 14 : 12, fontWeight:600, color:color.text, textAlign: wide ? 'left' : 'center', lineHeight:1.25 }}>{svc.label}</span>
             </button>

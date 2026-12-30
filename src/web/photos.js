@@ -12,3 +12,11 @@ export const PHOTOS = {
   husky: { src: base + 'husky.jpg', alt: 'A husky with blue eyes and a teal collar' },
   collie: { src: base + 'collie-beach.jpg', alt: 'A fluffy collie smiling on a beach' },
 };
+
+// Small square crops of the photos above for the Home service tiles (320px, about 17 KB each).
+export const SERVICE_PHOTOS = {
+  walk30: base + 'svc-walk.jpg',
+  boarding: base + 'svc-boarding.jpg',
+  daycare: base + 'svc-daycare.jpg',
+  broadcast: base + 'svc-ask.jpg',
+};
