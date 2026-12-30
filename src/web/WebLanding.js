@@ -13,6 +13,7 @@ import { useLanguage } from '../i18n';
 import './strings';
 import './landingStrings';
 import './landing.css';
+import WhatIsFursday from '../ui/WhatIsFursday';
 
 // Front door of the website for visitors on a computer. Everything here maps to something the product really does;
 // buttons open the same screens the app uses (the app's handlers are passed in).
@@ -63,6 +64,7 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
                 <span key={k} className="lp-chip"><Icon name={ic} size={15} />{tr(k)}</span>
               ))}
             </div>
+            <WhatIsFursday style={{ marginTop: 24 }} />
           </div>
           <div className="lp-collage" aria-hidden={false}>
             <div className="lp-photo main"><img src={PHOTOS.golden.src} alt={PHOTOS.golden.alt} fetchPriority="high" /></div>

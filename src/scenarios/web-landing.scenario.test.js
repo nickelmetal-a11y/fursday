@@ -25,6 +25,7 @@ describe('Website landing page', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/favourite\s+humans\s+one tap away/i);
     expect(screen.getByText('KYC-checked hosts', { selector: 'h3' })).toBeInTheDocument();
     expect(screen.getByText('4-digit handshake')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'What Fursday is' })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\bdogs?\b/i);
   });
 
