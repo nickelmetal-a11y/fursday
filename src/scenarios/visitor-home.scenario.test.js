@@ -133,6 +133,7 @@ describe('Home for a visitor and for a signed-in parent', () => {
     expect(await screen.findByRole('heading', { name: 'Tell us about your pet. See who fits.' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The 4-digit handshake' })).toBeInTheDocument();
     expect(screen.getByText('Top hosts near you')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'What Fursday is' })).toBeInTheDocument();
   }, 20000);
 
   test('M12: a signed-in parent does not see them', async () => {
@@ -141,6 +142,7 @@ describe('Home for a visitor and for a signed-in parent', () => {
     expect(await screen.findByText('Top hosts near you', {}, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Tell us about your pet. See who fits.' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'The 4-digit handshake' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'What Fursday is' })).toBeNull();
   }, 20000);
 });
 

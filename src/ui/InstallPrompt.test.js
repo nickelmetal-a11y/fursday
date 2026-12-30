@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
-import InstallPrompt, { resetInstallPrompt } from './InstallPrompt';
+import InstallPrompt, { InstallLink, resetInstallPrompt } from './InstallPrompt';
 
 const UA = window.navigator.userAgent;
 
@@ -70,6 +70,16 @@ describe('InstallPrompt: open the app or stay on the website', () => {
     const { container } = render(<InstallPrompt />);
     offerInstall();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  test('I8: on a computer the top bar gets a quiet Install app link while the browser can install, and it opens the browser prompt', async () => {
+    window.matchMedia = (q) => ({ matches: q.includes('min-width: 960px'), addEventListener() {}, removeEventListener() {} });
+    const { container } = render(<InstallLink />);
+    expect(container).toBeEmptyDOMElement();
+    const ev = offerInstall('accepted');
+    fireEvent.click(await screen.findByRole('button', { name: /Install app/ }));
+    await waitFor(() => expect(ev.prompt).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
   test('I7: nothing shows on a computer-width screen', () => {

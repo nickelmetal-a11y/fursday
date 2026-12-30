@@ -17,6 +17,7 @@ import ReferCard from './ui/ReferCard';
 import SocialLinks from './ui/SocialLinks';
 import { TourEntry } from './ui/Tour';
 import InstallPrompt from './ui/InstallPrompt';
+import WhatIsFursday from './ui/WhatIsFursday';
 import SitterDashboard from './SitterDashboard';
 import PaymentScreen from './PaymentScreen';
 import UserProfile from './UserProfile';
@@ -739,6 +740,8 @@ export default function App() {
       </header>
 
       {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
+
+      {isGuest && <WhatIsFursday style={{ margin: '14px 16px 0' }} />}
 
       <InstallPrompt style={{ margin: '12px 16px 0' }} />
 

@@ -11,7 +11,8 @@ Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY
       - Host blocks days or a range, or pauses bookings (needs migration 055)
       - Care level, tour, Refer and earn on both home screens
       - Website layout on computers (live on app.fursday.in 2026-12-30): top bar, landing page with real photos in the app theme, Find care side panel, host profile booking panel, two-column signed-in and host pages, web addresses /find /bookings /pets /account
-      - Install card on phones: Install app (home screen) or Stay on website
+      - Install card on phones, Install app link in the computer top bar, or Stay on website
+      - First-screen intro for visitors: rotating line and Find, Meet, Book chips
       - Visitor Home: pet matcher (4 taps, real hosts that fit and why), example of the 4-digit start code
       - No host found: admins alerted at most every 12 hours, the parent is told the team is working on it
       - Why this host fits your pet, Best match sort, Get ready checklist, Care guides

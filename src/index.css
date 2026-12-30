@@ -75,3 +75,7 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Robo
   --fw-tile: #EAF0EA;
   --fw-line: #DDE6DC;
 }
+
+/* "Find, Meet, Book" strip on the visitor Home: the step that is lit gives one small pop. Movement only when the person has not asked for less. */
+@keyframes fw-pop { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) { .fw-step-on { animation: fw-pop 0.7s ease-out; } }

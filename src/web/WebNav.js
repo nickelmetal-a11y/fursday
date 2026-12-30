@@ -2,6 +2,7 @@ import React from 'react';
 import Icon from '../ui/Icon';
 import LanguageToggle from '../LanguageToggle';
 import { useLanguage } from '../i18n';
+import { InstallLink } from '../ui/InstallPrompt';
 import './strings';
 import './web.css';
 
@@ -32,6 +33,7 @@ export default function WebNav({ tabs, active, onSelect, badges = {}, guest, onH
           ))}
         </nav>
         <div className="fw-right">
+          <InstallLink />
           <LanguageToggle inline bar />
           {guest && <button type="button" className="fw-cta" onClick={onSignIn}>{tr('web_signIn')}</button>}
         </div>
