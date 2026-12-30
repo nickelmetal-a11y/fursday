@@ -21,7 +21,6 @@ registerTranslations({
     web_refund: 'Refunds',
     web_deleteAccount: 'Delete account',
     web_newYear: 'New Year boarding',
-    web_operator: 'Fursday is operated by Leela Mathur, sole proprietor, Gurugram, Haryana. Udyam Registration No. UDYAM-HR-05-0219448.',
     web_rights: 'All rights reserved.',
   },
   hi: {
@@ -42,7 +41,6 @@ registerTranslations({
     web_refund: 'रिफंड',
     web_deleteAccount: 'अकाउंट हटाएं',
     web_newYear: 'नववर्ष बोर्डिंग',
-    web_operator: 'Fursday का संचालन लीला माथुर, एकल स्वामी, गुरुग्राम, हरियाणा करती हैं। उद्यम पंजीकरण संख्या UDYAM-HR-05-0219448।',
     web_rights: 'सर्वाधिकार सुरक्षित।',
   },
 });

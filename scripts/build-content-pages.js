@@ -10,11 +10,8 @@ const pub = path.join(root, 'public');
 const SITE = 'https://app.fursday.in';
 const UPDATED = '27 December 2026';
 
-const legalSrc = fs.readFileSync(path.join(__dirname, 'build-legal-pages.js'), 'utf8');
 const socialSrc = fs.readFileSync(path.join(root, 'src', 'socialLinks.js'), 'utf8');
 const pick = (src, name) => (src.match(new RegExp(name + " = '([^']*)'")) || [])[1] || '';
-const OPERATOR = pick(legalSrc, 'OPERATOR');
-const UDYAM = pick(legalSrc, 'UDYAM');
 const INSTAGRAM = pick(socialSrc, 'INSTAGRAM_URL');
 const FACEBOOK = pick(socialSrc, 'FACEBOOK_URL');
 
@@ -98,7 +95,7 @@ ${jsonld || ''}
 <h1>${esc(h1)}</h1>
 ${body}
 <div class="box"><p><strong>${esc(ctaLabel || 'Meet a host near you')}</strong><br>It is free to look, to message hosts and to book a meet and greet.</p>${cta(slug, ctaLabel || 'Find a host on Fursday')}</div>
-<div class="meta">Last updated ${UPDATED}. Fursday is operated by ${esc(OPERATOR)}, India. Udyam Registration No. ${esc(UDYAM)}.</div>
+<div class="meta">Last updated ${UPDATED}.</div>
 <nav class="foot">
   <a href="/guides">Guides</a>
   <a href="/gurgaon/pet-boarding">Pet boarding</a>

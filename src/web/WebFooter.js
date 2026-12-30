@@ -41,7 +41,6 @@ export default function WebFooter() {
           {col(tr('web_footHelp'), [['/terms', tr('web_terms')], ['/privacy', tr('web_privacy')], ['/refund', tr('web_refund')], ['/delete-account', tr('web_deleteAccount')]])}
         </div>
         <div className="fw-foot-small">
-          <div>{tr('web_operator')}</div>
           <div>© {new Date().getFullYear()} Fursday. {tr('web_rights')}</div>
         </div>
       </div>

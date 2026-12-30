@@ -29,7 +29,7 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
   }, [hosts.length, loading]);
 
   const how = () => { const el = document.getElementById('lp-how'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-  const ticker = ['landing_m1', 'landing_m2', 'landing_m3', 'landing_m4', 'landing_m5', 'landing_m6', 'landing_m7', 'landing_m8', 'landing_m9'].map(k => tr(k));
+  const strip = ['landing_m1', 'landing_m2', 'landing_m3', 'landing_m4', 'landing_m5', 'landing_m9'].map(k => tr(k));
   const services = [
     { id: 'walk30', photo: PHOTOS.walk, title: tr('landing_walkT'), body: tr('landing_walkB') },
     { id: 'boarding', photo: PHOTOS.terrier, title: tr('landing_stayT'), body: tr('landing_stayB') },
@@ -57,7 +57,7 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
               <button type="button" className="lp-btn" onClick={onFind}>{tr('landing_ctaFind')}<Icon name="chevronRight" size={20} /></button>
               <button type="button" className="lp-btn ghost" onClick={how}>{tr('landing_ctaHow')}</button>
             </div>
-            <p className="lp-note">{tr('landing_webNote')}</p>
+            <p className="lp-webnote">{tr('landing_webNote')}</p>
             <div className="lp-chips">
               {[['shield', 'landing_chip1'], ['key', 'landing_chip2'], ['heart', 'landing_chip3']].map(([ic, k]) => (
                 <span key={k} className="lp-chip"><Icon name={ic} size={15} />{tr(k)}</span>
@@ -75,11 +75,9 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
         </div>
       </section>
 
-      <div className="lp-marq" aria-hidden="true">
-        <div className="lp-marq-track">
-          {[0, 1].map(n => <div key={n} style={{ display: 'flex' }}>{ticker.map((w, i) => <span key={i}>{w}</span>)}</div>)}
-        </div>
-      </div>
+      <ul className="lp-strip">
+        {strip.map((w, i) => <li key={i}>{w}</li>)}
+      </ul>
 
       {promo && <div className="lp-promo"><div className="lp-wrap"><PromoBanner promo={promo} onUse={onUsePromo} /></div></div>}
 
