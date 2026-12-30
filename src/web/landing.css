@@ -32,6 +32,7 @@
 .lp-h1 { font-size: clamp(46px, 5.6vw, 82px); margin: 22px 0 20px; }
 .lp-h1 em { font-style: normal; background: linear-gradient(transparent 62%, rgba(232, 137, 43, 0.32) 62%); padding: 0 6px; margin: 0 -6px; }
 .lp-cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
+.lp-note { margin: 14px 0 0; font-size: 14px; font-weight: 600; color: #6A7085; }
 .lp-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .lp-chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 99px; background: #EEF1F7; color: #14254A; font-size: 13px; font-weight: 600; }
 
