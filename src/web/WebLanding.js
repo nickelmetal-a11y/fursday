@@ -14,21 +14,11 @@ import './strings';
 import './landingStrings';
 import './landing.css';
 
-const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap';
-
 // Front door of the website for visitors on a computer. Everything here maps to something the product really does;
 // buttons open the same screens the app uses (the app's handlers are passed in).
 export default function WebLanding({ hosts = [], loading, promo, onFind, onService, onOpenHost, onSignIn, onBecomeHost, onUsePromo, onOpenGuide, onAllGuides }) {
   const { t: tr } = useLanguage();
   const root = useRef(null);
-
-  useEffect(() => {
-    if (!document.querySelector('link[data-fw-font]')) {
-      const l = document.createElement('link');
-      l.rel = 'stylesheet'; l.href = FONT_HREF; l.setAttribute('data-fw-font', '1');
-      document.head.appendChild(l);
-    }
-  }, []);
 
   useEffect(() => {
     const els = root.current ? root.current.querySelectorAll('.lp-rise') : [];
@@ -46,7 +36,7 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
     { id: 'daycare', photo: PHOTOS.collie, title: tr('landing_dayT'), body: tr('landing_dayB') },
     { id: 'broadcast', photo: PHOTOS.corgi, title: tr('landing_nearT'), body: tr('landing_nearB') },
   ];
-  const story = [PHOTOS.spaniel, PHOTOS.golden, PHOTOS.terrier, PHOTOS.husky, PHOTOS.collie, PHOTOS.lab];
+  const story = [PHOTOS.spaniel, PHOTOS.golden, PHOTOS.terrier, PHOTOS.husky, PHOTOS.collie, PHOTOS.beagle];
   const trust = [
     { icon: 'shield', t: tr('landing_t1T'), b: tr('landing_t1B') },
     { icon: 'check', t: tr('landing_t2T'), b: tr('landing_t2B') },
@@ -74,9 +64,9 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
             </div>
           </div>
           <div className="lp-collage" aria-hidden={false}>
-            <div className="lp-photo main"><img src={PHOTOS.pug.src} alt={PHOTOS.pug.alt} fetchPriority="high" /></div>
+            <div className="lp-photo main"><img src={PHOTOS.golden.src} alt={PHOTOS.golden.alt} fetchPriority="high" /></div>
             <div className="lp-photo a"><img src={PHOTOS.corgi.src} alt={PHOTOS.corgi.alt} /></div>
-            <div className="lp-photo b"><img src={PHOTOS.lab.src} alt={PHOTOS.lab.alt} /></div>
+            <div className="lp-photo b"><img src={PHOTOS.terrier.src} alt={PHOTOS.terrier.alt} /></div>
             <span className="lp-sticker s1"><Icon name="heart" size={16} />{tr('landing_stk1')}</span>
             <span className="lp-sticker s2">{tr('landing_stk2')}<span className="code">{['4', '2', '7', '1'].map((d, i) => <b key={i}>{d}</b>)}</span></span>
             <span className="lp-sticker s3"><Icon name="shield" size={16} color="#1F7A4D" />{tr('landing_stk3')}</span>
@@ -251,7 +241,7 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
             </div>
           </div>
           <div className="lp-final-photos" aria-hidden="true">
-            <div className="lp-photo p1"><img src={PHOTOS.pug.src} alt="" loading="lazy" /></div>
+            <div className="lp-photo p1"><img src={PHOTOS.golden.src} alt="" loading="lazy" /></div>
             <div className="lp-photo p2"><img src={PHOTOS.beagle.src} alt="" loading="lazy" /></div>
           </div>
         </div>
