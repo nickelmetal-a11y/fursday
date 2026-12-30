@@ -1,0 +1,143 @@
+/* Website layout (computer-sized screens). App.js sets the "fw-wide" class on <html> at 960px and up. */
+html.fw-wide {
+  --fw-page-w: 760px;
+  --fw-bar-h: 64px;
+}
+html.fw-wide #root {
+  top: var(--fw-bar-h);
+}
+
+.fw-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+  z-index: 950;
+  background: var(--fw-bg, #FBF8F3);
+  border-bottom: 1px solid var(--fw-line, #ECE5DA);
+  box-sizing: border-box;
+}
+.fw-bar-inner {
+  max-width: 1160px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.fw-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--fw-navy, #14254A);
+}
+.fw-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--fw-navy, #14254A);
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+}
+.fw-brand-word {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.fw-links {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+}
+.fw-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6A7085;
+  white-space: nowrap;
+}
+.fw-link:hover { color: var(--fw-navy, #14254A); }
+.fw-link[aria-current="page"] { color: var(--fw-navy, #14254A); }
+.fw-link[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--fw-navy, #14254A);
+}
+.fw-link:focus-visible,
+.fw-brand:focus-visible,
+.fw-cta:focus-visible { outline: 2px solid var(--fw-navy, #14254A); outline-offset: 2px; }
+.fw-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #B3261E;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.fw-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.fw-cta {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: none;
+  background: var(--fw-navy, #14254A);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fw-cta:hover { background: var(--fw-navy-hover, #1E3566); }
+
+.fw-foot {
+  background: #fff;
+  border-top: 1px solid var(--fw-line, #ECE5DA);
+  margin-top: 48px;
+  color: #2A3146;
+  font-family: inherit;
+}
+.fw-foot-inner {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 40px 24px 28px;
+  box-sizing: border-box;
+}
+.fw-foot-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  gap: 32px;
+}
+.fw-foot h4 { margin: 0 0 12px; font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; color: #6A7085; }
+.fw-foot a { display: block; padding: 5px 0; font-size: 14px; color: #2A3146; text-decoration: none; }
+.fw-foot a:hover { color: var(--fw-navy, #14254A); text-decoration: underline; }
+.fw-foot-small { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--fw-line, #ECE5DA); font-size: 12px; line-height: 1.6; color: #6A7085; }

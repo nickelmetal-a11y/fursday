@@ -49,6 +49,7 @@ function addSitter(key, { name, dLat, services = [['walk30', 33000]], ...extra }
 async function openApp(userId) {
   cleanup();
   window.localStorage.clear();
+  window.history.replaceState(null, '', '/');
   db.signInAs(userId);
   render(<App />);
   await screen.findByRole('navigation', { name: 'Main' }, SLOW);

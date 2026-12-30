@@ -1,0 +1,48 @@
+import { registerTranslations } from '../i18n';
+
+// Website-only strings (top bar, footer, landing). Kept here, not in i18n.js, so the website work
+// does not collide with app work. Parent-facing text never says "dog"; Hindi never uses the word for stomach for "pet".
+registerTranslations({
+  en: {
+    web_findCare: 'Find care',
+    web_becomeHost: 'Become a host',
+    web_guides: 'Care guides',
+    web_signIn: 'Sign in',
+    web_goHome: 'Fursday home',
+    web_main: 'Main menu',
+    web_footTag: 'Trusted pet care in Delhi NCR and Pune. Walks, daycare, drop-ins and stays with local hosts.',
+    web_footCare: 'Care',
+    web_footCompany: 'Company',
+    web_footHelp: 'Help',
+    web_about: 'About',
+    web_contact: 'Contact',
+    web_terms: 'Terms',
+    web_privacy: 'Privacy',
+    web_refund: 'Refunds',
+    web_deleteAccount: 'Delete account',
+    web_newYear: 'New Year boarding',
+    web_operator: 'Fursday is operated by Leela Mathur, sole proprietor, Gurugram, Haryana. Udyam Registration No. UDYAM-HR-05-0219448.',
+    web_rights: 'All rights reserved.',
+  },
+  hi: {
+    web_findCare: 'देखभाल खोजें',
+    web_becomeHost: 'होस्ट बनें',
+    web_guides: 'देखभाल गाइड',
+    web_signIn: 'साइन इन',
+    web_goHome: 'फरसडे होम',
+    web_main: 'मुख्य मेन्यू',
+    web_footTag: 'दिल्ली NCR और पुणे में भरोसेमंद पालतू देखभाल। वॉक, डेकेयर, ड्रॉप-इन और स्टे, स्थानीय होस्ट के साथ।',
+    web_footCare: 'देखभाल',
+    web_footCompany: 'कंपनी',
+    web_footHelp: 'मदद',
+    web_about: 'हमारे बारे में',
+    web_contact: 'संपर्क',
+    web_terms: 'शर्तें',
+    web_privacy: 'गोपनीयता',
+    web_refund: 'रिफंड',
+    web_deleteAccount: 'अकाउंट हटाएं',
+    web_newYear: 'नववर्ष बोर्डिंग',
+    web_operator: 'Fursday का संचालन लीला माथुर, एकल स्वामी, गुरुग्राम, हरियाणा करती हैं। उद्यम पंजीकरण संख्या UDYAM-HR-05-0219448।',
+    web_rights: 'सर्वाधिकार सुरक्षित।',
+  },
+});

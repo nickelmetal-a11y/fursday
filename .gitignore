@@ -46,3 +46,4 @@ android/key.properties
 android/keystore/
 *.jks
 *.keystore
+build-web/

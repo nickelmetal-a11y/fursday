@@ -32,6 +32,8 @@ afterEach(() => {
   global.fetch = realFetch;
   // The app remembers each person's last mode (host or parent) in localStorage.
   try { window.localStorage.clear(); } catch { /* no window */ }
+  // The app keeps the address in step with the tab (/find, /bookings...); every test starts at the front page.
+  try { window.history.replaceState(null, '', '/'); } catch { /* no window */ }
 });
 
 // Scenario tests drive several screens per test; under a full parallel run the

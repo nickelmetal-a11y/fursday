@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabase';
 import { useLanguage } from './i18n';
-import { color, font, radius, shadow, ui } from './theme';
+import { color, font, radius, shadow, ui, PAGE_W } from './theme';
 import Icon from './ui/Icon';
 import { pointFor, serviceability, sitterCovers, formatKm } from './geo';
 import { AddressForm, AreaSearch, loadSavedAddresses, addressIcon, addressLabelText, addressLine } from './AddressBook';
@@ -1224,7 +1224,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
       )}
 
       <div style={{ position:'fixed', bottom:0, left:0, right:0, background:color.surface, borderTop:`1px solid ${color.line}`, zIndex:100 }}>
-        <div style={{ maxWidth:480, margin:'0 auto', padding:'12px 16px calc(12px + env(safe-area-inset-bottom))', display:'flex', gap:10, boxSizing:'border-box' }}>
+        <div style={{ maxWidth:PAGE_W, margin:'0 auto', padding:'12px 16px calc(12px + env(safe-area-inset-bottom))', display:'flex', gap:10, boxSizing:'border-box' }}>
           {step > 0 && (
             <button type="button" onClick={() => { setValidationError(''); setStep(s => s-1); }} style={{ ...ui.secondaryButton, flex:1 }}>
               {tr('bookingFlow_backButton')}

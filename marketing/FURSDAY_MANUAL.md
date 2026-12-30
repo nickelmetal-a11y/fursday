@@ -195,6 +195,14 @@ A parent can broadcast a request. Matching (`broadcastMatching.js`) considers se
 - **Get ready.** A three-row checklist on a confirmed booking that has not started; ticks stay on the device.
 - **Care guides.** Nine short guides (the same text as the public /guides pages) in the app: Home teaser, Settings row, Help link. English only; rebuild the data with `node scripts/export-guides.js` after editing `scripts/content-data.js`.
 
+### Website layout for computers (2026-12-28)
+The same app, database, theme and languages also work as a website. On a screen at least 960px wide the app shows a top bar instead of the phone bottom bar and wider pages; phones are unchanged.
+- **Visitors** see a landing page with real dog photos (free Unsplash licence, marked as stock), carousels, the real hosts from the database, trust cards, FAQ and a host call to action.
+- **Find care** has the filters in a side panel, hosts as photo cards and a map view. **A host profile** has a sticky booking panel on the right.
+- **Web addresses:** `/find`, `/bookings`, `/pets`, `/account`, `/host/jobs`, `/host/earnings`, `/host/messages`, `/host/profile`, `/host/account`. Refresh, shared links and the browser Back button work. Visitors can only open the front page and `/find`.
+- **Not done:** signed-in pages and host pages are still one centred column under the top bar. **Going live on fursday.in is the owner's step** (domain, then merging branch `website`).
+- Code is under `src/web/`; tests are `web-landing`, `web-find-care` and `useTabUrl`.
+
 ## 13. Notifications and emails
 Every important event writes a `notifications` row (bell, in-app banner with sound, red unread badges) and, by the person's settings, an email from `hello@fursday.in` and a phone alert (once Firebase is set up). Types include booking requests, confirmations, reminders (day before and last 3 hours), reviews, payouts, milestones, bonuses, admin messages, welcome emails and onboarding reminder emails. Notification and email bodies stay in English on purpose. Tapping a notification opens the right screen.
 
@@ -491,6 +499,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-28 | The website is the same React app with a computer layout (top bar at 960px and wider), not a separate site: one database, one theme, one set of translations; fursday.in switches to it only on the owner's go-ahead |
 | 2026-12-27 | Trust card is named "Checked by Fursday" (not "Trust Passport"); the old "Background checked" line was removed because no such check exists; in-app guides are called "Care guides" and live on Home, Settings and Help, not a fifth tab |
 | 2026-12-27 | Host KYC replaces the typed ID as the go-live gate: ID photo and selfie compared by hand, photos deleted after the decision |
 | 2026-12-16 | Markup pricing: hosts keep exactly what they quote, parents pay +15% on top (built behind an Admin switch, off until migration 062 is run and online payment is live; a promo comes off the parent's total, never the host's price) |

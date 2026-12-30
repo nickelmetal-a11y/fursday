@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabase';
 import { useLanguage } from './i18n';
-import { color, font, radius, ui } from './theme';
+import { color, font, radius, ui, PAGE_W } from './theme';
 import Icon from './ui/Icon';
 import { createOrder, verifyPayment, simulatePayment, serverUnavailable, CHECKOUT_MODES } from './paymentsClient';
 
@@ -296,7 +296,7 @@ export default function PaymentScreen({ onBack, onSuccess, onUnavailable, city, 
         )}
       </div>
       <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: color.surface, borderTop: `1px solid ${color.line}`, zIndex: 100 }}>
-        <div style={{ maxWidth: 480, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', boxSizing: 'border-box' }}>
+        <div style={{ maxWidth: PAGE_W, margin: '0 auto', padding: '12px 16px calc(12px + env(safe-area-inset-bottom))', boxSizing: 'border-box' }}>
           <button type="button" onClick={handlePay} disabled={busy}
             style={{ ...ui.primaryButton, width: '100%', background: busy ? color.line : color.navy, color: busy ? color.faint : 'white', cursor: busy ? 'not-allowed' : 'pointer' }}>
             {!order ? tr('pay_preparing') : loading ? tr('payment_openingPayment') : tr(gateway ? 'payment_payButtonLabel' : 'pay_simulateButton', { amount: Math.round(amount/100) })}
