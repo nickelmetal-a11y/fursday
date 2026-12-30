@@ -616,7 +616,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
   );
 
   return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom: navPadding }}>
       <PawTrails />
       {sosFor && <SosSheet onClose={() => setSosFor(null)} bookingRef={sosFor.booking_ref} userName={sitterProfile?.users?.name} />}
       {reportingBooking && (
@@ -624,7 +624,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
           onClose={() => setReportingBooking(null)} onDisputeFiled={() => setReportingBooking(null)} />
       )}
 
-      <header style={{ background: color.navy, color: color.surface, padding: 'calc(16px + env(safe-area-inset-top)) 16px 18px' }}>
+      <header className="fw-host-head" style={{ background: color.navy, color: color.surface, padding: 'calc(16px + env(safe-area-inset-top)) 16px 18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: font.xs, fontWeight: 600, letterSpacing: 0.5, textTransform: 'uppercase', color: color.faint }}>{tr('jobsNav')}</div>
@@ -667,7 +667,8 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
         </div>
       </header>
 
-      <div style={{ padding: '16px 16px 0' }}>
+      <div className="fw-jobs-grid" style={{ padding: '16px 16px 0' }}>
+        <div className="fw-side">
         {sitterProfile?.user_id && <TourEntry role="host" userId={sitterProfile.user_id} style={{ marginBottom: 14 }} />}
         {onRefer && <div style={{ marginBottom: 14 }}><ReferCard onClick={onRefer} /></div>}
         {sitterProfile?.status === 'active' && <BringFamilies profile={sitterProfile} />}
@@ -688,6 +689,8 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
             {pauseError && <div role="alert" style={{ fontSize: font.sm, fontWeight: 600, color: color.danger, marginTop: 6 }}>{tr('sitter_pauseFailed')}</div>}
           </div>
         )}
+        </div>
+        <div className="fw-jobs-main">
         {broadcastRequests.length > 0 && (
           <button type="button" onClick={() => setTab('requests')}
             style={{ width: '100%', fontFamily: 'inherit', textAlign: 'left', background: color.saffronSoft, borderRadius: radius.lg, padding: 12, marginBottom: 14, display: 'flex', gap: 12, alignItems: 'center', cursor: 'pointer', border: `1px solid ${color.line}` }}>
@@ -767,6 +770,7 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
           <SitterRequestsFeed profile={sitterProfile} onChange={items => setBroadcastRequests(openInvites(items))} />
         )}
         {tab !== 'requests' && !loading && tabBookings.map(b => renderBookingCard(b))}
+        </div>
       </div>
 
       {supportWa && (

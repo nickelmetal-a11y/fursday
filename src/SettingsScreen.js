@@ -285,13 +285,13 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
   );
 
   return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom: navPadding }}>
       {showSos && <SosSheet onClose={() => setShowSos(false)} userName={userNameEdit} />}
       {showTour && <AppTour role={tourRole} onClose={() => setShowTour(false)} />}
 
       {header(true)}
 
-      <div style={{ padding: 16 }}>
+      <div className="fw-masonry" style={{ padding: 16 }}>
         {saveSuccess && <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, background: color.successSoft, borderRadius: radius.md, padding: 12, marginBottom: 12, fontSize: 13, color: color.success, fontWeight: 600 }}><Icon name="check" size={16} strokeWidth={2.25} />{tr('settings_saved')}</div>}
 
         {/* Profile */}

@@ -65,10 +65,10 @@ export default function UserProfile({ onBack, city, onAddPet, onEditPet, onSignO
   const rowSub = { fontSize:font.sm, color:color.muted, marginTop:1 };
 
   return (
-    <div style={{ ...ui.page, paddingBottom:navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom:navPadding }}>
       {header}
 
-      <div style={{ padding:16 }}>
+      <div className="fw-pets-grid" style={{ padding:16 }}>
         <div style={{ ...ui.card, marginBottom:20 }}>
           <div style={{ display:'flex', alignItems:'center', gap:14 }}>
             <div style={{ width:56, height:56, borderRadius:radius.pill, background:color.navy, color:color.surface, display:'flex', alignItems:'center', justifyContent:'center', fontSize:font.xl, fontWeight:700, flexShrink:0 }}>
@@ -92,6 +92,7 @@ export default function UserProfile({ onBack, city, onAddPet, onEditPet, onSignO
           </div>
         </div>
 
+        <div className="fw-pets-col">
         <h2 style={ui.sectionTitle}>{tr('nav_myPets')}</h2>
 
         {pets.length === 0 ? (
@@ -137,6 +138,7 @@ export default function UserProfile({ onBack, city, onAddPet, onEditPet, onSignO
             </button>
           </div>
         )}
+        </div>
 
         <h2 style={ui.sectionTitle}>{tr('profile_accountSection')}</h2>
 

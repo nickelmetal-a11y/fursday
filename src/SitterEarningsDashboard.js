@@ -200,10 +200,10 @@ export default function SitterEarningsDashboard({ city, onBack }) {
   const emptyLine = { color: color.muted, fontSize: font.sm, textAlign: 'center', padding: '16px 0' };
 
   return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom: navPadding }}>
       {header}
 
-      <div style={{ padding: 16 }}>
+      <div className="fw-masonry" style={{ padding: 16 }}>
         {loadError && <div role="alert" style={{ background: color.dangerSoft, color: color.danger, borderRadius: radius.md, padding: '10px 14px', fontSize: font.sm, marginBottom: 12 }}>{tr('earn_loadError')}</div>}
 
         <HostJourney />

@@ -478,7 +478,7 @@ export default function SitterEditProfile({ onBack, city }) {
   );
 
   return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom: navPadding }}>
       {header}
       <div style={{ padding: 16 }}>
         {changes && (
@@ -591,7 +591,8 @@ export default function SitterEditProfile({ onBack, city }) {
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '4px -16px 14px', padding: '0 16px 2px', scrollbarWidth: 'none' }}>
+        <div className="fw-edit-grid">
+        <div className="fw-edit-tabs" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '4px -16px 14px', padding: '0 16px 2px', scrollbarWidth: 'none' }}>
           {[{ id: 'profile', labelKey: 'sitterEdit_tabProfile' }, { id: 'services', labelKey: 'sitterEdit_tabServices' }, ...(isBoardingHost(providerType) ? [{ id: 'home', labelKey: 'sitterEdit_tabHome' }] : []), { id: 'availability', labelKey: 'sitterEdit_tabSchedule' }, { id: 'payout', labelKey: 'sitterEdit_tabPayout' }].map(tabItem => (
             <button key={tabItem.id} onClick={() => setTab(tabItem.id)} aria-pressed={tab === tabItem.id}
               style={{ ...ui.chip(tab === tabItem.id), minHeight: 40, flexShrink: 0, whiteSpace: 'nowrap' }}>
@@ -600,6 +601,7 @@ export default function SitterEditProfile({ onBack, city }) {
           ))}
         </div>
 
+        <div className="fw-edit-body">
         {tab === 'profile' && (
           <div>
             <ShareProfileCard />
@@ -888,6 +890,8 @@ export default function SitterEditProfile({ onBack, city }) {
           style={{ ...ui.primaryButton, width: '100%', marginTop: 4, background: saved ? color.success : color.navy, opacity: saving ? 0.7 : 1 }}>
           {saving ? t('common_saving') : saved ? t('sitterEdit_changesSaved') : t('sitterEdit_saveChangesButton')}
         </button>
+        </div>
+        </div>
       </div>
     </div>
   );

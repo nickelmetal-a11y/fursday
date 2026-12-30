@@ -208,7 +208,8 @@ The same app, database, theme and languages also work as a website. On a screen 
 - **Look:** it uses the app's own theme (Inter only, navy and cream, small saffron highlights, 12px buttons, 16 to 20px cards) so the website and the app feel like one product.
 - **Live since 2026-12-30:** branch `website` is merged into master and deployed to **app.fursday.in** (all the addresses above answer; `robots.txt` keeps the signed-in paths out of search). **`fursday.in` still shows the old marketing site** (a separate Vercel project, `fursday-website`): it is out of date (it still claims ID checks by Aadhaar and Rs.25,000 insurance) and must not be redeployed. Pointing `fursday.in` at this app, or redirecting it to app.fursday.in, is the owner's step.
 - **fursday.in and www.fursday.in redirect to app.fursday.in (2026-12-30)**, so the website is the web app: people can browse and book in the browser without installing anything, and the hero says so. The footer and public pages show no operator or Udyam line, only "Last updated" (owner rule); the operator name still sits in the body of About, Contact and Terms.
-- **Not done:** signed-in pages and host pages are still one centred column under the top bar; narrow tablet widths (768px) and phones were not re-checked for the website layout, which applies only at 960px and wider.
+- **Signed-in and host pages on a computer (2026-12-30):** a wider 1160px page with two columns. Parent Home has the services and top hosts on the left and the nearby request, refer, offer and trust badges on the right; Bookings shows cards two across; My pets has the profile and account on the left and the pets on the right; Account is two columns of cards. Host Jobs has requests on the left and tour, refer, bring-your-families and pause on the right; Earnings is two columns; host Profile has Profile, Services, Schedule and Payout as a side menu. Phones are unchanged.
+- **Not done:** booking, payment and chat screens still use the centred 760px column, and the Messages list is not widened. Narrow tablet widths (768px) show the phone layout, since the website layout applies only at 960px and wider.
 - Code is under `src/web/`; tests are `web-landing`, `web-find-care` and `useTabUrl`.
 
 ## 13. Notifications and emails
@@ -632,16 +633,26 @@ mindmap
     Apps
       Customer app app.fursday.in
         Parent mode
+        Parents see busy and paused hosts greyed, plus each host calendar
         Host mode
+        Host blocks days or a range, or pauses bookings (needs migration 055)
         Care level, tour, Refer and earn on both home screens
+        Website layout on computers (live on app.fursday.in 2026-12-30): top bar, landing page with real photos in the app theme, Find care side panel, host profile booking panel, two-column signed-in and host pages, web addresses /find /bookings /pets /account
+        Visitor Home: pet matcher (4 taps, real hosts that fit and why), example of the 4-digit start code
+        No host found: admins alerted at most every 12 hours, the parent is told the team is working on it
+        Why this host fits your pet, Best match sort, Get ready checklist, Care guides
       Admin site fursday-admin.vercel.app
-        2FA authenticator
+        Authenticator is a switch (off for now, turn on before launch; migration 068)
         Hosts and Parents tables
+        Growth page: funnel, link tags, spend per tag, H1-H13 pass/kill lines, team accounts, host reply time (migration 065)
+        Fursday Verified blue tick: admin gives it after visiting a host (migration 063)
+        Host KYC: ID photo and selfie compared by an admin, photos deleted after (migration 066)
+        Checked by Fursday card on every host profile; pet profile review (migration 067, run 2026-12-28)
         Host ID: PAN, licence or voter ID, last 4 only
         Messages to one person
-      Marketing site fursday.in
+      Marketing site fursday.in and www.fursday.in redirect to app.fursday.in (2026-12-30); the old orange site is retired (stale claims)
       Native iOS and Android via Capacitor
-        Store rules and risks, section 45
+        Store rules: reviewer login, report and block, deletion page, 14-day Google test
     Backend
       Supabase
         Postgres and RLS
@@ -652,7 +663,13 @@ mindmap
       Vercel functions api
         notify
         payments actions incl. request-cancel, decide-cancel, check-payment
+        hourly sweep also nudges admins on unanswered cancel requests and asks parents for a rating
+        payments actions incl. request-reschedule, decide-reschedule, report-no-show, decide-no-show
+        sweep nudges late starts and lapses stale move requests
+        weekly message to hosts with something waiting
         razorpay-webhook
+      Database guard 058: no booking for a paused host or a blocked day
+      Database guard 059: full stay refused under a lock, paid bookings cannot be moved from chat
     Email
       Sign-in code
         Supabase Auth
@@ -662,18 +679,33 @@ mindmap
       Mailboxes
         Zoho Mail
     Money
-      Online payment
-        Razorpay rejected 8 Dec
+      Pilot now: parent pays host directly
+        Admin Settings: Online payment on/off, off hides the Pay button
+        Udyam registered 2026-12-09 (Micro, Services), next: bank account, gateway emails
+        Admin records payment in Payouts
+        Commission on direct bookings is an open decision
+      Razorpay
+        Test keys now
+        Live keys after review
+        Rejected 8 Dec, appeal sent 9 Dec
+        Reply 9 Dec: convert to proprietorship, same Merchant ID. 10 Dec: API keys granted for app.fursday.in; add live keys, then Rs.10 test
+        Category approval after conversion not yet confirmed in writing
+        razorpay.me link: no parent money until Razorpay answers
         Applying to Cashfree Zoho PayU Easebuzz
-        Test keys and webhook
-      Pilot
-        Pay the host directly
-        Record payment in Payouts
+        Webhook
       Ledger and payouts
       Paid booking lifecycle 10 Dec
         Paid: host and parent told, progress strip, re-check payment
         Cancel by request, admin confirms or declines
         Auto-complete 2h after end, admin told to pay host
+        Reschedule: ask, other side accepts or declines, lapses after 24h, max 3 moves
+        No-show: host never arrived means auto refund and strike, else admin decides
+        Parent no-show: host marks arrived then reports, closes with no refund
+      Manual capture 13 Dec
+        Hold is 48h at Razorpay, host has 24h to answer
+        Declined: nothing charged, parent told the return date
+        Accept after hold ended: voided, parent pays again, host told why
+        Host confirms payout Received or Not received (migration 061)
       Commission 15 percent
         Markup pricing switch: host keeps 100, parent pays plus 15 percent (migration 062)
         Founding hosts 0 or 5 percent for 3 months
@@ -688,8 +720,8 @@ mindmap
         MX SPF DKIM for Zoho and Resend
     Growth
       Instagram fursday4u
+        Follow link on app, emails, public pages
       Flyers and booklets
-      Launch plan gates
     Safety
       RLS on every table
       Admin 2FA
