@@ -57,6 +57,7 @@ export default function WebLanding({ hosts = [], loading, promo, onFind, onServi
               <button type="button" className="lp-btn" onClick={onFind}>{tr('landing_ctaFind')}<Icon name="chevronRight" size={20} /></button>
               <button type="button" className="lp-btn ghost" onClick={how}>{tr('landing_ctaHow')}</button>
             </div>
+            <p className="lp-note">{tr('landing_webNote')}</p>
             <div className="lp-chips">
               {[['shield', 'landing_chip1'], ['key', 'landing_chip2'], ['heart', 'landing_chip3']].map(([ic, k]) => (
                 <span key={k} className="lp-chip"><Icon name={ic} size={15} />{tr(k)}</span>
