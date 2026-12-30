@@ -195,12 +195,19 @@ A parent can broadcast a request. Matching (`broadcastMatching.js`) considers se
 - **Get ready.** A three-row checklist on a confirmed booking that has not started; ticks stay on the device.
 - **Care guides.** Nine short guides (the same text as the public /guides pages) in the app: Home teaser, Settings row, Help link. English only; rebuild the data with `node scripts/export-guides.js` after editing `scripts/content-data.js`.
 
+### Visitor Home pet matcher, no-host alert, admin authenticator switch (2026-12-28)
+- **Pet matcher (signed-out visitors only):** under the search bar a visitor taps four things about their pet (size, energy, with new people, age) and sees up to four real hosts that fit, each with the plain reasons it fits. The answers stay in the visitor's browser (`fursday_guest_pet`) and are never sent. A card nearby shows what the 4-digit start code looks like (marked Example). Code: `src/ui/PetMatcher.js`, `HandshakeCard.js`, `HostPhoto.js`.
+- **No host available:** when a search finds no host (the matcher, or Explore with no hosts in the area) every admin gets an `admin_no_host` alert (in the app and by email), at most one every 12 hours, with the count of such searches in the last day, the city, the service and the pet traits. The parent sees "The Fursday team has been told and is working on it." The server action is `no-host` (public, no sign-in); the event is logged in `app_events` as `no_host`.
+- **Admin authenticator is a switch:** `app_settings.admin_require_2fa`. `off` (the value now, migration 068) lets the emailed code alone open admin; `on`, any other value or a missing row asks for the authenticator. The database, the server and the admin site all read it. Turn it back on before launch: `update public.app_settings set value = 'on' where key = 'admin_require_2fa';`
+
 ### Website layout for computers (2026-12-28)
 The same app, database, theme and languages also work as a website. On a screen at least 960px wide the app shows a top bar instead of the phone bottom bar and wider pages; phones are unchanged.
 - **Visitors** see a landing page with real dog photos (free Unsplash licence, marked as stock), carousels, the real hosts from the database, trust cards, FAQ and a host call to action.
 - **Find care** has the filters in a side panel, hosts as photo cards and a map view. **A host profile** has a sticky booking panel on the right.
 - **Web addresses:** `/find`, `/bookings`, `/pets`, `/account`, `/host/jobs`, `/host/earnings`, `/host/messages`, `/host/profile`, `/host/account`. Refresh, shared links and the browser Back button work. Visitors can only open the front page and `/find`.
-- **Not done:** signed-in pages and host pages are still one centred column under the top bar. **Going live on fursday.in is the owner's step** (domain, then merging branch `website`).
+- **Look:** it uses the app's own theme (Inter only, navy and cream, small saffron highlights, 12px buttons, 16 to 20px cards) so the website and the app feel like one product.
+- **Live since 2026-12-30:** branch `website` is merged into master and deployed to **app.fursday.in** (all the addresses above answer; `robots.txt` keeps the signed-in paths out of search). **`fursday.in` still shows the old marketing site** (a separate Vercel project, `fursday-website`): it is out of date (it still claims ID checks by Aadhaar and Rs.25,000 insurance) and must not be redeployed. Pointing `fursday.in` at this app, or redirecting it to app.fursday.in, is the owner's step.
+- **Not done:** signed-in pages and host pages are still one centred column under the top bar; narrow tablet widths (768px) and phones were not re-checked for the website layout, which applies only at 960px and wider.
 - Code is under `src/web/`; tests are `web-landing`, `web-find-care` and `useTabUrl`.
 
 ## 13. Notifications and emails
@@ -499,6 +506,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-30 | The website layout went live on app.fursday.in (branch merged into master, deployed on the owner's yes). fursday.in itself still serves the old site until the owner repoints it |
 | 2026-12-28 | The website is the same React app with a computer layout (top bar at 960px and wider), not a separate site: one database, one theme, one set of translations; fursday.in switches to it only on the owner's go-ahead |
 | 2026-12-27 | Trust card is named "Checked by Fursday" (not "Trust Passport"); the old "Background checked" line was removed because no such check exists; in-app guides are called "Care guides" and live on Home, Settings and Help, not a fifth tab |
 | 2026-12-27 | Host KYC replaces the typed ID as the go-live gate: ID photo and selfie compared by hand, photos deleted after the decision |
