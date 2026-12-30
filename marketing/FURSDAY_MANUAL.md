@@ -205,11 +205,13 @@ The same app, database, theme and languages also work as a website. On a screen 
 - **Visitors** see a landing page with real dog photos (free Unsplash licence, marked as stock), carousels, the real hosts from the database, trust cards, FAQ and a host call to action.
 - **Find care** has the filters in a side panel, hosts as photo cards and a map view. **A host profile** has a sticky booking panel on the right.
 - **Web addresses:** `/find`, `/bookings`, `/pets`, `/account`, `/host/jobs`, `/host/earnings`, `/host/messages`, `/host/profile`, `/host/account`. Refresh, shared links and the browser Back button work. Visitors can only open the front page and `/find`.
-- **Install app or stay on the website (phones and tablets):** a small card on parent Home and host Jobs offers **Install app** (Android: the browser's install prompt; iPhone and iPad: steps for Share, Add to Home Screen) or **Stay on website**. Staying hides the card for 30 days. It installs the web app; there is no link to a native store app yet because none is published.
+- **Install app or stay on the website (phones and tablets):** a small card on parent Home and host Jobs offers **Install app** (Android: the browser's install prompt; iPhone and iPad: steps for Share, Add to Home Screen) or **Stay on website**. Staying hides the card for 30 days. It installs the web app; there is no link to a native store app yet because none is published. **On a computer** the same choice is a quiet **Install app** link in the top bar, shown while Chrome or Edge can install the app (Safari and Firefox on a computer cannot, so they show nothing).
+- **First-screen intro for visitors (phone layout):** above the matcher, one line fades through four short phrases (what Fursday is, meet your host first for free, walks / boarding / daycare, every host is KYC-checked) and three chips, Find, Meet, Book, light up once and then rest. Only opacity and colour change, so nothing jumps; people who prefer reduced motion get no pop; screen readers read the four lines once. Signed-in parents and the computer layout do not show it.
 - **Look:** it uses the app's own theme (Inter only, navy and cream, small saffron highlights, 12px buttons, 16 to 20px cards) so the website and the app feel like one product.
 - **Live since 2026-12-30:** branch `website` is merged into master and deployed to **app.fursday.in** (all the addresses above answer; `robots.txt` keeps the signed-in paths out of search). **`fursday.in` still shows the old marketing site** (a separate Vercel project, `fursday-website`): it is out of date (it still claims ID checks by Aadhaar and Rs.25,000 insurance) and must not be redeployed. Pointing `fursday.in` at this app, or redirecting it to app.fursday.in, is the owner's step.
 - **fursday.in and www.fursday.in redirect to app.fursday.in (2026-12-30)**, so the website is the web app: people can browse and book in the browser without installing anything, and the hero says so. The footer and public pages show no operator or Udyam line, only "Last updated" (owner rule); the operator name still sits in the body of About, Contact and Terms.
-- **Not done:** signed-in pages and host pages are still one centred column under the top bar; narrow tablet widths (768px) and phones were not re-checked for the website layout, which applies only at 960px and wider.
+- **Signed-in and host pages on a computer (2026-12-30):** a wider 1160px page with two columns. Parent Home has the services and top hosts on the left and the nearby request, refer, offer and trust badges on the right; Bookings shows cards two across; My pets has the profile and account on the left and the pets on the right; Account is two columns of cards. Host Jobs has requests on the left and tour, refer, bring-your-families and pause on the right; Earnings is two columns; host Profile has Profile, Services, Schedule and Payout as a side menu. Phones are unchanged.
+- **Not done:** booking, payment and chat screens still use the centred 760px column, and the Messages list is not widened. Narrow tablet widths (768px) show the phone layout, since the website layout applies only at 960px and wider.
 - Code is under `src/web/`; tests are `web-landing`, `web-find-care` and `useTabUrl`.
 
 ## 13. Notifications and emails
@@ -637,7 +639,7 @@ mindmap
         Host mode
         Host blocks days or a range, or pauses bookings (needs migration 055)
         Care level, tour, Refer and earn on both home screens
-        Website layout on computers (live on app.fursday.in 2026-12-30): top bar, landing page with real photos in the app theme, Find care side panel, host profile booking panel, web addresses /find /bookings /pets /account
+        Website layout on computers (live on app.fursday.in 2026-12-30): top bar, landing page with real photos in the app theme, Find care side panel, host profile booking panel, two-column signed-in and host pages, web addresses /find /bookings /pets /account
         Install card on phones: Install app (home screen) or Stay on website
         Visitor Home: pet matcher (4 taps, real hosts that fit and why), example of the 4-digit start code
         No host found: admins alerted at most every 12 hours, the parent is told the team is working on it
@@ -651,7 +653,7 @@ mindmap
         Checked by Fursday card on every host profile; pet profile review (migration 067, run 2026-12-28)
         Host ID: PAN, licence or voter ID, last 4 only
         Messages to one person
-      Marketing site fursday.in (old site, stale claims, not yet pointed at the new website layout)
+      Marketing site fursday.in and www.fursday.in redirect to app.fursday.in (2026-12-30); the old orange site is retired (stale claims)
       Native iOS and Android via Capacitor
         Store rules: reviewer login, report and block, deletion page, 14-day Google test
     Backend

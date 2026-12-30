@@ -141,3 +141,28 @@ html.fw-wide #root {
 .fw-foot a { display: block; padding: 5px 0; font-size: 14px; color: #2A3146; text-decoration: none; }
 .fw-foot a:hover { color: var(--fw-navy, #14254A); text-decoration: underline; }
 .fw-foot-small { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--fw-line, #ECE5DA); font-size: 12px; line-height: 1.6; color: #6A7085; }
+
+/* Signed-in pages on a computer: wider page, two columns. All rules are scoped to html.fw-wide, so the phone layout is untouched. */
+.fw-wide .fw-tabpage { max-width: 1160px !important; }
+.fw-wide .fw-cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.fw-wide .fw-masonry { column-count: 2; column-gap: 16px; }
+.fw-wide .fw-masonry > * { break-inside: avoid; }
+.fw-wide .fw-home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: start; padding: 0 16px; }
+.fw-wide .fw-main > * { padding-left: 0 !important; padding-right: 0 !important; }
+.fw-wide .fw-rail { display: flex; flex-direction: column; gap: 14px; padding-top: 20px; }
+.fw-wide .fw-rail > * { padding: 0 !important; }
+.fw-wide .fw-masonry > [role="status"] { column-span: all; }
+.fw-wide .fw-pets-grid { display: grid; grid-template-columns: 380px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+.fw-wide .fw-pets-grid > * { grid-column: 1; }
+.fw-wide .fw-pets-grid > .fw-pets-col { grid-column: 2; grid-row: 1 / span 4; }
+.fw-wide .fw-host-head { margin: 16px 16px 0; border-radius: 20px; }
+.fw-wide .fw-jobs-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; column-gap: 32px; align-items: start; }
+.fw-wide .fw-jobs-grid > .fw-jobs-main { grid-column: 1; grid-row: 1; min-width: 0; }
+.fw-wide .fw-jobs-grid > .fw-side { grid-column: 2; grid-row: 1; min-width: 0; }
+.fw-wide .fw-masonry > h2 { break-after: avoid-column; }
+.fw-wide .fw-edit-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+.fw-wide .fw-edit-tabs { flex-direction: column !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; position: sticky; top: calc(var(--fw-bar-h, 64px) + 16px); }
+.fw-wide .fw-edit-tabs > button { width: 100%; justify-content: flex-start; text-align: left; }
+.fw-wide .fw-edit-body { min-width: 0; }
+.fw-wide .fw-tabpage > div:first-child > button:first-child[aria-label] { display: none !important; }
+.fw-wide .fw-hostgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }

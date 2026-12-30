@@ -318,7 +318,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
   );
 
   return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom: navPadding }}>
       <div style={ui.header}>
         <div style={{ minWidth:0 }}>
           <h1 style={ui.headerTitle}>{tr('bookings_title')}</h1>
@@ -365,6 +365,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
           </div>
         )}
 
+        <div className="fw-cols2">
         {!loading && showSeries.map(g => {
           const first = g.items[0];
           const meta = seriesMeta[g.id] || {};
@@ -407,7 +408,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
         })}
 
         {!loading && tabBookings.length === 0 && showSeries.length === 0 && (
-          <div style={{ ...ui.card, textAlign:'center', padding:28 }}>
+          <div style={{ ...ui.card, textAlign:'center', padding:28, gridColumn:'1 / -1' }}>
             <div style={{ ...ui.iconTile, margin:'0 auto 12px' }}><Icon name="calendar" /></div>
             <div style={{ fontSize:font.lg, fontWeight:600, color:color.ink, marginBottom:4 }}>
               {tab==='upcoming'?tr('bookings_noUpcoming'):tab==='active'?tr('bookings_noActive'):tr('bookings_noPast')}
@@ -680,6 +681,7 @@ export default function BookingsDashboard({ onBack, city, onViewReport, onReview
             </div>
           );
         })}
+        </div>
       </div>
 
       {reportSent && (

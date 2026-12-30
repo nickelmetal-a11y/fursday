@@ -696,8 +696,184 @@ export default function App() {
   );
 
   // ── Home ─────────────────────────────────────────────────────────────────
+  const homeHead = (
+    <>
+      <header style={{ padding:'calc(16px + env(safe-area-inset-top)) 16px 4px' }}>
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
+          <button type="button" onClick={() => setShowCityPicker(true)} aria-haspopup="dialog" aria-label={tr('city_change') + ': ' + (place || '')}
+            style={{ background:'none', border:'none', padding:0, textAlign:'left', cursor:'pointer', fontFamily:font.family, minWidth:0 }}>
+            <span style={{ display:'block', fontSize:11, fontWeight:600, letterSpacing:0.5, textTransform:'uppercase', color:color.muted }}>{tr('home_walksIn')}</span>
+            <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:16, fontWeight:700, color:color.ink }}>
+              <Icon name="pin" size={16} color={color.navy} />
+              <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{locationLoading && !homeAddress ? tr('home_findingLocation') + '…' : place}</span>
+              <Icon name="chevronDown" size={16} color={color.muted} />
+            </span>
+          </button>
+          <div style={{ display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
+            {!wide && <LanguageToggle inline />}
+            {isGuest ? (
+              <button type="button" onClick={() => requireSignIn(null)}
+                style={{ minHeight:44, padding:'0 14px', borderRadius:radius.pill, border:'none', background:color.navy, color:'white', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:font.family }}>
+                {tr('guest_signIn')}
+              </button>
+            ) : (
+              <>
+                <button type="button" aria-label={tr('nav_notifications')} onClick={() => setShowNotifications(true)}
+                  style={{ width:40, height:40, borderRadius:radius.pill, border:`1px solid ${color.line}`, background:color.surface, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:color.text }}>
+                  <Icon name="bell" size={19} />
+                </button>
+                <button type="button" aria-label={tr('nav_account')} onClick={() => goParentTab('account')}
+                  style={{ width:40, height:40, borderRadius:radius.pill, border:'none', background:color.navy, color:'white', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:font.family }}>
+                  {initials}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+        {firstName && <div style={{ fontSize:22, fontWeight:700, color:color.ink, margin:'16px 0 0', letterSpacing:-0.3 }}>{tr('greeting')}, {firstName}</div>}
+        {!isGuest && user && <CareLevel role="parent" userId={user.id} />}
+        <button type="button" onClick={() => goParentTab('explore')}
+          style={{ marginTop:14, width:'100%', maxWidth: wide ? 560 : 'none', display:'flex', alignItems:'center', gap:10, padding:'0 14px', height:48, borderRadius:radius.md, border:`1px solid ${color.line}`, background:color.surface, color:color.faint, fontSize:14, cursor:'pointer', fontFamily:font.family, textAlign:'left' }}>
+          <Icon name="search" size={18} color={color.muted} />{tr('home_searchPlaceholder')}
+        </button>
+      </header>
+
+      {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
+
+      <InstallPrompt style={{ margin: '12px 16px 0' }} />
+
+      {isGuest && <PetMatcher hosts={realSitters} loading={sittersLoading} city={city} onOpenHost={setSelectedSitter} onBrowse={() => goParentTab('explore')} onSignIn={() => requireSignIn(null)} />}
+
+    </>
+  );
+  const homeSvc = (
+    <>
+      <section style={{ padding:'20px 16px 4px' }}>
+        <h2 style={ui.sectionTitle}>{tr('home_bookService')}</h2>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap: wide ? 12 : 8 }}>
+          {services.map(svc => (
+            <button key={svc.id} type="button" onClick={() => openService(svc.id)}
+              style={wide ? { background:color.surface, border:`1px solid ${color.line}`, borderRadius:radius.lg, padding:14, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'flex-start', gap:12, fontFamily:font.family, textAlign:'left' } : { background:'none', border:'none', padding:'4px 0', cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:8, fontFamily:font.family }}>
+              <span style={{ width:60, height:60, borderRadius:radius.lg, background:color.tile, display:'flex', alignItems:'center', justifyContent:'center', color:color.navy }}>
+                <Icon name={svc.icon} size={26} />
+              </span>
+              <span style={{ fontSize: wide ? 14 : 12, fontWeight:600, color:color.text, textAlign: wide ? 'left' : 'center', lineHeight:1.25 }}>{svc.label}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+    </>
+  );
+  const homeReq = (
+    <>
+      {!isGuest && <div style={{ padding:'16px 16px 0' }}>
+        <button type="button" onClick={() => { setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); }}
+          style={{ width:'100%', display:'flex', alignItems:'center', gap:14, padding:'14px 16px', borderRadius:radius.lg, border:`1px solid ${color.line}`, background:color.surface, cursor:'pointer', fontFamily:font.family, textAlign:'left', boxShadow:shadow.card }}>
+          <span style={{ ...ui.iconTile, background:color.saffronSoft, color:color.saffron, flexShrink:0 }}><Icon name="megaphone" size={22} /></span>
+          <span style={{ flex:1, minWidth:0 }}>
+            <span style={{ display:'block', fontSize:15, fontWeight:700, color:color.ink }}>{openRequest ? tr('home_requestOpenTitle') : tr('home_requestTitle')}</span>
+            <span style={{ display:'block', fontSize:12.5, color:color.muted, marginTop:2, lineHeight:1.4 }}>
+              {openRequest ? tr(openRequest.offers === 1 ? 'home_requestOffersOne' : 'home_requestOffersMany', { n: openRequest.offers }) : tr('home_requestSub')}
+            </span>
+          </span>
+          <span style={{ ...ui.badge(openRequest?.offers ? 'success' : 'info'), flexShrink:0 }}>{openRequest ? tr('home_requestView') : tr('home_requestSend')}</span>
+        </button>
+      </div>}
+
+    </>
+  );
+  const homeRefer = (
+    <>
+      {!isGuest && <div style={{ padding:'12px 16px 0' }}><ReferCard onClick={() => setShowRefer(true)} /></div>}
+
+    </>
+  );
+  const homePromo = (
+    <>
+      {featuredPromo && (
+        <div style={{ padding:'16px 16px 0' }}>
+          <PromoBanner promo={featuredPromo} onUse={() => { setPromoForBooking(featuredPromo.code); bookSitter(null); }} />
+        </div>
+      )}
+
+    </>
+  );
+  const homeTrust = (
+    <>
+      <div style={{ display:'flex', flexWrap:'wrap', gap:8, padding:'14px 16px 0' }}>
+        {[['shield', 'home_trustVerified'], ['key', 'home_trustStartCode'], ['sos', 'home_trustSos']].map(([icon, key]) => (
+          <span key={key} style={{ ...ui.badge('success'), padding:'5px 10px', fontSize:12 }}><Icon name={icon} size={14} />{tr(key)}</span>
+        ))}
+      </div>
+
+    </>
+  );
+  const homeHosts = (
+    <>
+      <section style={{ padding:'22px 16px 0' }}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline' }}>
+          <h2 style={ui.sectionTitle}>{tr('home_topSitters')}</h2>
+          {realSitters.length > 0 && <button type="button" onClick={() => goParentTab('explore')} style={{ background:'none', border:'none', color:color.navy, fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:font.family, padding:'4px 0' }}>{tr('home_seeAll')}</button>}
+        </div>
+        {!sittersLoading && realSitters.length === 0 && <div style={{ ...ui.card, color:color.muted, fontSize:13 }}>{tr('home_noSittersYet')}</div>}
+        {sittersLoading && [0,1].map(i => <div key={i} style={{ height:64, borderRadius:radius.md, background:color.tile, marginBottom:10 }} />)}
+        <div className="fw-hostgrid">{topSitters.map((s, i) => (
+          <div key={s.id} role="group" aria-label={s.name} style={{ display:'flex', alignItems:'center', gap:12, padding: wide ? 14 : '12px 0', borderTop: !wide && i ? `1px solid ${color.line}` : 'none', ...(wide ? { border:`1px solid ${color.line}`, borderRadius:radius.lg, background:color.surface } : null) }}>
+            <button type="button" onClick={() => setSelectedSitter(s)} aria-label={s.name}
+              style={{ display:'flex', alignItems:'center', gap:12, flex:1, minWidth:0, background:'none', border:'none', padding:0, cursor:'pointer', textAlign:'left', fontFamily:font.family }}>
+              <HostPhoto host={s} size={68} />
+              <span style={{ minWidth:0 }}>
+                <span style={{ display:'flex', alignItems:'center', gap:6, fontSize:14, fontWeight:600, color:color.ink }}>
+                  <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</span>
+                  {s.fursdayVerified && <VerifiedTick size={15} />}
+                  {s.verified && <Icon name="shield" size={14} color={color.success} title={tr('kyc_verified')} />}
+                </span>
+                <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:12, color:color.muted, marginTop:2 }}>
+                  <SitterRating rating={s.rating} count={s.reviewCount} /> · {tr('home_sitterWalks', { n: s.walks })} · {s.price}
+                </span>
+              </span>
+            </button>
+            <button type="button" onClick={() => bookSitter(s)}
+              style={{ minHeight:36, padding:'0 14px', borderRadius:radius.sm, border:`1px solid ${color.navy}`, background:color.surface, color:color.navy, fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:font.family, flexShrink:0 }}>
+              {tr('common_book')}
+            </button>
+          </div>
+        ))}</div>
+      </section>
+
+    </>
+  );
+  const homeGuides = (
+    <>
+      {isGuest && <HandshakeCard />}
+
+      <GuidesTeaser onOpen={slug => setGuides({ slug })} onSeeAll={() => setGuides({ slug: null })} />
+
+    </>
+  );
+  const homeMore = (
+    <>
+      <div style={{ padding:'20px 16px 8px' }}>
+        <button type="button" onClick={() => { if (isGuest) requireSignIn({ type: 'becomeSitter' }); else if (isSitter) { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); } else setShowOnboarding(true); }}
+          style={{ width:'100%', display:'flex', alignItems:'center', gap:12, padding:14, borderRadius:radius.lg, border:`1px solid ${color.line}`, background:color.bg, cursor:'pointer', textAlign:'left', fontFamily:font.family }}>
+          <span style={ui.iconTile}><Icon name={isSitter ? 'briefcase' : 'wallet'} /></span>
+          <span style={{ flex:1, minWidth:0 }}>
+            <span style={{ display:'block', fontSize:14, fontWeight:600, color:color.ink }}>
+              {isSitter ? tr('home_switchToSitter') : sitterStatus === 'draft' ? tr('home_resumeSignup') : tr('home_becomeSitterTitle')}
+            </span>
+            <span style={{ display:'block', fontSize:12, color:color.muted, marginTop:2 }}>
+              {isSitter ? (sitterStatus === 'active' ? tr('live') : sitterStatus === 'suspended' ? tr('home_hostSuspended') : sitterStatus === 'needs_changes' ? tr('sitterEdit_statusNeedsChanges') : tr('pendingApproval')) : tr('home_becomeSitterSub')}
+            </span>
+          </span>
+          <Icon name="chevronRight" size={18} color={color.faint} />
+        </button>
+        <SocialLinks />
+      </div>
+    </>
+  );
   return (
-    <div style={{ ...ui.page, paddingBottom: navPadding }}>
+    <div className="fw-tabpage" style={{ ...ui.page, paddingBottom: navPadding }}>
       <PawTrails />
       {showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {showCityPicker && (
@@ -749,146 +925,19 @@ export default function App() {
         </div>
       )}
 
-      <header style={{ padding:'calc(16px + env(safe-area-inset-top)) 16px 4px' }}>
-        <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
-          <button type="button" onClick={() => setShowCityPicker(true)} aria-haspopup="dialog" aria-label={tr('city_change') + ': ' + (place || '')}
-            style={{ background:'none', border:'none', padding:0, textAlign:'left', cursor:'pointer', fontFamily:font.family, minWidth:0 }}>
-            <span style={{ display:'block', fontSize:11, fontWeight:600, letterSpacing:0.5, textTransform:'uppercase', color:color.muted }}>{tr('home_walksIn')}</span>
-            <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:16, fontWeight:700, color:color.ink }}>
-              <Icon name="pin" size={16} color={color.navy} />
-              <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{locationLoading && !homeAddress ? tr('home_findingLocation') + '…' : place}</span>
-              <Icon name="chevronDown" size={16} color={color.muted} />
-            </span>
-          </button>
-          <div style={{ display:'flex', alignItems:'center', gap:8, flexShrink:0 }}>
-            <LanguageToggle inline />
-            {isGuest ? (
-              <button type="button" onClick={() => requireSignIn(null)}
-                style={{ minHeight:44, padding:'0 14px', borderRadius:radius.pill, border:'none', background:color.navy, color:'white', fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:font.family }}>
-                {tr('guest_signIn')}
-              </button>
-            ) : (
-              <>
-                <button type="button" aria-label={tr('nav_notifications')} onClick={() => setShowNotifications(true)}
-                  style={{ width:40, height:40, borderRadius:radius.pill, border:`1px solid ${color.line}`, background:color.surface, display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer', color:color.text }}>
-                  <Icon name="bell" size={19} />
-                </button>
-                <button type="button" aria-label={tr('nav_account')} onClick={() => goParentTab('account')}
-                  style={{ width:40, height:40, borderRadius:radius.pill, border:'none', background:color.navy, color:'white', fontWeight:700, fontSize:13, cursor:'pointer', fontFamily:font.family }}>
-                  {initials}
-                </button>
-              </>
-            )}
+      {wide ? (
+        <>
+          {homeHead}
+          <div className="fw-home-grid">
+            <div className="fw-main">{homeSvc}{homeHosts}{homeGuides}</div>
+            <aside className="fw-rail">{homeReq}{homeRefer}{homePromo}{homeTrust}{homeMore}</aside>
           </div>
-        </div>
-        {firstName && <div style={{ fontSize:22, fontWeight:700, color:color.ink, margin:'16px 0 0', letterSpacing:-0.3 }}>{tr('greeting')}, {firstName}</div>}
-        {!isGuest && user && <CareLevel role="parent" userId={user.id} />}
-        <button type="button" onClick={() => goParentTab('explore')}
-          style={{ marginTop:14, width:'100%', display:'flex', alignItems:'center', gap:10, padding:'0 14px', height:48, borderRadius:radius.md, border:`1px solid ${color.line}`, background:color.surface, color:color.faint, fontSize:14, cursor:'pointer', fontFamily:font.family, textAlign:'left' }}>
-          <Icon name="search" size={18} color={color.muted} />{tr('home_searchPlaceholder')}
-        </button>
-      </header>
-
-      {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
-
-      <InstallPrompt style={{ margin: '12px 16px 0' }} />
-
-      {isGuest && <PetMatcher hosts={realSitters} loading={sittersLoading} city={city} onOpenHost={setSelectedSitter} onBrowse={() => goParentTab('explore')} onSignIn={() => requireSignIn(null)} />}
-
-      <section style={{ padding:'20px 16px 4px' }}>
-        <h2 style={ui.sectionTitle}>{tr('home_bookService')}</h2>
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:8 }}>
-          {services.map(svc => (
-            <button key={svc.id} type="button" onClick={() => openService(svc.id)}
-              style={{ background:'none', border:'none', padding:'4px 0', cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:8, fontFamily:font.family }}>
-              <span style={{ width:60, height:60, borderRadius:radius.lg, background:color.tile, display:'flex', alignItems:'center', justifyContent:'center', color:color.navy }}>
-                <Icon name={svc.icon} size={26} />
-              </span>
-              <span style={{ fontSize:12, fontWeight:600, color:color.text, textAlign:'center', lineHeight:1.25 }}>{svc.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {!isGuest && <div style={{ padding:'16px 16px 0' }}>
-        <button type="button" onClick={() => { setBroadcastRequestId(openRequest?.id || null); setShowBroadcast(true); }}
-          style={{ width:'100%', display:'flex', alignItems:'center', gap:14, padding:'14px 16px', borderRadius:radius.lg, border:`1px solid ${color.line}`, background:color.surface, cursor:'pointer', fontFamily:font.family, textAlign:'left', boxShadow:shadow.card }}>
-          <span style={{ ...ui.iconTile, background:color.saffronSoft, color:color.saffron, flexShrink:0 }}><Icon name="megaphone" size={22} /></span>
-          <span style={{ flex:1, minWidth:0 }}>
-            <span style={{ display:'block', fontSize:15, fontWeight:700, color:color.ink }}>{openRequest ? tr('home_requestOpenTitle') : tr('home_requestTitle')}</span>
-            <span style={{ display:'block', fontSize:12.5, color:color.muted, marginTop:2, lineHeight:1.4 }}>
-              {openRequest ? tr(openRequest.offers === 1 ? 'home_requestOffersOne' : 'home_requestOffersMany', { n: openRequest.offers }) : tr('home_requestSub')}
-            </span>
-          </span>
-          <span style={{ ...ui.badge(openRequest?.offers ? 'success' : 'info'), flexShrink:0 }}>{openRequest ? tr('home_requestView') : tr('home_requestSend')}</span>
-        </button>
-      </div>}
-
-      {!isGuest && <div style={{ padding:'12px 16px 0' }}><ReferCard onClick={() => setShowRefer(true)} /></div>}
-
-      {featuredPromo && (
-        <div style={{ padding:'16px 16px 0' }}>
-          <PromoBanner promo={featuredPromo} onUse={() => { setPromoForBooking(featuredPromo.code); bookSitter(null); }} />
-        </div>
+        </>
+      ) : (
+        <>
+          {homeHead}{homeSvc}{homeReq}{homeRefer}{homePromo}{homeTrust}{homeHosts}{homeGuides}{homeMore}
+        </>
       )}
-
-      <div style={{ display:'flex', flexWrap:'wrap', gap:8, padding:'14px 16px 0' }}>
-        {[['shield', 'home_trustVerified'], ['key', 'home_trustStartCode'], ['sos', 'home_trustSos']].map(([icon, key]) => (
-          <span key={key} style={{ ...ui.badge('success'), padding:'5px 10px', fontSize:12 }}><Icon name={icon} size={14} />{tr(key)}</span>
-        ))}
-      </div>
-
-      <section style={{ padding:'22px 16px 0' }}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'baseline' }}>
-          <h2 style={ui.sectionTitle}>{tr('home_topSitters')}</h2>
-          {realSitters.length > 0 && <button type="button" onClick={() => goParentTab('explore')} style={{ background:'none', border:'none', color:color.navy, fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:font.family, padding:'4px 0' }}>{tr('home_seeAll')}</button>}
-        </div>
-        {!sittersLoading && realSitters.length === 0 && <div style={{ ...ui.card, color:color.muted, fontSize:13 }}>{tr('home_noSittersYet')}</div>}
-        {sittersLoading && [0,1].map(i => <div key={i} style={{ height:64, borderRadius:radius.md, background:color.tile, marginBottom:10 }} />)}
-        {topSitters.map((s, i) => (
-          <div key={s.id} role="group" aria-label={s.name} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 0', borderTop: i ? `1px solid ${color.line}` : 'none' }}>
-            <button type="button" onClick={() => setSelectedSitter(s)} aria-label={s.name}
-              style={{ display:'flex', alignItems:'center', gap:12, flex:1, minWidth:0, background:'none', border:'none', padding:0, cursor:'pointer', textAlign:'left', fontFamily:font.family }}>
-              <HostPhoto host={s} size={68} />
-              <span style={{ minWidth:0 }}>
-                <span style={{ display:'flex', alignItems:'center', gap:6, fontSize:14, fontWeight:600, color:color.ink }}>
-                  <span style={{ overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{s.name}</span>
-                  {s.fursdayVerified && <VerifiedTick size={15} />}
-                  {s.verified && <Icon name="shield" size={14} color={color.success} title={tr('kyc_verified')} />}
-                </span>
-                <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:12, color:color.muted, marginTop:2 }}>
-                  <SitterRating rating={s.rating} count={s.reviewCount} /> · {tr('home_sitterWalks', { n: s.walks })} · {s.price}
-                </span>
-              </span>
-            </button>
-            <button type="button" onClick={() => bookSitter(s)}
-              style={{ minHeight:36, padding:'0 14px', borderRadius:radius.sm, border:`1px solid ${color.navy}`, background:color.surface, color:color.navy, fontWeight:600, fontSize:13, cursor:'pointer', fontFamily:font.family, flexShrink:0 }}>
-              {tr('common_book')}
-            </button>
-          </div>
-        ))}
-      </section>
-
-      {isGuest && <HandshakeCard />}
-
-      <GuidesTeaser onOpen={slug => setGuides({ slug })} onSeeAll={() => setGuides({ slug: null })} />
-
-      <div style={{ padding:'20px 16px 8px' }}>
-        <button type="button" onClick={() => { if (isGuest) requireSignIn({ type: 'becomeSitter' }); else if (isSitter) { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); } else setShowOnboarding(true); }}
-          style={{ width:'100%', display:'flex', alignItems:'center', gap:12, padding:14, borderRadius:radius.lg, border:`1px solid ${color.line}`, background:color.bg, cursor:'pointer', textAlign:'left', fontFamily:font.family }}>
-          <span style={ui.iconTile}><Icon name={isSitter ? 'briefcase' : 'wallet'} /></span>
-          <span style={{ flex:1, minWidth:0 }}>
-            <span style={{ display:'block', fontSize:14, fontWeight:600, color:color.ink }}>
-              {isSitter ? tr('home_switchToSitter') : sitterStatus === 'draft' ? tr('home_resumeSignup') : tr('home_becomeSitterTitle')}
-            </span>
-            <span style={{ display:'block', fontSize:12, color:color.muted, marginTop:2 }}>
-              {isSitter ? (sitterStatus === 'active' ? tr('live') : sitterStatus === 'suspended' ? tr('home_hostSuspended') : sitterStatus === 'needs_changes' ? tr('sitterEdit_statusNeedsChanges') : tr('pendingApproval')) : tr('home_becomeSitterSub')}
-            </span>
-          </span>
-          <Icon name="chevronRight" size={18} color={color.faint} />
-        </button>
-        <SocialLinks />
-      </div>
     </div>
   );
   })();
