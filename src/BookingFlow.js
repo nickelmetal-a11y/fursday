@@ -14,6 +14,8 @@ import { useServiceFee, refreshServiceFeeModel, feePctOf, feeRupees, promoCapRup
 import { hostCapacity, dogsByNight, roomOn, loadNightsTaken } from './broadcastMatching';
 import { writeWithFallback, BOOKING_OPTIONAL_GROUPS } from './schemaFallback';
 import PickReason from './ui/PickReason';
+import BookingSummary from './ui/BookingSummary';
+import useWide from './web/useWide';
 
 const SERVICES = [
   { id: 'walk30', icon: 'walk', price: 349 },
@@ -88,6 +90,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
   const [selectedService, setSelectedService] = useState(repeatBooking ? repeatBooking.service_type : (initialService || null));
   const [selectedDay, setSelectedDay] = useState(() => dayIndexOf(initialDate));
   const [selectedTime, setSelectedTime] = useState(initialTime || null);
+  const wide = useWide();
   const [validationError, setValidationError] = useState('');
   const [endDayOffset, setEndDayOffset] = useState(() => dayIndexOf(initialEndDate));
   const [dropTime, setDropTime] = useState(initialService === 'daycare' ? initialTime || null : null);
@@ -782,7 +785,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
   const showRows = priceLines.length > 1 || feePerVisit === 0;
 
   return (
-    <div style={{ ...ui.page, paddingBottom:'calc(96px + env(safe-area-inset-bottom))' }}>
+    <div className="fw-book" style={{ ...ui.page, paddingBottom:'calc(96px + env(safe-area-inset-bottom))' }}>
       <div style={ui.header}>
         <button type="button" onClick={onBack} aria-label={tr('common_back')} style={ui.backButton}>
           <Icon name="arrowLeft" size={20} />
@@ -795,7 +798,8 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
 
       <StepBar step={step} />
 
-      <div style={{ padding:'20px 16px 0' }}>
+      <div className="fw-book-grid">
+      <div className="fw-book-main" style={{ padding:'20px 16px 0' }}>
 
         {step === 0 && (
           <>
@@ -1215,6 +1219,18 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
           </>
         )}
       </div>
+      {wide && (
+        <BookingSummary host={sitter} name={sitterName} area={sitterArea}
+          rows={[
+            service ? { label: tr('bookingFlow_labelService'), val: service.name } : null,
+            day ? { label: tr('bookingFlow_labelDate'), val: dateText(day) + (isBoarding && endDayOffset !== null && days[endDayOffset] ? ' to ' + dateText(days[endDayOffset]) : '') } : null,
+            selectedTime ? { label: tr('bookingFlow_labelTime'), val: selectedTime } : null,
+            chosenPets.length ? { label: chosenPets.length > 1 ? tr('bookingFlow_labelPets') : tr('bookingFlow_labelPet'), val: chosenPets.map(p => p.name).join(', ') } : null,
+          ].filter(Boolean)}
+          lines={service && !isMeetGreet && showRows ? priceLines : []}
+          total={service ? (isMeetGreet ? tr('bookingFlow_free') : tr('bookingFlow_currencyPrefix') + finalPrice) : null} />
+      )}
+      </div>
 
       {validationError && (
         <div role="alert" style={{ position:'fixed', bottom:'calc(84px + env(safe-area-inset-bottom))', left:16, right:16, maxWidth:448, margin:'0 auto', background:color.dangerSoft, borderRadius:radius.md, padding:'12px 14px', fontSize:13, color:color.danger, fontWeight:500, display:'flex', alignItems:'center', gap:8, boxShadow:shadow.card, zIndex:101 }}>
@@ -1224,7 +1240,7 @@ export default function BookingFlow({ onBack, sitter, city, initialService, repe
       )}
 
       <div style={{ position:'fixed', bottom:0, left:0, right:0, background:color.surface, borderTop:`1px solid ${color.line}`, zIndex:100 }}>
-        <div style={{ maxWidth:PAGE_W, margin:'0 auto', padding:'12px 16px calc(12px + env(safe-area-inset-bottom))', display:'flex', gap:10, boxSizing:'border-box' }}>
+        <div className="fw-book-barin" style={{ maxWidth:PAGE_W, margin:'0 auto', padding:'12px 16px calc(12px + env(safe-area-inset-bottom))', display:'flex', gap:10, boxSizing:'border-box' }}>
           {step > 0 && (
             <button type="button" onClick={() => { setValidationError(''); setStep(s => s-1); }} style={{ ...ui.secondaryButton, flex:1 }}>
               {tr('bookingFlow_backButton')}

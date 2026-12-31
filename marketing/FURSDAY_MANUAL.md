@@ -511,6 +511,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-31 | Booking, payment and chat have a computer layout: the booking form has a summary beside it (host, choices, price, total), payment has a sticky Pay panel, chat sits in a centred panel and pop-up sheets open as centred dialogs; phones are unchanged. The host go-live list is now exactly seven items: profile photo, phone number, ID details, KYC approved, UPI ID, one priced service, base area (the bio is optional; the phone is a number on file, not an OTP-verified one) |
 | 2026-12-31 | The Home and host Jobs pet strip also keeps changing while the page stays open: every 10 to 21 seconds the scene lifts away and fades, the next rises in, inside a fixed-height stage so nothing moves below it |
 | 2026-12-31 | Home pet strip: on every refresh a random scene (a dog dragging its person, napping on the sofa, by the fireplace, beside the heater, or a short real clip) on parent Home and host Jobs; drawn dogs got a real silhouette and shading; paw trails bolder; hosts get a one-tap "Switch to pet parent view" card on Jobs and a top-bar link on computers |
 | 2026-12-31 | Home paw trails v2: dog, cat, puppy and big-dog prints in seven colours and different sizes, kept behind the text; the visitor pet-matcher heading now reads "For your pet, see if we have" with the last words changing (a host, a walker, a daycare, a stay); Indian dog photos on the Home service tiles; STORE_RELEASE.md hand-off for Android and Apple |
@@ -648,6 +649,7 @@ mindmap
         Host blocks days or a range, or pauses bookings (needs migration 055)
         Care level, tour, Refer and earn on both home screens
         Website layout on computers (live on app.fursday.in 2026-12-30): top bar, landing page with real photos in the app theme, Find care side panel, host profile booking panel, two-column signed-in and host pages, web addresses /find /bookings /pets /account
+        Booking, payment and chat on computers: booking summary beside the form, sticky Pay panel, centred chat panel, centred pop-up dialogs
         Install card on phones, Install app link in the computer top bar, or Stay on website
         First-screen intro for visitors: rotating line and Find, Meet, Book chips
         Home pet strip: a random dog scene on every refresh (walk with its person, sofa, fireplace, heater, real clip); also on host Jobs; keeps changing every 10 to 21 seconds with a fade and rise
@@ -661,6 +663,7 @@ mindmap
         Growth page: funnel, link tags, spend per tag, H1-H13 pass/kill lines, team accounts, host reply time (migration 065)
         Fursday Verified blue tick: admin gives it after visiting a host (migration 063)
         Host KYC: ID photo and selfie compared by an admin, photos deleted after (migration 066)
+        Host go-live list (all seven needed): profile photo, phone number, ID details, KYC approved, UPI ID, one priced service, base area
         Checked by Fursday card on every host profile; pet profile review (migration 067, run 2026-12-28)
         Host ID: PAN, licence or voter ID, last 4 only
         Messages to one person

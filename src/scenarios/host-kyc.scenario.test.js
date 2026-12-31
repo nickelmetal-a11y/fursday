@@ -101,7 +101,7 @@ describe('Host KYC', () => {
   });
 
   test('K5: KYC is a required checklist item until an admin approves it', () => {
-    const base = { profile_photo_url: 'x.jpg', bio: 'I have looked after dogs for ten years.', id_type: 'pan', id_last4: '234F', upi_id: 'a@upi', sitter_services: [{ service_type: 'walk', price_paise: 30000, is_active: true }], base_area: 'Baner' };
+    const base = { profile_photo_url: 'x.jpg', users: { phone: '9810000001' }, bio: 'I have looked after dogs for ten years.', id_type: 'pan', id_last4: '234F', upi_id: 'a@upi', sitter_services: [{ service_type: 'walk', price_paise: 30000, is_active: true }], base_area: 'Baner' };
     expect(missingRequired(hostChecklist(base, null)).map(i => i.id)).toEqual(['kyc']);
     expect(missingRequired(hostChecklist({ ...base, aadhaar_verified: true }, null))).toEqual([]);
   });

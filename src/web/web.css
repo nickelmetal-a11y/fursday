@@ -159,6 +159,18 @@ html.fw-wide #root {
 .fw-foot a:hover { color: var(--fw-navy, #14254A); text-decoration: underline; }
 .fw-foot-small { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--fw-line, #ECE5DA); font-size: 12px; line-height: 1.6; color: #6A7085; }
 
+/* Booking, payment, chat and pop-up sheets on a computer. */
+.fw-wide .fw-book { max-width: 1080px !important; }
+.fw-wide .fw-book-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 32px; align-items: start; padding: 0 16px; }
+.fw-wide .fw-book-main { padding-left: 0 !important; padding-right: 0 !important; }
+.fw-wide .fw-book-rail { position: sticky; top: calc(var(--fw-bar-h, 64px) + 20px); margin-top: 20px; }
+.fw-wide .fw-book-barin { max-width: 1080px !important; padding-right: calc(340px + 32px + 16px) !important; }
+.fw-wide .fw-pay-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 32px; align-items: start; padding: 20px 16px 0 !important; }
+.fw-wide .fw-pay-side { position: sticky; top: calc(var(--fw-bar-h, 64px) + 20px); }
+.fw-wide .fw-chatpanel { max-width: 880px !important; box-shadow: 0 0 0 1px var(--fw-line, #ECE5DA), 0 16px 48px rgba(20, 37, 74, 0.08); }
+.fw-wide div[style*="position: fixed"][style*="align-items: flex-end"] { align-items: center !important; padding: 24px; box-sizing: border-box; }
+.fw-wide div[style*="position: fixed"][style*="align-items: flex-end"] > div { border-radius: 20px !important; max-width: 560px !important; max-height: calc(100vh - 48px) !important; }
+
 /* Signed-in pages on a computer: wider page, two columns. All rules are scoped to html.fw-wide, so the phone layout is untouched. */
 .fw-wide .fw-tabpage { max-width: 1160px !important; }
 .fw-wide .fw-cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
