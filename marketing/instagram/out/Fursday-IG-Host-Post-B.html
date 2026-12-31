@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Post B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+@page { margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #FBF8F3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'Inter', sans-serif; color: #15192A; -webkit-font-smoothing: antialiased; }
+.frame { width: 1080px; height: 1080px; position: relative; overflow: hidden; background: #FBF8F3; display: flex; flex-direction: column; padding: 60px 68px 52px; }
+.frame.center { justify-content: center; gap: 40px; }
+.frame.center .top { position: absolute; top: 60px; left: 68px; right: 68px; }
+.top { display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { width: 42px; height: 42px; border-radius: 12px; background: #14254A; display: flex; align-items: center; justify-content: center; }
+.brand span { font-size: 24px; font-weight: 700; color: #14254A; letter-spacing: -.3px; }
+.eyebrow { font-size: 15px; font-weight: 700; letter-spacing: .6px; color: #14254A; background: #fff; border: 1px solid #ECE5DA; padding: 10px 20px; border-radius: 999px; }
+.photo { margin-top: 32px; border-radius: 28px; overflow: hidden; height: 440px; position: relative; box-shadow: 0 18px 40px rgba(20,37,74,.14); }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo .scrim { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,37,74,0) 55%, rgba(20,37,74,.38) 100%); }
+h1 { margin-top: 44px; font-size: 68px; line-height: 1.12; font-weight: 700; letter-spacing: -1px; color: #14254A; max-width: 880px; }
+h1 .acc { color: #E8892B; }
+.sub { margin-top: 20px; font-size: 32px; line-height: 1.42; font-weight: 500; color: #6A7085; max-width: 860px; }
+.spacer { flex: 1 1 auto; }
+.bottomrow { display: flex; align-items: center; justify-content: space-between; margin-top: 24px; }
+.cta { display: flex; align-items: center; gap: 12px; background: #14254A; color: #fff; border-radius: 999px; padding: 18px 30px; font-size: 28px; font-weight: 700; }
+.cta .mark { width: 30px; height: 30px; }
+.footline { font-size: 20px; font-weight: 600; color: #6A7085; }
+.badge { margin-top: 28px; display: inline-flex; align-items: center; gap: 16px; background: #FFF4E6; border: 1px solid #F3D9A0; border-radius: 20px; padding: 18px 26px; align-self: flex-start; }
+.badge .dot { width: 14px; height: 14px; border-radius: 50%; background: #E8892B; flex-shrink: 0; }
+.badge b { font-size: 26px; font-weight: 700; color: #14254A; }
+.pager { position: absolute; right: 68px; bottom: 52px; font-size: 20px; font-weight: 700; color: #6A7085; background: #fff; border: 1px solid #ECE5DA; border-radius: 999px; padding: 8px 18px; }
+.grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 48px; }
+.offer { background: #fff; border: 1px solid #ECE5DA; border-radius: 22px; padding: 28px 26px; }
+.offer .tile { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+.offer .tile svg { width: 28px; height: 28px; }
+.offer b { display: block; margin-top: 18px; font-size: 30px; font-weight: 700; color: #14254A; }
+.offer span { display: block; margin-top: 6px; font-size: 20px; line-height: 1.4; color: #6A7085; font-weight: 500; }
+.steps { margin-top: 56px; display: flex; flex-direction: column; gap: 32px; }
+.step { display: flex; gap: 22px; align-items: flex-start; }
+.step .n { width: 48px; height: 48px; border-radius: 50%; background: #E8892B; color: #fff; font-weight: 700; font-size: 24px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.step b { display: block; font-size: 30px; font-weight: 700; color: #14254A; }
+.step span { display: block; margin-top: 4px; font-size: 21px; line-height: 1.45; color: #6A7085; font-weight: 500; }
+.cards { margin-top: 44px; display: flex; flex-direction: column; gap: 18px; }
+.card { background: #fff; border: 1px solid #ECE5DA; border-radius: 20px; padding: 24px 26px; display: flex; gap: 20px; align-items: flex-start; }
+.card .tile { width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.card .tile svg { width: 24px; height: 24px; }
+.card b { display: block; font-size: 27px; font-weight: 700; color: #14254A; }
+.card span { display: block; margin-top: 4px; font-size: 19px; line-height: 1.42; color: #6A7085; font-weight: 500; }
+</style></head><body><section class="frame">
+    <div class="top"><div class="brand"><div class="mark"><svg width="26" height="26" viewBox="0 0 100 100"><g fill="#fff"><ellipse cx="50" cy="64" rx="21" ry="25"/><ellipse cx="27" cy="34" rx="9.5" ry="12.5" transform="rotate(-18 27 34)"/><ellipse cx="45" cy="24" rx="9.5" ry="13" transform="rotate(-6 45 24)"/><ellipse cx="64" cy="25" rx="9" ry="12.5" transform="rotate(8 64 25)"/><ellipse cx="78" cy="37" rx="8.5" ry="11.5" transform="rotate(24 78 37)"/></g></svg></div><span>Fursday</span></div><span class="eyebrow">BECOME A HOST · GURGAON</span></div>
+    <div class="photo"><img src="file:///c:/Users/nikhil.a.mathur/SynologyDrive/Home Project/fursday/public/web/photos/city-walk.jpg"><div class="scrim"></div></div>
+    <h1>Your hours. Your pets. <span class="acc">Your prices.</span></h1>
+    <p class="sub">Walks, daycare, boarding or house-sitting — you decide what you offer and when.</p>
+    
+    <div class="spacer"></div>
+    <div class="bottomrow">
+      <div class="cta"><svg width="26" height="26" viewBox="0 0 100 100"><g fill="#fff"><ellipse cx="50" cy="64" rx="21" ry="25"/><ellipse cx="27" cy="34" rx="9.5" ry="12.5" transform="rotate(-18 27 34)"/><ellipse cx="45" cy="24" rx="9.5" ry="13" transform="rotate(-6 45 24)"/><ellipse cx="64" cy="25" rx="9" ry="12.5" transform="rotate(8 64 25)"/><ellipse cx="78" cy="37" rx="8.5" ry="11.5" transform="rotate(24 78 37)"/></g></svg><span>app.fursday.in</span></div>
+      <span class="footline">Fursday · Delhi NCR & Pune</span>
+    </div>
+  </section></body></html>
