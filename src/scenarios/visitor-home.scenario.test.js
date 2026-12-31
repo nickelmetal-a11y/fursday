@@ -39,7 +39,7 @@ const tap = (name) => fireEvent.click(screen.getByRole('button', { name }));
 describe('Pet matcher for visitors', () => {
   test('M1: before any tap it asks for a choice and shows no hosts', () => {
     render(<PetMatcher {...props()} />);
-    expect(screen.getByRole('heading', { name: 'Tell us about your pet. See who fits.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'For your pet, see if we have a host, a walker, a daycare or a stay.' })).toBeInTheDocument();
     expect(screen.getByText('Pick what describes your pet to see matches.')).toBeInTheDocument();
     expect(screen.queryByRole('article')).toBeNull();
   });
@@ -116,7 +116,7 @@ describe('Pet matcher for visitors', () => {
   test('M9: in Hindi the matcher and the handshake card read in Hindi', () => {
     render(<><Probe /><PetMatcher {...props()} /><HandshakeCard /></>);
     act(() => setLang('hi'));
-    expect(screen.getByRole('heading', { name: 'अपने पालतू के बारे में बताएँ। देखें कौन सही बैठता है।' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'आपके पालतू के लिए देखें, क्या हमारे पास होस्ट, वॉकर, डेकेयर या स्टे है।' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '4 अंकों का हैंडशेक' })).toBeInTheDocument();
   });
 
@@ -130,7 +130,7 @@ describe('Pet matcher for visitors', () => {
 describe('Home for a visitor and for a signed-in parent', () => {
   test('M11: a visitor sees the matcher and the handshake card', async () => {
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Tell us about your pet. See who fits.' }, SLOW)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'For your pet, see if we have a host, a walker, a daycare or a stay.' }, SLOW)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'The 4-digit handshake' })).toBeInTheDocument();
     expect(screen.getByText('Top hosts near you')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'What Fursday is' })).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe('Home for a visitor and for a signed-in parent', () => {
     db.signInAs(IDS.ananya);
     render(<App />);
     expect(await screen.findByText('Top hosts near you', {}, SLOW)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Tell us about your pet. See who fits.' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'For your pet, see if we have a host, a walker, a daycare or a stay.' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'The 4-digit handshake' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'What Fursday is' })).toBeNull();
   }, 20000);

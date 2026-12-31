@@ -819,6 +819,14 @@ Owner: "build the website with the same database and theme, so anyone can use ap
 
 ---
 
+## 🐾 PAW TRAILS V2 + ANIMATED MATCHER HEADING (2026-12-31, no migration)
+Owner: "paw animation needs to be better: different paws and sizes, colourful, but never bothering the text", and "make it clear you want to see if we have a host or walker for your pet, and animate the last words".
+- **Paws:** `src/ui/PawTrails.js` now draws dog, cat, puppy and big-dog prints in seven soft colours (`PALETTE`), one size and colour per trail (`buildTrail`), at most 2 trails at once, a new one every 4 to 9 seconds, peak opacity 0.3. The layer is `.fw-trails` (fixed, z-index 0) and every later sibling is lifted above it with `:where(.fw-trails ~ *) { position: relative; }` in `index.css`, so text and buttons always sit on top. Reduced motion: prints only fade.
+- **Matcher heading** (`PetMatcher.js`, visitor Home): "For your pet, see if we have" stays still and the last words change every 2.4s: a host, a walker, a daycare, a stay (`src/ui/RotatingWords.js`, opacity and a small rise only, `.fw-tail`; off under tests). Screen readers get the whole sentence once (`matcher_title`). EN and HI keys `matcher_titleLead`, `matcher_word1..4`.
+- Tests: `PawTrails.test.js` (8), `RotatingWords.test.js` (R1-R4), `visitor-home` updated.
+
+---
+
 ## 🗣️ HINDI TRANSCRIPT (2026-12-31, no app change)
 Owner: "all hindi sentences in a transcript manner for each page in the app", to send to two reviewers. `node scripts/export-hindi-transcript.js` reads the Hindi and English text from `src/i18n.js`, `src/web/strings.js`, `src/web/landingStrings.js` and the Hindi email lines in `api/notify.js`, drops keys no screen uses (36), groups the rest into 19 screens by key prefix (the prefix map is at the top of the script: add a prefix there when a new screen family appears) and writes `marketing/hindi-transcript/Fursday-Hindi-transcript-<date>.pdf` (for reading), `.csv` (Screen, Key, Hindi, English, Excel-safe: for corrections matched by key) and `.html`. First run: 2,767 sentences (2,745 on screens, 22 in emails), 159 pages. Words in curly brackets are filled in by the app. **Claude cannot send email from this environment** (no mail tool; the Resend key is a secret and is never pulled), so the owner attaches the PDF and CSV himself. Never write the reviewers' addresses in a tracked file. Re-run the script after any Hindi copy change and send the new files.
 

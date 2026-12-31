@@ -8,8 +8,10 @@ import HostPhoto from './HostPhoto';
 import MatchReasons from './MatchReasons';
 import VerifiedTick from './VerifiedTick';
 import SitterRating from '../SitterRating';
+import RotatingWords from './RotatingWords';
 
 const STORE = 'fursday_guest_pet';
+const TITLE_WORDS = ['matcher_word1', 'matcher_word2', 'matcher_word3', 'matcher_word4'];
 
 const GROUPS = [
   { id: 'size', label: 'matcher_size', options: [['small', 'matcher_sizeSmall'], ['medium', 'matcher_sizeMedium'], ['large', 'matcher_sizeLarge'], ['giant', 'matcher_sizeGiant']] },
@@ -63,7 +65,12 @@ export default function PetMatcher({ hosts, loading, city, onOpenHost, onBrowse,
   return (
     <section aria-label={tr('matcher_title')} style={{ margin: '18px 16px 0', padding: 16, borderRadius: radius.xl, background: color.navySoft, border: `1px solid ${color.line}` }}>
       <div style={{ fontSize: font.xs, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: color.muted }}>{tr('matcher_eyebrow')}</div>
-      <h2 style={{ fontSize: font.xxl, lineHeight: 1.2, fontWeight: 700, letterSpacing: -0.4, color: color.ink, margin: '6px 0 4px', textWrap: 'balance' }}>{tr('matcher_title')}</h2>
+      <h2 aria-label={tr('matcher_title')} style={{ fontSize: font.xxl, lineHeight: 1.2, fontWeight: 700, letterSpacing: -0.4, color: color.ink, margin: '6px 0 4px', textWrap: 'balance' }}>
+        <span aria-hidden="true">{tr('matcher_titleLead')}</span>
+        <span aria-hidden="true" style={{ display: 'block', marginTop: 2, minHeight: '1.3em' }}>
+          <RotatingWords words={TITLE_WORDS.map(k => tr(k))} style={{ color: color.navy, boxShadow: `inset 0 -0.28em 0 ${color.saffronSoft}` }} />
+        </span>
+      </h2>
       <p style={{ margin: '0 0 14px', fontSize: font.md, color: color.muted, lineHeight: 1.45 }}>{tr('matcher_sub')}</p>
 
       <input type="text" value={name} onChange={e => rename(e.target.value)} maxLength={24} aria-label={tr('matcher_namePh')} placeholder={tr('matcher_namePh')}
