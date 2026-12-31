@@ -37,7 +37,7 @@ export default function WebFooter() {
             )}
           </div>
           {col(tr('web_footCare'), [['/gurgaon/dog-walking', tr('home_svcWalk')], ['/gurgaon/pet-boarding', tr('home_svcBoarding')], ['/gurgaon/pet-daycare', tr('home_svcDaycare')], ['/new-year-boarding', tr('web_newYear')]])}
-          {col(tr('web_footCompany'), [['/about', tr('web_about')], ['/become-a-host', tr('web_becomeHost')], ['/guides', tr('web_guides')], ['/contact', tr('web_contact')]])}
+          {col(tr('web_footCompany'), [['/about', tr('web_about')], ['/become-a-host', tr('web_becomeHost')], ['/guides', tr('web_guides')], ['/contact', tr('web_contact')], ['/photo-credits', tr('web_photoCredits')]])}
           {col(tr('web_footHelp'), [['/terms', tr('web_terms')], ['/privacy', tr('web_privacy')], ['/refund', tr('web_refund')], ['/delete-account', tr('web_deleteAccount')]])}
         </div>
         <div className="fw-foot-small">

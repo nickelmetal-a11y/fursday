@@ -23,6 +23,7 @@
     { "source": "/contact", "destination": "/contact.html" },
     { "source": "/about", "destination": "/about.html" },
     { "source": "/delete-account", "destination": "/delete-account.html" },
+    { "source": "/photo-credits", "destination": "/photo-credits.html" },
     { "source": "/new-year-boarding", "destination": "/new-year-boarding.html" },
     { "source": "/become-a-host", "destination": "/become-a-host.html" },
     { "source": "/guides", "destination": "/guides/index.html" },

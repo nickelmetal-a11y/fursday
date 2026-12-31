@@ -56,7 +56,8 @@ ${body}
   <a href="/refund">Refund and Cancellation</a>
   <a href="/contact">Contact</a>
   <a href="/about">About</a>
-  <a href="/delete-account">Delete account</a>${SOCIAL_NAV ? "\n" + SOCIAL_NAV : ""}
+  <a href="/delete-account">Delete account</a>
+  <a href="/photo-credits">Photo credits</a>${SOCIAL_NAV ? "\n" + SOCIAL_NAV : ""}
 </nav>
 </main>
 </body>
@@ -100,6 +101,17 @@ const pages = {
 <p>Payment, refund and payout records are kept for the period the tax and accounting laws require. Records of reports about unsafe behaviour are kept so that a banned person cannot simply return. We keep these only for those purposes.</p>
 <h2>Before you delete</h2>
 <p>Open bookings must be finished or cancelled first. Deleting your account cannot be undone.</p>`),
+  'photo-credits.html': page('Photo credits', `<p>The pet photos in the Fursday app and website are stock photographs. They are not Fursday hosts, customers or pets, and we never say they are. Thank you to the photographers.</p>
+<h2>Home screen service photos</h2>
+<p>Each photo was cropped to a square and reduced in size. The cropped copies are shared under the same licence as the originals.</p>
+<ul>
+<li><strong>Walk:</strong> <a href="https://commons.wikimedia.org/wiki/File:Maggie_doggie.jpg">"Maggie doggie"</a> by Shikhar king, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons.</li>
+<li><strong>Boarding:</strong> <a href="https://commons.wikimedia.org/wiki/File:An_Indian_Spitz_breed_(female).jpg">"An Indian Spitz breed (female)"</a> by Utkarshsingh.1992, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, via Wikimedia Commons.</li>
+<li><strong>Daycare:</strong> <a href="https://commons.wikimedia.org/wiki/File:Garden_of_Five_Senses_Puppies.jpg">"Garden of Five Senses Puppies"</a> by Pallav.journo, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons.</li>
+<li><strong>Ask all hosts:</strong> <a href="https://commons.wikimedia.org/wiki/File:Indian_Spitz_Dog.jpg">"Indian Spitz Dog"</a> by UzumakiDiggy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons.</li>
+</ul>
+<h2>Website photos</h2>
+<p>The other pet photos on the website come from <a href="https://unsplash.com">Unsplash</a> and are used under the <a href="https://unsplash.com/license">Unsplash licence</a>.</p>`),
   'terms.html': page('Terms and Conditions', terms.map(sectionHtml).join('\n')),
   'privacy.html': page('Privacy Policy', privacy.map(sectionHtml).join('\n')),
   'refund.html': page('Refund and Cancellation Policy', [cancellation, payments].map(sectionHtml).join('\n')),
