@@ -562,6 +562,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 | `instagram-growth/` | Instagram strategy, tracker, calendar, Reel tools |
 | `marketing/flyers/`, `marketing/*.pdf` | Flyers and booklets |
 | `marketing/mindmap/fursday-system-mindmap.html` (also `.svg`, `.png`, `.pdf`, `.md`) | The system mind map, in every format. Source is `fursday-system-mindmap.txt`; rebuild with `node scripts/build-mindmap.js` |
+| `STORE_RELEASE.md` | Android and Apple release handoff: who does what (Windows Claude, Mac Claude, owner), build steps, still-to-fix list, release log |
 | `marketing/hindi-transcript/` | Every Hindi sentence in the app, screen by screen (PDF to read, CSV with keys for corrections, HTML). Rebuild with `node scripts/export-hindi-transcript.js` after any Hindi copy change |
 
 ---
@@ -569,6 +570,8 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 # Part K. App stores
 
 ## 45. Google Play and Apple App Store: the rules, and where Fursday can fail
+
+*Release handoff (2026-12-31): the owner is setting up Google Play now and starts Apple next. The working steps for both, and which Claude instance does what (Apple runs on a Mac with its own instance), are in `STORE_RELEASE.md`; this section is the research behind them.*
 Researched on 2026-12-10 from the official Google and Apple pages (links at the end). Stores change their rules often: re-read the linked pages the week you submit. Anything marked "unverified" could not be confirmed on an official page.
 
 ### What each store asks for
@@ -659,6 +662,7 @@ mindmap
       Marketing site fursday.in and www.fursday.in redirect to app.fursday.in (2026-12-30); the old orange site is retired (stale claims)
       Native iOS and Android via Capacitor
         Store rules: reviewer login, report and block, deletion page, 14-day Google test
+        Release handoff in STORE_RELEASE.md: Android (owner setting up Play Console, built on Windows), Apple (Mac plus its own Claude instance, Xcode and upload)
     Backend
       Supabase
         Postgres and RLS

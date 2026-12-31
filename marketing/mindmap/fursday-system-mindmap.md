@@ -1,6 +1,6 @@
 # Fursday system mind map
 
-Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY_MANUAL.md. Updated 2026-12-30.
+Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY_MANUAL.md. Updated 2026-12-31.
 
 - **Fursday**
   - Apps
@@ -28,6 +28,7 @@ Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY
     - Marketing site fursday.in and www.fursday.in redirect to app.fursday.in (2026-12-30); the old orange site is retired (stale claims)
     - Native iOS and Android via Capacitor
       - Store rules: reviewer login, report and block, deletion page, 14-day Google test
+      - Release handoff in STORE_RELEASE.md: Android (owner setting up Play Console, built on Windows), Apple (Mac plus its own Claude instance, Xcode and upload)
   - Backend
     - Supabase
       - Postgres and RLS

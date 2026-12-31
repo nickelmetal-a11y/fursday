@@ -53,6 +53,11 @@ Design: a 3D glossy **navy blue** paw print (asymmetric teardrop pad + 4 angled 
 
 ---
 
+## 🏪 STORE RELEASE: ANDROID AND APPLE (2026-12-31) — READ `STORE_RELEASE.md`
+Owner is setting up the Google Play Console now and will start Apple next. **Apple work runs on a Mac with a separate Claude instance (Xcode, signing, TestFlight, App Store upload); the Windows instance builds Android and keeps the web app, API and database.** The current, step-by-step handoff for both is **`STORE_RELEASE.md`** (who does what, Android build from a local copy, owner sign-up steps, the Mac steps, still-to-fix list, a dated release log and a "Requests to the Windows instance" box). **Every instance that touches a store build must add a dated entry there.** The Mac section just below is the older (2026-11-25) note: where it disagrees with `STORE_RELEASE.md`, the new file wins. Known gaps listed there: remove `READ_MEDIA_IMAGES` from the Android manifest, iPad is still enabled in the iOS project, no iOS push entitlement, launcher icon changes and about 35 `ios/`/`android/` files are uncommitted in the working tree, reviewer accounts not created yet, whose legal name goes on both store accounts is undecided.
+
+---
+
 ## 📱 IF YOU ARE A MAC SESSION — DO THIS FIRST (added 2026-11-25)
 
 The Windows session just fixed 4 real bugs found by testing in Xcode on a real iPhone (zoom/viewport, safe-area overlap, the bottom-nav-drifts-while-scrolling WKWebView bug, and a stale bundled web build) — all committed locally (not pushed to GitHub — see the sync note below). It cannot run `pod install` or Xcode itself (Mac-only). **Your job: get those fixes onto a real device.**
