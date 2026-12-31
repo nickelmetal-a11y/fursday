@@ -14,13 +14,14 @@ The Windows instance does not touch `ios/`. The Mac instance does not touch `src
 
 ## Android (owner is setting up Play Console now)
 
-Status 2026-12-31: signed release bundle exists from the earlier build; owner is creating the Play Console account.
+Status 2026-12-31: new signed release bundle built (versionCode 2, photo permission removed, new launcher icons). Owner is creating the Play Console account and must pass the device check on a newer Android phone (the OnePlus 2 runs Android 6 and cannot).
 
-- **Package** `com.fursday.app`, `versionCode 1`, `versionName 1.0`, minSdk 24, target 36. **Bump `versionCode` in `android/app/build.gradle` before every upload.**
+- **Package** `com.fursday.app`, `versionCode 2`, `versionName 1.0`, minSdk 24, target 36. **Bump `versionCode` in `android/app/build.gradle` before every upload.**
 - **Build** (never inside the Synology folder: its on-demand placeholder files break Gradle). Robocopy `android\` (without `build` and `.gradle`) and `node_modules\@capacitor` to `C:\fursday-android-build`, delete its `local.properties`, set `JAVA_HOME` to JDK 21 (`C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`) and `ANDROID_HOME`, then `.\gradlew.bat bundleRelease assembleRelease` (about 5 minutes). Run `npm run build` and `npx cap sync android` first so the bundle holds the latest web build. Output: `release\app-release.aab` (upload this) and `.apk` (sideload test).
 - **Signing:** `android/key.properties` and `android/keystore/` are git-ignored. **Back the keystore up somewhere safe outside this folder; losing it means the app can never be updated.**
 - **Play rules** (details in manual section 45): personal developer account needs a closed test with 12 testers opted in for 14 days before production; Data safety form; public account-deletion page (done: `app.fursday.in/delete-account`); in-app report and block (done); reviewer login without the emailed code (password sign-in is built; the owner still has to create the two reviewer accounts, a parent and an approved host, in Supabase); content rating; privacy policy URL (done: `app.fursday.in/privacy`).
-- **Still to fix before upload:** remove `READ_MEDIA_IMAGES` from the manifest (Play asks why it is needed, and the photo picker does not need it); the new launcher icons under `android/app/src/main/res/mipmap-*` are in the working tree but not committed (whoever owns them should commit); push needs `google-services.json` in `android/app/` and `FIREBASE_SERVICE_ACCOUNT` in Vercel.
+- **Done 2026-12-31:** `READ_MEDIA_IMAGES` removed from the manifest (the photo picker and the camera plugin do not need it; `READ_EXTERNAL_STORAGE` stays for Android 12 and older only); the new launcher icons are committed (the adaptive foreground is the full flattened artwork on a white background, so there is no double background).
+- **Still to do before or after upload:** push needs `google-services.json` in `android/app/` and `FIREBASE_SERVICE_ACCOUNT` in Vercel (then raise `versionCode` again and rebuild); closed test with 12 testers on Android 7.0 or newer for 14 days; Data safety form; store listing.
 - **After it is published:** add the Play Store link to the install card (`src/ui/InstallPrompt.js`), which today only offers the web app.
 
 ## Apple (Mac instance + owner)
@@ -51,4 +52,5 @@ Mac instance steps (open the same Synology folder; do not clone a fresh copy):
 
 ## Release log (newest first)
 
+- 2026-12-31 (Windows instance): Android release rebuilt from `C:\fursday-android-build`: `versionCode 2`, `READ_MEDIA_IMAGES` removed, new launcher icons committed. Not yet uploaded anywhere. Owner's test phone (OnePlus 2, Android 6) is below the app's minimum (Android 7.0), so another phone is needed for the Play Console device check and for testing.
 - 2026-12-31: file created. Android: owner setting up Play Console. Apple: not started.
