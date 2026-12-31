@@ -118,6 +118,23 @@ html.fw-wide #root {
   cursor: pointer;
 }
 .fw-cta:hover { background: var(--fw-navy-hover, #1E3566); }
+.fw-switch {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--fw-line, #ECE5DA);
+  background: transparent;
+  color: var(--fw-navy, #14254A);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fw-switch:hover { background: rgba(20, 37, 74, 0.06); }
+.fw-switch:focus-visible { outline: 2px solid var(--fw-navy, #14254A); outline-offset: 2px; }
 
 .fw-foot {
   background: #fff;

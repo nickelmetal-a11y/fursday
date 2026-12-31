@@ -18,6 +18,7 @@ import SocialLinks from './ui/SocialLinks';
 import { TourEntry } from './ui/Tour';
 import InstallPrompt from './ui/InstallPrompt';
 import WhatIsFursday from './ui/WhatIsFursday';
+import PetStrip from './ui/PetStrip';
 import SitterDashboard from './SitterDashboard';
 import PaymentScreen from './PaymentScreen';
 import UserProfile from './UserProfile';
@@ -740,6 +741,8 @@ export default function App() {
         </button>
       </header>
 
+      <PetStrip />
+
       {!isGuest && user && <TourEntry role="parent" userId={user.id} style={{ padding:'12px 16px 0' }} />}
 
       {isGuest && <WhatIsFursday style={{ margin: '14px 16px 0' }} />}
@@ -975,7 +978,9 @@ export default function App() {
       {accountBlock && <BlockedBanner reason={accountBlock.reason} />}
       {barOn && <WebNav guest={isGuest} tabs={isSitterMode ? SITTER_TABS : PARENT_TABS} active={navMode === 'sitter' ? sitterTab : navMode === 'parent' ? parentTab : null}
         badges={isSitterMode ? { messages: unreadChats } : { bookings: unreadChats }} onSelect={webGo} onHome={() => webGo(isSitterMode ? 'jobs' : 'home')} onSignIn={() => requireSignIn(null)}
-        onFindCare={() => { webGo('explore'); }} onBecomeHost={() => requireSignIn({ type: 'becomeSitter' })} onGuides={() => { webGo('home'); setGuides({ slug: null }); }} />}
+        onFindCare={() => { webGo('explore'); }} onBecomeHost={() => requireSignIn({ type: 'becomeSitter' })} onGuides={() => { webGo('home'); setGuides({ slug: null }); }}
+        switchLabel={isSitterMode ? tr('web_parentView') : tr('web_hostView')}
+        onSwitch={isGuest || !isSitter ? null : isSitterMode ? () => { setIsSitterMode(false); setSitterTab('jobs'); goHome(); } : () => { closeTabScreens(); setSitterTab('jobs'); setIsSitterMode(true); }} />}
       {!barOn && navMode === 'parent' && <BottomNav tabs={PARENT_TABS} active={parentTab} onSelect={goParentTab} badges={{ bookings: unreadChats }} />}
       {!barOn && navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setShowRefer(false); setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}

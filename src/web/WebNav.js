@@ -8,7 +8,7 @@ import './web.css';
 
 // Top bar for computer-sized screens. It replaces the phone bottom bar (ui/BottomNav) at 960px and up.
 // Visitors get Find care / Become a host / Care guides and a Sign in button; signed-in people get their own tabs.
-export default function WebNav({ tabs, active, onSelect, badges = {}, guest, onHome, onSignIn, onFindCare, onBecomeHost, onGuides }) {
+export default function WebNav({ tabs, active, onSelect, badges = {}, guest, onHome, onSignIn, onFindCare, onBecomeHost, onGuides, switchLabel, onSwitch }) {
   const { t: tr } = useLanguage();
   const links = guest
     ? [
@@ -33,6 +33,11 @@ export default function WebNav({ tabs, active, onSelect, badges = {}, guest, onH
           ))}
         </nav>
         <div className="fw-right">
+          {onSwitch && (
+            <button type="button" className="fw-switch" onClick={onSwitch}>
+              <Icon name="repeat" size={15} />{switchLabel}
+            </button>
+          )}
           <InstallLink />
           <LanguageToggle inline bar />
           {guest && <button type="button" className="fw-cta" onClick={onSignIn}>{tr('web_signIn')}</button>}

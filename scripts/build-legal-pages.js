@@ -111,7 +111,9 @@ const pages = {
 <li><strong>Ask all hosts:</strong> <a href="https://commons.wikimedia.org/wiki/File:Indian_Spitz_Dog.jpg">"Indian Spitz Dog"</a> by UzumakiDiggy, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via Wikimedia Commons.</li>
 </ul>
 <h2>Website photos</h2>
-<p>The other pet photos on the website come from <a href="https://unsplash.com">Unsplash</a> and are used under the <a href="https://unsplash.com/license">Unsplash licence</a>.</p>`),
+<p>The other pet photos on the website come from <a href="https://unsplash.com">Unsplash</a> and are used under the <a href="https://unsplash.com/license">Unsplash licence</a>.</p>
+<h2>Home screen clips</h2>
+<p>The short dog clips on the Home screen are free stock videos from <a href="https://mixkit.co">Mixkit</a>, used under the <a href="https://mixkit.co/license/#videoFree">Mixkit Stock Video Free License</a>. They are not Fursday hosts, customers or pets.</p>`),
   'terms.html': page('Terms and Conditions', terms.map(sectionHtml).join('\n')),
   'privacy.html': page('Privacy Policy', privacy.map(sectionHtml).join('\n')),
   'refund.html': page('Refund and Cancellation Policy', [cancellation, payments].map(sectionHtml).join('\n')),

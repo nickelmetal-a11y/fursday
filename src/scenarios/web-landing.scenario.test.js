@@ -89,6 +89,15 @@ describe('Website top bar', () => {
     expect([h.onFind, h.onBecomeHost, h.onAllGuides, h.onSignIn].every(f => f.mock.calls.length === 1)).toBe(true);
   });
 
+  test('N3: a person who is both parent and host gets a switch link in the top bar', () => {
+    const onSwitch = jest.fn();
+    const { rerender } = render(<WebNav guest={false} tabs={PARENT_TABS} active="home" onSelect={() => {}} onHome={() => {}} switchLabel="Host mode" onSwitch={onSwitch} />);
+    fireEvent.click(screen.getByRole('button', { name: /Host mode/ }));
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    rerender(<WebNav guest={false} tabs={PARENT_TABS} active="home" onSelect={() => {}} onHome={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Host mode/ })).toBeNull();
+  });
+
   test('N2: signed-in people get their own tabs, the active one is marked and unread shows', () => {
     const onSelect = jest.fn();
     render(<WebNav guest={false} tabs={PARENT_TABS} active="bookings" badges={{ bookings: 3 }} onSelect={onSelect} onHome={() => {}} />);

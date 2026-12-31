@@ -511,6 +511,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-31 | Home pet strip: on every refresh a random scene (a dog dragging its person, napping on the sofa, by the fireplace, beside the heater, or a short real clip) on parent Home and host Jobs; drawn dogs got a real silhouette and shading; paw trails bolder; hosts get a one-tap "Switch to pet parent view" card on Jobs and a top-bar link on computers |
 | 2026-12-31 | Home paw trails v2: dog, cat, puppy and big-dog prints in seven colours and different sizes, kept behind the text; the visitor pet-matcher heading now reads "For your pet, see if we have" with the last words changing (a host, a walker, a daycare, a stay); Indian dog photos on the Home service tiles; STORE_RELEASE.md hand-off for Android and Apple |
 | 2026-12-30 | The website layout went live on app.fursday.in (branch merged into master, deployed on the owner's yes). fursday.in itself still serves the old site until the owner repoints it |
 | 2026-12-28 | The website is the same React app with a computer layout (top bar at 960px and wider), not a separate site: one database, one theme, one set of translations; fursday.in switches to it only on the owner's go-ahead |
@@ -648,6 +649,8 @@ mindmap
         Website layout on computers (live on app.fursday.in 2026-12-30): top bar, landing page with real photos in the app theme, Find care side panel, host profile booking panel, two-column signed-in and host pages, web addresses /find /bookings /pets /account
         Install card on phones, Install app link in the computer top bar, or Stay on website
         First-screen intro for visitors: rotating line and Find, Meet, Book chips
+        Home pet strip: a random dog scene on every refresh (walk with its person, sofa, fireplace, heater, real clip); also on host Jobs
+        Host to parent switch: card on host Jobs and a link in the computer top bar
         Visitor Home: pet matcher (4 taps, real hosts that fit and why), example of the 4-digit start code
         No host found: admins alerted at most every 12 hours, the parent is told the team is working on it
         Why this host fits your pet, Best match sort, Get ready checklist, Care guides

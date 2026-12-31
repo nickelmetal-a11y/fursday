@@ -10,14 +10,14 @@ import { Paw } from './WalkingPaws';
 // file only decides where they go.
 const SPEED_PX_S = 95;
 const PRINT_S = 4.2;
-const MAX_TRAILS = 2;
-const PEAK = 0.3;
+const MAX_TRAILS = 3;
+const PEAK = 0.5;
 
 const KINDS = [
-  { shape: 'dog', min: 22, max: 28 },
-  { shape: 'cat', min: 16, max: 22 },
-  { shape: 'puppy', min: 14, max: 19 },
-  { shape: 'dog', min: 34, max: 42 },
+  { shape: 'dog', min: 32, max: 40 },
+  { shape: 'cat', min: 26, max: 32 },
+  { shape: 'puppy', min: 24, max: 30 },
+  { shape: 'dog', min: 48, max: 58 },
 ];
 export const PALETTE = ['#F2994A', '#2AA198', '#EB5E7F', '#7C5CD6', '#3C9D6B', '#3E8EDE', '#E5604D'];
 
@@ -105,9 +105,9 @@ export default function PawTrails({ active = process.env.NODE_ENV !== 'test' }) 
         setTrails(list => (list.length >= MAX_TRAILS ? list : [...list, trail]));
         later(() => alive && setTrails(list => list.filter(x => x.id !== trail.id)), trail.lifeMs);
       }
-      later(launch, 4000 + Math.random() * 5000);
+      later(launch, 3000 + Math.random() * 4000);
     };
-    later(launch, 1200);
+    later(launch, 800);
     return () => { alive = false; timers.forEach(clearTimeout); };
   }, [active]);
 

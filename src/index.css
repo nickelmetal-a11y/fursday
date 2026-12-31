@@ -69,6 +69,84 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Robo
 .fw-trail-paw { position: absolute; width: 22px; height: 22px; opacity: 0; transform: rotate(var(--r)); animation: fw-trail-step 4.2s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .fw-trail-paw { animation-name: fw-trail-fade; } }
 
+/* Dog drags its person across a strip of its own (WagDog.js): own slot on Home and host Jobs, crosses in about 15s,
+   rests off screen, a new pair each time. Reduced motion: they stand still and the tail wags a few times. */
+.fw-dogstrip { position: relative; height: 88px; margin-top: 2px; overflow: hidden; pointer-events: none; }
+.fw-dog { position: absolute; bottom: 0; left: -280px; animation: fw-dog-walk 22s linear infinite; }
+@keyframes fw-dog-walk { 0% { left: -280px; } 70% { left: 100%; } 100% { left: 100%; } }
+.fw-dog-bob { animation: fw-dog-bob 0.38s ease-in-out infinite alternate; }
+@keyframes fw-dog-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+.fw-leg { animation: fw-leg 0.38s ease-in-out infinite alternate; }
+.fw-leg-b { animation-direction: alternate-reverse; }
+@keyframes fw-leg { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+.fw-dog-tail { animation: fw-wag 0.24s ease-in-out infinite alternate; }
+@keyframes fw-wag { from { transform: rotate(-24deg); } to { transform: rotate(28deg); } }
+.fw-dog-ear { animation: fw-ear 0.38s ease-in-out infinite alternate; }
+@keyframes fw-ear { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+.fw-dog-tongue { animation: fw-pant 0.38s ease-in-out infinite alternate; }
+@keyframes fw-pant { from { transform: scaleY(0.75); } to { transform: scaleY(1.08); } }
+.fw-hleg { animation: fw-hleg 0.34s ease-in-out infinite alternate; }
+.fw-hleg-b { animation-direction: alternate-reverse; }
+@keyframes fw-hleg { from { transform: rotate(-36deg); } to { transform: rotate(36deg); } }
+.fw-arm { animation: fw-arm 0.34s ease-in-out infinite alternate; }
+@keyframes fw-arm { from { transform: rotate(-55deg); } to { transform: rotate(60deg); } }
+.fw-hat { animation: fw-hat 0.9s ease-in-out infinite; }
+@keyframes fw-hat { 0%, 100% { transform: translate(0, 0) rotate(0); } 50% { transform: translate(-3px, -7px) rotate(-18deg); } }
+.fw-pony { animation: fw-pony 0.34s ease-in-out infinite alternate; }
+@keyframes fw-pony { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+.fw-bang { animation: fw-bang 0.5s ease-in-out infinite alternate; }
+@keyframes fw-bang { from { transform: scale(0.85); } to { transform: scale(1.25); } }
+.fw-drop { animation: fw-drop 0.8s ease-in infinite; }
+.fw-drop-2 { animation-delay: 0.4s; }
+@keyframes fw-drop { 0% { transform: translateY(-3px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+.fw-speed { animation: fw-speed 0.5s linear infinite; }
+@keyframes fw-speed { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-9px); opacity: 0.1; } }
+/* Dogs at home (HomeScenes.js): sofa, fireplace, heater. */
+.fw-homescene { display: flex; justify-content: center; margin: 8px 16px 12px; pointer-events: none; }
+.fw-homescene svg { width: 100%; max-width: 300px; height: auto; }
+.fw-clip { display: block; width: 100%; max-width: 300px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: #E7CBA3; }
+.fw-sc-tail { animation: fw-sc-wag 0.42s ease-in-out infinite alternate; }
+.fw-sc-tail-slow { animation-duration: 2.6s; }
+@keyframes fw-sc-wag { from { transform: rotate(-10deg); } to { transform: rotate(16deg); } }
+.fw-sc-breathe { animation: fw-sc-breathe 2.6s ease-in-out infinite alternate; }
+@keyframes fw-sc-breathe { from { transform: scaleY(1); } to { transform: scaleY(1.07); } }
+.fw-sc-nod { animation: fw-sc-nod 2.6s ease-in-out infinite alternate; }
+@keyframes fw-sc-nod { from { transform: rotate(0deg); } to { transform: rotate(3deg); } }
+.fw-sc-look { animation: fw-sc-look 2.4s ease-in-out infinite alternate; }
+@keyframes fw-sc-look { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+.fw-sc-blink { animation: fw-sc-blink 4s linear infinite; }
+@keyframes fw-sc-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.1); } }
+.fw-sc-ear { animation: fw-sc-ear 1.6s ease-in-out infinite alternate; }
+@keyframes fw-sc-ear { from { transform: rotate(-6deg); } to { transform: rotate(8deg); } }
+.fw-sc-heart { animation: fw-sc-heart 2.4s ease-out infinite; opacity: 0; }
+@keyframes fw-sc-heart { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -26px) scale(1.25); } }
+.fw-sc-z { animation: fw-sc-z 2.7s ease-out infinite; opacity: 0; }
+@keyframes fw-sc-z { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(8px, -16px); } }
+.fw-sc-glow { animation: fw-sc-glow 1.7s ease-in-out infinite alternate; }
+@keyframes fw-sc-glow { from { opacity: 0.55; } to { opacity: 1; } }
+.fw-sc-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: fw-sc-flame 0.5s ease-in-out infinite alternate; }
+.fw-sc-flame-2 { animation-delay: -0.17s; animation-duration: 0.43s; }
+.fw-sc-flame-3 { animation-delay: -0.3s; animation-duration: 0.37s; }
+@keyframes fw-sc-flame { from { transform: scaleY(0.88) skewX(-3deg); } to { transform: scaleY(1.14) skewX(3deg); } }
+.fw-sc-snow { animation: fw-sc-snow 2.2s linear infinite; }
+@keyframes fw-sc-snow { 0% { transform: translateY(-4px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(10px); opacity: 0; } }
+.fw-sc-coil { animation: fw-sc-coil 1.2s ease-in-out infinite alternate; }
+@keyframes fw-sc-coil { from { opacity: 0.55; } to { opacity: 1; } }
+.fw-sc-wave { animation: fw-sc-wave 1.8s ease-out infinite; opacity: 0; }
+@keyframes fw-sc-wave { 0% { opacity: 0; transform: translateY(4px); } 30% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .fw-sc-breathe, .fw-sc-nod, .fw-sc-look, .fw-sc-blink, .fw-sc-ear, .fw-sc-heart, .fw-sc-z, .fw-sc-glow, .fw-sc-flame, .fw-sc-snow, .fw-sc-coil, .fw-sc-wave { animation: none; }
+  .fw-sc-heart, .fw-sc-wave { opacity: 0; }
+  .fw-sc-z { opacity: 0.9; }
+  .fw-sc-tail { animation: fw-sc-wag 0.6s ease-in-out 5 alternate; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fw-dog { left: 34%; animation: none; }
+  .fw-dog-bob, .fw-leg, .fw-dog-ear, .fw-dog-tongue, .fw-hleg, .fw-arm, .fw-hat, .fw-pony, .fw-bang, .fw-drop, .fw-speed { animation: none; }
+  .fw-drop { opacity: 0; }
+  .fw-dog-tail { animation: fw-wag 0.5s ease-in-out 6 alternate; }
+}
+
 /* Last words of the pet matcher heading (RotatingWords.js): fade and rise a little; with reduced motion, fade only. */
 @keyframes fw-tail-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes fw-tail-fade { from { opacity: 0; } to { opacity: 1; } }

@@ -13,6 +13,7 @@ import PawTrails from './ui/PawTrails';
 import ReferCard from './ui/ReferCard';
 import BringFamilies from './ui/BringFamilies';
 import InstallPrompt from './ui/InstallPrompt';
+import PetStrip from './ui/PetStrip';
 import SocialLinks from './ui/SocialLinks';
 import { TourEntry } from './ui/Tour';
 import { messagePreview } from './InboxScreen';
@@ -668,8 +669,21 @@ export default function SitterDashboard({ onBack, city, onStartWalk, onMessage, 
         </div>
       </header>
 
+      <PetStrip />
+
       <div className="fw-jobs-grid" style={{ padding: '16px 16px 0' }}>
         <div className="fw-side">
+        {onBack && (
+          <button type="button" onClick={onBack}
+            style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: 14, marginBottom: 14, borderRadius: radius.lg, border: `1px solid ${color.line}`, background: color.surface, cursor: 'pointer', textAlign: 'left', fontFamily: font.family }}>
+            <span style={ui.iconTile}><Icon name="paw" /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: color.ink }}>{tr('sitterMode_switchTitle')}</span>
+              <span style={{ display: 'block', fontSize: 12, color: color.muted, marginTop: 2 }}>{tr('sitterMode_switchSub')}</span>
+            </span>
+            <Icon name="chevronRight" size={18} color={color.faint} />
+          </button>
+        )}
         {sitterProfile?.user_id && <TourEntry role="host" userId={sitterProfile.user_id} style={{ marginBottom: 14 }} />}
         <InstallPrompt style={{ marginBottom: 14 }} />
         {onRefer && <div style={{ marginBottom: 14 }}><ReferCard onClick={onRefer} /></div>}

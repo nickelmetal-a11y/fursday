@@ -112,6 +112,13 @@ beforeEach(() => {
 
 describe('SitterDashboard', () => {
 
+  test('a host can switch to the pet parent view from the Jobs screen', async () => {
+    const onBack = jest.fn();
+    render(<SitterDashboard onBack={onBack} city="Gurgaon" />);
+    fireEvent.click(await screen.findByRole('button', { name: /Need care for your pet\?/ }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
   test('greets the sitter by their first name once loaded', async () => {
     render(<SitterDashboard onBack={() => {}} city="Gurgaon" />);
     expect(await screen.findByText(/Hi, Priya/)).toBeInTheDocument();

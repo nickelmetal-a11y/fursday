@@ -12,7 +12,7 @@ describe('buildTrail', () => {
     const first = t.prints[0];
     expect(first.x < 0 || first.x > 400 || first.y < 0 || first.y > 800).toBe(true);
     const gaps = t.prints.slice(1).map((p, i) => Math.hypot(p.x - t.prints[i].x, p.y - t.prints[i].y));
-    gaps.forEach(g => { expect(g).toBeGreaterThan(25); expect(g).toBeLessThan(110); });
+    gaps.forEach(g => { expect(g).toBeGreaterThan(40); expect(g).toBeLessThan(160); });
     expect(t.lifeMs).toBeGreaterThan(t.prints[t.prints.length - 1].delay * 1000);
   });
 
@@ -29,12 +29,12 @@ describe('buildTrail', () => {
     trails.forEach(t => {
       expect(['dog', 'cat', 'puppy']).toContain(t.shape);
       expect(PALETTE).toContain(t.color);
-      expect(t.size).toBeGreaterThanOrEqual(14);
-      expect(t.size).toBeLessThanOrEqual(42);
+      expect(t.size).toBeGreaterThanOrEqual(24);
+      expect(t.size).toBeLessThanOrEqual(58);
     });
     expect(new Set(trails.map(t => t.shape)).size).toBe(3);
     expect(new Set(trails.map(t => t.color)).size).toBeGreaterThan(3);
-    expect(Math.max(...trails.map(t => t.size)) - Math.min(...trails.map(t => t.size))).toBeGreaterThan(15);
+    expect(Math.max(...trails.map(t => t.size)) - Math.min(...trails.map(t => t.size))).toBeGreaterThan(20);
   });
 
   it('points each paw along the walking direction', () => {
@@ -69,13 +69,13 @@ describe('PawTrails', () => {
     expect(PALETTE).toContain(first.style.color ? PALETTE.find(c => first.style.color === hexToRgb(c)) : null);
   });
 
-  it('keeps at most two trails on screen', () => {
+  it('keeps at most three trails on screen', () => {
     render(<PawTrails active />);
     act(() => { jest.advanceTimersByTime(60000); });
     const layer = screen.queryByTestId('paw-trails');
     if (layer) {
       const starts = [...layer.querySelectorAll('.fw-trail-paw')].filter(el => el.style.animationDelay === '0s');
-      expect(starts.length).toBeLessThanOrEqual(2);
+      expect(starts.length).toBeLessThanOrEqual(3);
     }
   });
 
