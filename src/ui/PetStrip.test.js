@@ -1,6 +1,6 @@
 import React from 'react';
-import { render, screen, cleanup } from '@testing-library/react';
-import PetStrip, { PetScene, pickKind, PET_KINDS, PET_CLIPS } from './PetStrip';
+import { render, screen, cleanup, act } from '@testing-library/react';
+import PetStrip, { PetScene, pickKind, PET_KINDS, PET_CLIPS, DWELL_MS, FADE_MS } from './PetStrip';
 import { pickScene, BREED_IDS, BREEDS } from './WagDog';
 import { HOME_SCENE_IDS } from './HomeScenes';
 
@@ -83,6 +83,33 @@ describe('PetStrip', () => {
   it('draws nothing by default under tests', () => {
     const { container } = render(<PetStrip />);
     expect(container.firstChild).toBeNull();
+  });
+
+  it('keeps changing while the page stays open: the old scene fades out, the new one differs, nothing is left running', () => {
+    jest.useFakeTimers();
+    try {
+      const { unmount } = render(<PetStrip active />);
+      const kindOf = (root) => (root.querySelector('[data-testid=wag-dog]') ? 'walk' : root.querySelector('[data-kind]').getAttribute('data-kind'));
+      const stage = screen.getByTestId('pet-stage');
+      const seen = [kindOf(stage)];
+      expect(stage.querySelectorAll('.fw-petlayer').length).toBe(1);
+      let elapsed = 0;
+      for (let i = 0; i < 6; i++) {
+        const last = seen[seen.length - 1];
+        act(() => { jest.advanceTimersByTime(DWELL_MS[last] - elapsed + 10); });
+        expect(stage.querySelector('.fw-pet-out')).not.toBeNull();
+        expect(stage.querySelectorAll('.fw-petlayer').length).toBe(2);
+        act(() => { jest.advanceTimersByTime(FADE_MS + 10); });
+        elapsed = FADE_MS + 20;
+        expect(stage.querySelectorAll('.fw-petlayer').length).toBe(1);
+        seen.push(kindOf(stage));
+      }
+      seen.slice(1).forEach((k, i) => expect(k).not.toBe(seen[i]));
+      unmount();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('changes on every refresh: no two page loads in a row show the same thing', () => {

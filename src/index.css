@@ -104,6 +104,22 @@ body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Robo
 /* Dogs at home (HomeScenes.js): sofa, fireplace, heater. */
 .fw-homescene { display: flex; justify-content: center; margin: 8px 16px 12px; pointer-events: none; }
 .fw-homescene svg { width: 100%; max-width: 300px; height: auto; }
+/* The pet strip: a fixed-height stage; each scene rises in and the old one lifts away. */
+.fw-petstage { position: relative; height: 150px; margin: 6px 0 8px; overflow: hidden; pointer-events: none; }
+.fw-petlayer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.fw-petlayer > .fw-dogstrip { width: 100%; margin-top: 0; }
+.fw-petlayer .fw-homescene { margin: 0 16px; }
+.fw-petlayer .fw-clip { height: 150px; width: auto; max-width: none; }
+.fw-pet-in { animation: fw-pet-in 0.7s cubic-bezier(0.22, 0.9, 0.3, 1) both; }
+.fw-pet-out { animation: fw-pet-out 0.55s ease-in both; }
+@keyframes fw-pet-in { from { opacity: 0; transform: translateY(16px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fw-pet-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-14px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .fw-pet-in { animation: fw-pet-fade-in 0.5s ease both; }
+  .fw-pet-out { animation: fw-pet-fade-out 0.5s ease both; }
+  @keyframes fw-pet-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fw-pet-fade-out { from { opacity: 1; } to { opacity: 0; } }
+}
 .fw-clip { display: block; width: 100%; max-width: 300px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: #E7CBA3; }
 .fw-sc-tail { animation: fw-sc-wag 0.42s ease-in-out infinite alternate; }
 .fw-sc-tail-slow { animation-duration: 2.6s; }

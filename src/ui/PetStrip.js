@@ -54,13 +54,51 @@ export function PetScene({ kind, breed, sofa, clip, style }) {
   );
 }
 
+// How long each scene stays before the next one slides in (a walk lasts one full crossing).
+export const DWELL_MS = { walk: 21000, sofa: 12000, fire: 12000, heater: 12000, clip: 10000 };
+export const FADE_MS = 700;
+
+let counter = 0;
+export function makePick(avoid, rnd = Math.random) {
+  counter += 1;
+  return { id: counter, kind: pickKind(rnd, avoid), breed: pickOf(BREED_IDS, rnd), sofa: pickOf(SOFA_COLOURS, rnd), clip: pickOf(PET_CLIPS, rnd) };
+}
+
+// A fixed-height stage (nothing below it ever moves). The scene changes on every page load and keeps
+// changing while the page stays open: the old one lifts away and fades, the new one rises in.
 // Off under tests (like PawTrails): a random scene would make every screen test unpredictable.
 export default function PetStrip({ style, active = process.env.NODE_ENV !== 'test' }) {
-  const [pick] = useState(() => {
-    if (!active) return null;
-    const kind = pickKind(Math.random, readLast());
-    writeLast(kind);
-    return { kind, breed: pickOf(BREED_IDS, Math.random), sofa: pickOf(SOFA_COLOURS, Math.random), clip: pickOf(PET_CLIPS, Math.random) };
+  const [state, setState] = useState(() => {
+    if (!active) return { cur: null, prev: null };
+    const first = makePick(readLast());
+    writeLast(first.kind);
+    return { cur: first, prev: null };
   });
-  return pick ? <PetScene {...pick} style={style} /> : null;
+  const timers = useRef(new Set());
+
+  useEffect(() => {
+    const set = timers.current;
+    return () => { set.forEach(clearTimeout); set.clear(); };
+  }, []);
+
+  const cur = state.cur;
+  useEffect(() => {
+    if (!active || !cur) return undefined;
+    const later = (fn, ms) => { const t = setTimeout(() => { timers.current.delete(t); fn(); }, ms); timers.current.add(t); };
+    later(() => {
+      const next = makePick(cur.kind);
+      writeLast(next.kind);
+      setState({ cur: next, prev: cur });
+      later(() => setState(s => (s.prev && s.prev.id === cur.id ? { ...s, prev: null } : s)), FADE_MS);
+    }, DWELL_MS[cur.kind]);
+    return undefined;
+  }, [cur, active]);
+
+  if (!state.cur) return null;
+  return (
+    <div className="fw-petstage" data-testid="pet-stage" style={style}>
+      {state.prev && <div key={state.prev.id} className="fw-petlayer fw-pet-out"><PetScene {...state.prev} /></div>}
+      <div key={state.cur.id} className="fw-petlayer fw-pet-in"><PetScene {...state.cur} /></div>
+    </div>
+  );
 }
