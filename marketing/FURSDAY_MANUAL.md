@@ -511,6 +511,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
+| 2026-12-31 | Home paw trails v2: dog, cat, puppy and big-dog prints in seven colours and different sizes, kept behind the text; the visitor pet-matcher heading now reads "For your pet, see if we have" with the last words changing (a host, a walker, a daycare, a stay); Indian dog photos on the Home service tiles; STORE_RELEASE.md hand-off for Android and Apple |
 | 2026-12-30 | The website layout went live on app.fursday.in (branch merged into master, deployed on the owner's yes). fursday.in itself still serves the old site until the owner repoints it |
 | 2026-12-28 | The website is the same React app with a computer layout (top bar at 960px and wider), not a separate site: one database, one theme, one set of translations; fursday.in switches to it only on the owner's go-ahead |
 | 2026-12-27 | Trust card is named "Checked by Fursday" (not "Trust Passport"); the old "Background checked" line was removed because no such check exists; in-app guides are called "Care guides" and live on Home, Settings and Help, not a fifth tab |
