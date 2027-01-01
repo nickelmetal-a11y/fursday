@@ -25,7 +25,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 | Online card payments | **Keys granted 2026-12-10.** Razorpay approved app.fursday.in. Live keys and webhook still to be added in Vercel, then a real Rs.10 test (card and UPI) before the Online payment switch is turned on. Test keys still sit in Vercel until then |
 | Pilot payment mode | **Pay the host directly** (UPI or cash). The app already supports it; see section 17 |
 | Emails (app and sign-in) | Working through Resend. Welcome-email delivery not yet confirmed |
-| Push notifications | Browser alerts built 2027-01-01 (need migration 069 and VAPID keys); phone-app alerts need Firebase |
+| Push notifications | Browser alerts live 2027-01-01 (not yet tried on a real phone); phone-app alerts need Firebase |
 | Phone verification | Not set up (needs Twilio Verify in Supabase) |
 | iOS and Android | iOS runs on a real device; Android debug build works. Store submission not done |
 | Legal pages | Terms, Privacy, Refund, Contact, About are public. Review by the lawyer and CA is pending |
@@ -61,7 +61,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 | Payments | Razorpay (website approved 2026-12-10, live keys not yet in Vercel) | https://dashboard.razorpay.com | Account in the name of Leela Mathur. Test keys in Vercel; live keys to be generated |
 | Source code | GitHub (public repo) | `origin/master` | Code, and the hourly GitHub Action backup |
 | Hourly money job | Supabase pg_cron (main), GitHub Action (backup) | | Calls `/api/payments/sweep` |
-| Push notifications | Web Push (VAPID, built 2027-01-01) and Firebase (phone apps, not set up) | | Browser: needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Phone app: needs `FIREBASE_SERVICE_ACCOUNT` |
+| Push notifications | Web Push (VAPID, live 2027-01-01) and Firebase (phone apps, not set up) | | Browser: `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set. Phone app: needs `FIREBASE_SERVICE_ACCOUNT` |
 | Phone number OTP | Twilio Verify via Supabase (not set up yet) | | Needs Twilio in Supabase → Auth → Phone |
 | Instagram growth | Instagram `fursday4u` (support@fursday.in) | | Records in `instagram-growth/` |
 
@@ -97,7 +97,7 @@ Fursday is a pet care marketplace for **Delhi NCR and Pune**. Pet parents book i
 | `RAZORPAY_WEBHOOK_SECRET` | Verifying Razorpay webhooks | Vercel |
 | `RESEND_API_KEY` | App emails from `api/notify.js` | Vercel |
 | `CRON_SECRET` | Protects `/api/payments/sweep`. Must match in Vercel, GitHub Actions and Supabase Vault (`fursday_cron_secret`) | Three places |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Browser push alerts (optional `VAPID_SUBJECT`) | Vercel (not set yet) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Browser push alerts (optional `VAPID_SUBJECT`) | Vercel Production (set 2027-01-01) |
 | `FIREBASE_SERVICE_ACCOUNT` | Closed-app push notifications in the phone apps | Vercel (not set yet) |
 | `ADMIN_REQUIRE_2FA` | Server side of admin two-step sign-in | Vercel (set to `true`) |
 | `REACT_APP_TARGET` | `app` or `admin`, picks which build. Must stay defined in `.env` | `.env` and build scripts |
@@ -152,7 +152,7 @@ Schema changes live in `supabase/migrations/` (`NNN_description.sql`). Run each 
 | 055 | Host availability calendar: creates the table if missing and sets its access rules (hosts write their own days, everyone can read, so blocked days show to parents) | **Run 2026-12-10** (owner confirmed the four rules: read, add, change, delete; a check beforehand had found none) |
 | 062 | Markup pricing: `bookings.service_fee_pct`, the commission trigger and promo function that honour it | **Owner to run** (written 2026-12-16; then Admin, Settings, Markup pricing) |
 | 066 | Host KYC: private `kyc` bucket, `host_kyc`, `admin_decide_kyc`; resets every host's verified badge | **Run 2026-12-27** |
-| 069 | Browser push alerts: `push_subscriptions`, `save_push_subscription` | **Not run yet** (owner's yes needed) |
+| 069 | Browser push alerts: `push_subscriptions`, `save_push_subscription` | **Run 2027-01-01** (owner's yes, through the CLI) |
 | 068 | Admin authenticator switch: `app_settings.admin_require_2fa` read by `is_admin_user()` | **Run 2026-12-28** (owner's yes; set to `off` for now; turn on with `update public.app_settings set value = 'on' where key = 'admin_require_2fa';`) |
 | 067 | Checked by Fursday: `home_photos_reviewed_at`, pet `reviewed_at`/`reviewed_by`, `admin_review_pet`, guards | **Run 2026-12-28** (owner's yes, through the CLI; check row: 1 host column, 2 pet columns, 2 functions, 1 trigger) |
 | 056 | Report and block: `user_blocks`, `content_reports`, and a trigger that stops messages and new bookings between two people when either has blocked the other | **Run 2026-12-10** (owner reported done; the check row was not seen) |
@@ -513,7 +513,7 @@ Phase 0 checklist (owner): migrations 049 to 052 and the promo script, payment g
 ## 42. Key decisions (newest first)
 | Date | Decision |
 |---|---|
-| 2027-01-01 | Push alerts work on the website through the browser's own Web Push (no Firebase account needed): people turn them on in Account, one row per browser, the server sends with VAPID keys, tapping an alert opens the right screen. iPhone needs Fursday on the Home Screen first. Firebase stays for the store apps. Waiting on migration 069 and the VAPID keys in Vercel |
+| 2027-01-01 | Push alerts work on the website through the browser's own Web Push (no Firebase account needed): people turn them on in Account, one row per browser, the server sends with VAPID keys, tapping an alert opens the right screen. iPhone needs Fursday on the Home Screen first. Firebase stays for the store apps. Migration 069 run, VAPID keys set in Vercel and deployed the same day; still to try on a real phone |
 | 2026-12-31 | Booking, payment and chat have a computer layout: the booking form has a summary beside it (host, choices, price, total), payment has a sticky Pay panel, chat sits in a centred panel and pop-up sheets open as centred dialogs; phones are unchanged. The host go-live list is now exactly seven items: profile photo, phone number, ID details, KYC approved, UPI ID, one priced service, base area (the bio is optional; the phone is a number on file, not an OTP-verified one) |
 | 2026-12-31 | The Home and host Jobs pet strip also keeps changing while the page stays open: every 10 to 21 seconds the scene lifts away and fades, the next rises in, inside a fixed-height stage so nothing moves below it |
 | 2026-12-31 | Home pet strip: on every refresh a random scene (a dog dragging its person, napping on the sofa, by the fireplace, beside the heater, or a short real clip) on parent Home and host Jobs; drawn dogs got a real silhouette and shading; paw trails bolder; hosts get a one-tap "Switch to pet parent view" card on Jobs and a top-bar link on computers |
