@@ -32,6 +32,7 @@ import SettingsScreen from './SettingsScreen';
 import LanguageToggle from './LanguageToggle';
 import FeedbackTab from './FeedbackTab';
 import IncomingAlert from './IncomingAlert';
+import PushOpen from './PushOpen';
 import GuestPrompt from './GuestPrompt';
 import ConversationScreen from './ConversationScreen';
 import SitterRating from './SitterRating';
@@ -985,6 +986,7 @@ export default function App() {
       {!barOn && navMode === 'sitter' && <BottomNav tabs={SITTER_TABS} active={sitterTab} onSelect={tab => { setShowRefer(false); setSitterJobsTab(null); setSitterTab(tab); }} badges={{ messages: unreadChats }} />}
       {navMode === 'sitter' && showNotifications && <NotificationCenter onClose={() => setShowNotifications(false)} linkFor={notificationLink} />}
       {floatingToggle && !barOn && <LanguageToggle />}
+      {user && <PushOpen userId={user.id} onOpen={notificationLink} />}
       {user && <IncomingAlert userId={user.id} onOpen={notificationLink}
         muteFor={n => showChat && !!chatBooking?.id && n.booking_id === chatBooking.id && n.type === 'message_received'} />}
       {showFeedback && <FeedbackTab screen={feedbackScreen} role={isSitterMode ? 'sitter' : 'parent'} userId={user.id} userName={userName} />}

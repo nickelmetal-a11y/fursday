@@ -37,7 +37,7 @@ Fursday
       Realtime chat and alerts
       pg_cron hourly job
     Vercel functions api
-      notify
+      notify (email, browser push with VAPID keys, phone push with Firebase)
       payments actions incl. request-cancel, decide-cancel, check-payment
       hourly sweep also nudges admins on unanswered cancel requests and asks parents for a rating
       payments actions incl. request-reschedule, decide-reschedule, report-no-show, decide-no-show

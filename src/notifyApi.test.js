@@ -15,6 +15,9 @@ const USERS = {
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const SERVICE_ACCOUNT = { project_id: 'fursday-app', client_email: 'push@fursday-app.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
 
+const mockWebPush = { sendNotification: jest.fn() };
+jest.mock('web-push', () => mockWebPush);
+
 let db, calls, handler, resendStatus, fcmReply, idCounter;
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => (body === undefined ? '' : JSON.stringify(body)), json: async () => body });
 
@@ -32,6 +35,7 @@ function restCall(url, opts) {
   });
   const method = opts.method || 'GET';
   if (method === 'GET') return reply(200, rows.filter(match).map(r => ({ ...r })));
+  if (method === 'DELETE') { const hit = rows.filter(match); db[table] = rows.filter(r => !hit.includes(r)); return reply(200, []); }
   const body = JSON.parse(opts.body);
   if (method === 'PATCH') { const hit = rows.filter(match); hit.forEach(r => Object.assign(r, body)); return reply(200, hit.map(r => ({ ...r }))); }
   const r = { id: 'n-' + (++idCounter), created_at: new Date().toISOString(), emailed_at: null, pushed_at: null, ...body };
@@ -76,6 +80,9 @@ beforeEach(() => {
   process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
   process.env.RESEND_API_KEY = 're_test';
   delete process.env.FIREBASE_SERVICE_ACCOUNT;
+  delete process.env.VAPID_PUBLIC_KEY;
+  delete process.env.VAPID_PRIVATE_KEY;
+  mockWebPush.sendNotification.mockResolvedValue({ statusCode: 201 });
   handler = require(path.join(__dirname, '..', 'api', 'notify.js'));
   calls = []; resendStatus = 200; idCounter = 0;
   fcmReply = reply(200, { name: 'projects/fursday-app/messages/1' });
@@ -279,6 +286,103 @@ describe('push (Firebase Cloud Messaging v1)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.push).toBe('device_gone');
     expect(db.notification_preferences[0].push_token).toBeNull();
+  });
+});
+
+describe('push in the browser (Web Push)', () => {
+  const VAPID = () => { process.env.VAPID_PUBLIC_KEY = 'pub-key'; process.env.VAPID_PRIVATE_KEY = 'priv-key'; };
+  const SUBS = () => { db.push_subscriptions = [
+    { id: 's1', user_id: 'u-sitter', endpoint: 'https://push.example/phone', p256dh: 'p1', auth: 'a1' },
+    { id: 's2', user_id: 'u-sitter', endpoint: 'https://push.example/laptop', p256dh: 'p2', auth: 'a2' },
+    { id: 's3', user_id: 'u-parent', endpoint: 'https://push.example/other', p256dh: 'p3', auth: 'a3' },
+  ]; };
+
+  test('nothing is pushed while the VAPID keys are not set', async () => {
+    SUBS();
+    expect((await call('tok-parent')).body.push).toBe('off');
+    expect(mockWebPush.sendNotification).not.toHaveBeenCalled();
+  });
+
+  test("sends to each of the person's browsers only, with the server's keys, and marks pushed_at once", async () => {
+    VAPID(); SUBS();
+    const res = await call('tok-parent');
+    expect(res.body.push).toBe('sent');
+    const sent = mockWebPush.sendNotification.mock.calls;
+    expect(sent.map(c => c[0].endpoint)).toEqual(['https://push.example/phone', 'https://push.example/laptop']);
+    expect(sent[0][0]).toEqual({ endpoint: 'https://push.example/phone', keys: { p256dh: 'p1', auth: 'a1' } });
+    expect(JSON.parse(sent[0][1])).toMatchObject({ title: 'New paid request FUR-1', notification_id: NID, type: 'booking_request' });
+    expect(sent[0][2].vapidDetails).toMatchObject({ publicKey: 'pub-key', privateKey: 'priv-key' });
+    expect(row().pushed_at).toBeTruthy();
+    await call('tok-parent');
+    expect(mockWebPush.sendNotification).toHaveBeenCalledTimes(2);
+  });
+
+  test('the phone app and the browsers are both alerted when both are set up', async () => {
+    VAPID(); SUBS();
+    process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify(SERVICE_ACCOUNT);
+    expect((await call('tok-parent')).body.push).toBe('sent');
+    expect(pushes()).toHaveLength(1);
+    expect(mockWebPush.sendNotification).toHaveBeenCalledTimes(2);
+  });
+
+  test('a browser that was uninstalled or blocked (410) is forgotten; the others still get it', async () => {
+    VAPID(); SUBS();
+    mockWebPush.sendNotification.mockImplementation(async (sub) => {
+      if (sub.endpoint.endsWith('/phone')) throw Object.assign(new Error('gone'), { statusCode: 410 });
+      return { statusCode: 201 };
+    });
+    expect((await call('tok-parent')).body.push).toBe('sent');
+    expect(db.push_subscriptions.map(s => s.id)).toEqual(['s2', 's3']);
+  });
+
+  test('when every browser is gone it says so; a server error leaves the alert unsent so it can retry', async () => {
+    VAPID(); SUBS();
+    mockWebPush.sendNotification.mockRejectedValue(Object.assign(new Error('gone'), { statusCode: 404 }));
+    expect((await call('tok-parent')).body.push).toBe('device_gone');
+    expect(db.push_subscriptions.map(s => s.id)).toEqual(['s3']);
+
+    SUBS();
+    db.notifications[0].pushed_at = null;
+    mockWebPush.sendNotification.mockRejectedValue(Object.assign(new Error('boom'), { statusCode: 500 }));
+    const res = await call('tok-parent');
+    expect(res.statusCode).toBe(200);
+    expect(res.body.push).toBe('failed');
+    expect(row().pushed_at).toBeNull();
+    expect(db.push_subscriptions).toHaveLength(3);
+  });
+
+  test('respects push_enabled = false, and people with no browser registered', async () => {
+    VAPID(); SUBS();
+    db.notification_preferences[0].push_enabled = false;
+    expect((await call('tok-parent')).body.push).toBe('disabled');
+    db.push_subscriptions = [];
+    db.notification_preferences = [];
+    expect((await call('tok-parent')).body.push).toBe('no_device');
+    expect(mockWebPush.sendNotification).not.toHaveBeenCalled();
+  });
+
+  test('before migration 069 (no table) nothing breaks', async () => {
+    VAPID();
+    const realFetch = global.fetch;
+    global.fetch = async (url, opts) => (String(url).includes('/rest/v1/push_subscriptions') ? reply(404, { message: 'missing table' }) : realFetch(url, opts));
+    expect((await call('tok-parent')).body.push).toBe('no_device');
+  });
+
+  test('GET ?vapid=1 gives the public key (no sign-in needed) or null while it is not set', async () => {
+    const ask = async () => {
+      const res = { headers: {}, statusCode: null, body: null };
+      res.setHeader = (k, v) => { res.headers[k] = v; };
+      res.status = (c) => { res.statusCode = c; return res; };
+      res.json = (b) => { res.body = b; return res; };
+      await handler({ method: 'GET', query: { vapid: '1' }, headers: {} }, res);
+      return res;
+    };
+    expect((await ask()).body).toEqual({ key: null });
+    VAPID();
+    const res = await ask();
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ key: 'pub-key' });
+    expect(JSON.stringify(res.body)).not.toContain('priv-key');
   });
 });
 

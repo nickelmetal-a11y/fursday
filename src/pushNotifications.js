@@ -1,12 +1,14 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from './supabase';
+import { enableWebPush, disableWebPush } from './webPush';
 
 // Registers this device for real OS push notifications (not just the
 // in-app notification feed) and stores the resulting device token so a
-// backend job can target it later. No-op on web (Capacitor.isNativePlatform()
-// is false there) since browsers need a different (service-worker) flow.
+// backend job can target it later. In a browser it hands over to webPush.js
+// (service-worker flow).
 export const enablePushNotifications = async (userId) => {
-  if (!Capacitor.isNativePlatform() || !userId) return { granted: false };
+  if (!userId) return { granted: false };
+  if (!Capacitor.isNativePlatform()) return enableWebPush();
 
   const { PushNotifications } = await import('@capacitor/push-notifications');
 
@@ -34,7 +36,8 @@ export const enablePushNotifications = async (userId) => {
 };
 
 export const disablePushNotifications = async (userId) => {
-  if (!Capacitor.isNativePlatform() || !userId) return;
+  if (!userId) return;
+  if (!Capacitor.isNativePlatform()) { await disableWebPush(); return; }
   const { PushNotifications } = await import('@capacitor/push-notifications');
   await PushNotifications.removeAllListeners();
   await supabase.from('notification_preferences').upsert(

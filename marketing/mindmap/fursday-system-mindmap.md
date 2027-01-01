@@ -1,6 +1,6 @@
 # Fursday system mind map
 
-Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY_MANUAL.md. Updated 2026-12-31.
+Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY_MANUAL.md. Updated 2027-01-01.
 
 - **Fursday**
   - Apps
@@ -41,7 +41,7 @@ Which tool does what. No passwords or keys are shown. Details: marketing/FURSDAY
       - Realtime chat and alerts
       - pg_cron hourly job
     - Vercel functions api
-      - notify
+      - notify (email, browser push with VAPID keys, phone push with Firebase)
       - payments actions incl. request-cancel, decide-cancel, check-payment
       - hourly sweep also nudges admins on unanswered cancel requests and asks parents for a rating
       - payments actions incl. request-reschedule, decide-reschedule, report-no-show, decide-no-show

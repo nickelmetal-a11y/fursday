@@ -4,6 +4,11 @@ import { buildSeed, IDS } from './testing/seed';
 import SettingsScreen, { maskUpi, durationSince } from './SettingsScreen';
 
 jest.mock('./supabase', () => require('./testing/fakeSupabase'));
+const mockEnablePush = { result: { granted: true } };
+jest.mock('./pushNotifications', () => ({
+  enablePushNotifications: async () => mockEnablePush.result,
+  disablePushNotifications: async () => {},
+}));
 
 const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setDate(d.getDate() - 1); return d.toISOString(); };
 
@@ -159,6 +164,21 @@ describe('help, safety and account', () => {
     await renderAs(IDS.ananya, 'Ananya Sharma');
     fireEvent.click(screen.getByLabelText(/Email notifications/));
     await waitFor(() => expect(db.one('notification_preferences', { user_id: IDS.ananya })).toMatchObject({ email_enabled: false, push_enabled: true }));
+  });
+
+  test('alerts that cannot be turned on say why, and the switch goes back off', async () => {
+    await renderAs(IDS.ananya, 'Ananya Sharma');
+    fireEvent.click(screen.getByLabelText(/Push notifications/));
+    await waitFor(() => expect(db.one('notification_preferences', { user_id: IDS.ananya }).push_enabled).toBe(false));
+    mockEnablePush.result = { granted: false, reason: 'home_screen' };
+    fireEvent.click(screen.getByLabelText(/Push notifications/));
+    expect(await screen.findByText(/add Fursday to your Home Screen first/)).toBeInTheDocument();
+    await waitFor(() => expect(db.one('notification_preferences', { user_id: IDS.ananya }).push_enabled).toBe(false));
+    expect(screen.getByLabelText(/Push notifications/).checked).toBe(false);
+    mockEnablePush.result = { granted: false, reason: 'denied' };
+    fireEvent.click(screen.getByLabelText(/Push notifications/));
+    expect(await screen.findByText(/Alerts are blocked for this site/)).toBeInTheDocument();
+    mockEnablePush.result = { granted: true };
   });
 
   test('sign out asks first', async () => {

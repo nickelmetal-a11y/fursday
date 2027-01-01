@@ -1,6 +1,7 @@
 // POST /api/notify { notification_id }: takes a notification row the caller
 // just created and delivers it outside the app, as an email (Resend) and a
-// phone push (Firebase Cloud Messaging HTTP v1). Server-made notifications
+// phone push (Firebase Cloud Messaging HTTP v1) and a browser push (Web Push,
+// VAPID keys). GET ?vapid=1 returns the public key. Server-made notifications
 // (api/payments) call deliver() directly.
 //
 // Not an open relay: the row must be under 5 minutes old, and the caller must
@@ -268,45 +269,82 @@ async function accessToken(sa) {
   return googleToken.token;
 }
 
-async function sendPush(n) {
-  const sa = serviceAccount();
-  if (!sa) return 'off';
-  if (n.pushed_at) return 'already';
-  const prefs = (await L.rest('notification_preferences?select=*&user_id=eq.' + q(n.user_id)))?.[0];
-  if (!prefs?.push_token) return 'no_device';
-  if (prefs.push_enabled === false) return 'disabled';
-  if (!(await claim(n, 'pushed_at'))) return 'already';
+function vapid() {
+  const pub = process.env.VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
+  return pub && priv ? { pub, priv, subject: process.env.VAPID_SUBJECT || 'mailto:support@fursday.in' } : null;
+}
+
+// Phone app (Firebase): 'sent', 'gone' (token dead, cleared) or 'failed'.
+async function sendFcm(sa, prefs, n) {
+  const data = { type: String(n.type || ''), notification_id: String(n.id) };
+  if (n.booking_id) data.booking_id = String(n.booking_id);
+  if (n.action_url) data.action_url = String(n.action_url);
+  const r = await fetch('https://fcm.googleapis.com/v1/projects/' + q(sa.project_id) + '/messages:send', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + await accessToken(sa), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: {
+      token: prefs.push_token,
+      notification: { title: String(n.title || 'Fursday'), body: String(n.body || '') },
+      data,
+      android: { priority: 'HIGH' },
+      apns: { payload: { aps: { sound: 'default' } } },
+    } }),
+  });
+  if (r.ok) return 'sent';
+  const reply = await r.json().catch(() => null);
+  const gone = r.status === 404 || JSON.stringify(reply || '').includes('UNREGISTERED');
+  // The app was uninstalled or the token rotated: stop sending to it.
+  if (gone) await L.rest('notification_preferences?user_id=eq.' + q(n.user_id) + '&push_token=eq.' + q(prefs.push_token), 'PATCH', { push_token: null }, 'return=minimal').catch(() => {});
+  return gone ? 'gone' : 'failed';
+}
+
+// Browser or home-screen app (Web Push): the same three answers.
+async function sendWeb(vp, sub, n) {
   try {
-    const data = { type: String(n.type || ''), notification_id: String(n.id) };
-    if (n.booking_id) data.booking_id = String(n.booking_id);
-    if (n.action_url) data.action_url = String(n.action_url);
-    const r = await fetch('https://fcm.googleapis.com/v1/projects/' + q(sa.project_id) + '/messages:send', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + await accessToken(sa), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: {
-        token: prefs.push_token,
-        notification: { title: String(n.title || 'Fursday'), body: String(n.body || '') },
-        data,
-        android: { priority: 'HIGH' },
-        apns: { payload: { aps: { sound: 'default' } } },
-      } }),
-    });
-    if (r.ok) return 'sent';
-    const reply = await r.json().catch(() => null);
-    const gone = r.status === 404 || JSON.stringify(reply || '').includes('UNREGISTERED');
-    // The app was uninstalled or the token rotated: stop sending to it.
-    if (gone) await L.rest('notification_preferences?user_id=eq.' + q(n.user_id) + '&push_token=eq.' + q(prefs.push_token), 'PATCH', { push_token: null }, 'return=minimal').catch(() => {});
-    else await unclaim(n, 'pushed_at');
-    return gone ? 'device_gone' : 'failed';
+    const webpush = require('web-push');
+    await webpush.sendNotification(
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      JSON.stringify({ title: String(n.title || 'Fursday').slice(0, 120), body: String(n.body || '').slice(0, 240), notification_id: String(n.id), type: String(n.type || '') }),
+      { vapidDetails: { subject: vp.subject, publicKey: vp.pub, privateKey: vp.priv }, TTL: 24 * 60 * 60, urgency: 'high' },
+    );
+    return 'sent';
   } catch (e) {
-    console.error('notify push failed:', e.message);
-    await unclaim(n, 'pushed_at');
+    if (e && (e.statusCode === 404 || e.statusCode === 410)) {
+      await L.rest('push_subscriptions?endpoint=eq.' + q(sub.endpoint), 'DELETE', undefined, 'return=minimal').catch(() => {});
+      return 'gone';
+    }
+    console.error('notify web push failed:', e && (e.statusCode || e.message));
     return 'failed';
   }
 }
 
+async function sendPush(n) {
+  const sa = serviceAccount();
+  const vp = vapid();
+  if (!sa && !vp) return 'off';
+  if (n.pushed_at) return 'already';
+  const prefs = (await L.rest('notification_preferences?select=*&user_id=eq.' + q(n.user_id)))?.[0];
+  const token = sa && prefs?.push_token;
+  let subs = [];
+  if (vp) { try { subs = (await L.rest('push_subscriptions?select=endpoint,p256dh,auth&user_id=eq.' + q(n.user_id))) || []; } catch { /* before 069 */ } }
+  if (!token && !subs.length) return 'no_device';
+  if (prefs && prefs.push_enabled === false) return 'disabled';
+  if (!(await claim(n, 'pushed_at'))) return 'already';
+  const results = [];
+  try {
+    if (token) results.push(await sendFcm(sa, prefs, n));
+    for (const sub of subs) results.push(await sendWeb(vp, sub, n));
+  } catch (e) {
+    console.error('notify push failed:', e.message);
+    results.push('failed');
+  }
+  if (results.includes('sent')) return 'sent';
+  if (results.includes('failed')) { await unclaim(n, 'pushed_at'); return 'failed'; }
+  return 'device_gone';
+}
+
 async function deliver(n) {
-  if (!process.env.RESEND_API_KEY && !serviceAccount()) return { email: 'off', push: 'off' };
+  if (!process.env.RESEND_API_KEY && !serviceAccount() && !vapid()) return { email: 'off', push: 'off' };
   // Before migration 038 there is nowhere to record a send, so nothing is sent twice by accident.
   if (!n || !('emailed_at' in n) || !('pushed_at' in n)) return { email: 'needs_migration', push: 'needs_migration' };
   const out = {};
@@ -347,6 +385,11 @@ async function counterparts(callerId, recipientId, bookingId) {
 async function handler(req, res) {
   L.cors(req, res);
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
+  if (req.method === 'GET' && req.query && req.query.vapid) {
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).json({ key: vapid() ? vapid().pub : null });
+    return;
+  }
   if (req.method !== 'POST') { res.status(405).json({ error: 'Use POST' }); return; }
   if (!L.serviceKey()) { res.status(500).json({ error: 'Server is not configured' }); return; }
   res.setHeader('Cache-Control', 'no-store');
