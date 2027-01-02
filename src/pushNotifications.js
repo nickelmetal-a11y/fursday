@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { supabase } from './supabase';
-import { enableWebPush, disableWebPush } from './webPush';
+import { enableWebPush, disableWebPush, webPushActive } from './webPush';
 
 // Registers this device for real OS push notifications (not just the
 // in-app notification feed) and stores the resulting device token so a
@@ -45,3 +45,7 @@ export const disablePushNotifications = async (userId) => {
     { onConflict: 'user_id' }
   );
 };
+
+// Whether alerts are really on for this device: true or false in a browser, null in the
+// native apps (there the stored preference is the only answer).
+export const pushIsActive = async () => (Capacitor.isNativePlatform() ? null : webPushActive());

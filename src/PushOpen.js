@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
 // Opens the screen a tapped push alert belongs to. A closed app starts with
 // ?n=<notification id>; an open one is told by the service worker. The link
 // may not be known yet on a cold start (whether the person is a host loads a
-// moment later), so it is retried on each render for a few seconds.
+// moment later), so it is retried each time the link function changes, for a few seconds.
 export default function PushOpen({ userId, onOpen }) {
   const [pending, setPending] = useState(null);
-  const latest = useRef(onOpen);
-  latest.current = onOpen;
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -39,11 +37,11 @@ export default function PushOpen({ userId, onOpen }) {
 
   useEffect(() => {
     if (!pending) return undefined;
-    const go = latest.current && latest.current(pending);
+    const go = onOpen && onOpen(pending);
     if (typeof go === 'function') { setPending(null); go(); return undefined; }
     const giveUp = setTimeout(() => setPending(null), 8000);
     return () => clearTimeout(giveUp);
-  });
+  }, [pending, onOpen]);
 
   return null;
 }

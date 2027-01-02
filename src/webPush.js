@@ -21,6 +21,16 @@ const keyBytes = (b64url) => {
 };
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+// Is alerting really on for this browser: allowed, and saved as a subscription?
+// (The switch in Settings shows this, not just the stored preference.)
+export const webPushActive = async () => {
+  if (!webPushSupported() || Notification.permission !== 'granted') return false;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    return !!(reg && await reg.pushManager.getSubscription());
+  } catch { return false; }
+};
+
 export const enableWebPush = async () => {
   if (!webPushSupported()) return { granted: false, reason: 'unsupported' };
   if (needsHomeScreen()) return { granted: false, reason: 'home_screen' };
@@ -30,8 +40,9 @@ export const enableWebPush = async () => {
     if (permission !== 'granted') return { granted: false, reason: 'denied' };
 
     const { key } = await fetch('/api/notify?vapid=1').then((r) => r.json()).catch(() => ({}));
-    if (!key) return { granted: false, reason: 'failed' };
+    if (!key) return { granted: false, reason: 'failed', detail: 'key' };
 
+    await navigator.serviceWorker.register('/sw.js');
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription())
       || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
@@ -41,19 +52,19 @@ export const enableWebPush = async () => {
       p_auth: b64url(sub.getKey('auth')),
       p_user_agent: navigator.userAgent,
     });
-    if (error) { console.error('Could not save push subscription:', error.message); return { granted: false, reason: 'failed' }; }
+    if (error) { console.error('Could not save push subscription:', error.message); return { granted: false, reason: 'failed', detail: error.message }; }
     return { granted: true };
   } catch (e) {
     console.error('Web push failed:', e?.message || e);
-    return { granted: false, reason: 'failed' };
+    return { granted: false, reason: 'failed', detail: String(e?.message || e).slice(0, 120) };
   }
 };
 
 export const disableWebPush = async () => {
   if (!webPushSupported()) return;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg && await reg.pushManager.getSubscription();
     if (!sub) return;
     await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
     await sub.unsubscribe();

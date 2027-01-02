@@ -11,7 +11,7 @@ jest.mock('./supabase', () => ({
   },
 }));
 
-const { enableWebPush, disableWebPush, webPushSupported, needsHomeScreen } = require('./webPush');
+const { enableWebPush, disableWebPush, webPushActive, webPushSupported, needsHomeScreen } = require('./webPush');
 
 const KEY = 'BAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4_QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl9gYWJjZA';
 const ORIGINAL = {};
@@ -24,7 +24,8 @@ function fakeBrowser({ permission = 'default', asked = 'granted', existing = nul
   };
   const subscribe = jest.fn(async () => subscription);
   const unsubscribe = subscription.unsubscribe;
-  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve({ pushManager: { getSubscription: async () => existing, subscribe } }) } });
+  const reg = { pushManager: { getSubscription: async () => existing, subscribe } };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { register: async () => reg, getRegistration: async () => reg, ready: Promise.resolve(reg) } });
   Object.defineProperty(navigator, 'userAgent', { configurable: true, value: ua });
   window.PushManager = function PushManager() {};
   window.Notification = { permission, requestPermission: jest.fn(async () => asked) };
@@ -87,11 +88,11 @@ test('an existing subscription is reused, not created again', async () => {
 test('server keys not set yet, or the save fails: reported as failed', async () => {
   fakeBrowser();
   global.fetch = async () => ({ json: async () => ({ key: null }) });
-  expect(await enableWebPush()).toEqual({ granted: false, reason: 'failed' });
+  expect((await enableWebPush()).reason).toBe('failed');
   fakeBrowser();
   mockRpcError = { message: 'function save_push_subscription does not exist' };
   const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-  expect(await enableWebPush()).toEqual({ granted: false, reason: 'failed' });
+  expect((await enableWebPush()).reason).toBe('failed');
   spy.mockRestore();
 });
 
@@ -101,4 +102,25 @@ test('turning alerts off removes the saved browser and unsubscribes', async () =
   await disableWebPush();
   expect(mockRemoved).toEqual([{ col: 'endpoint', val: 'https://push.example/old' }]);
   expect(existing.unsubscribe).toHaveBeenCalled();
+});
+
+test('alerts count as on only when allowed AND this browser is saved as a subscription', async () => {
+  expect(await webPushActive()).toBe(false);
+  fakeBrowser({ permission: 'default' });
+  expect(await webPushActive()).toBe(false);
+  fakeBrowser({ permission: 'granted' });
+  expect(await webPushActive()).toBe(false);
+  fakeBrowser({ permission: 'granted', existing: { endpoint: 'https://push.example/old', getKey: () => new Uint8Array([9]).buffer, unsubscribe: jest.fn() } });
+  expect(await webPushActive()).toBe(true);
+});
+
+test('a failure carries its cause so it can be read off the screen', async () => {
+  fakeBrowser();
+  mockRpcError = { message: 'function save_push_subscription does not exist' };
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  expect(await enableWebPush()).toEqual({ granted: false, reason: 'failed', detail: 'function save_push_subscription does not exist' });
+  fakeBrowser();
+  global.fetch = async () => ({ json: async () => ({ key: null }) });
+  expect(await enableWebPush()).toEqual({ granted: false, reason: 'failed', detail: 'key' });
+  spy.mockRestore();
 });

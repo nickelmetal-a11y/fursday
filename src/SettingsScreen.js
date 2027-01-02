@@ -13,7 +13,7 @@ import Icon from './ui/Icon';
 import SocialLinks from './ui/SocialLinks';
 import { phoneAvailable, isPhoneTaken } from './phoneCheck';
 import { idOnFile } from './hostId';
-import { enablePushNotifications, disablePushNotifications } from './pushNotifications';
+import { enablePushNotifications, disablePushNotifications, pushIsActive } from './pushNotifications';
 
 const SITTER_STATUS = {
   active: { key: 'settings_statusActive', tone: 'success' },
@@ -74,6 +74,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
   const [editingProfile, setEditingProfile] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [pushNote, setPushNote] = useState('');
+  const [pushDevice, setPushDevice] = useState(null); // false = this browser cannot alert yet; null = unknown or native app
   const [errors, setErrors] = useState({});
   const [screen, setScreen] = useState(null); // 'help' | 'terms' | 'privacy'
   const [showTour, setShowTour] = useState(false);
@@ -122,6 +123,8 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
             setEmailNotifications(prefs.email_enabled);
             setSmsNotifications(prefs.sms_enabled);
           }
+          // The stored preference starts as "on" for everyone, so the switch also asks whether this browser can really alert (it does not change the stored preference).
+          setPushDevice(await pushIsActive());
 
           const { data: del } = await supabase.from('account_deletion_requests').select('id, requested_at, status').eq('user_id', user.id).eq('status', 'requested').maybeSingle();
           setDeletion(del || null);
@@ -161,12 +164,13 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
 
   const handleTogglePush = async (checked) => {
     setNotificationsEnabled(checked);
+    setPushDevice(null);
     setPushNote('');
     saveNotificationPrefs({ push_enabled: checked });
     if (checked) {
-      const { granted, reason } = await enablePushNotifications(user?.id);
+      const { granted, reason, detail } = await enablePushNotifications(user?.id);
       if (!granted) {
-        if (reason) setPushNote(tr({ unsupported: 'settings_pushUnsupported', home_screen: 'settings_pushHomeScreen', denied: 'settings_pushDenied' }[reason] || 'settings_pushFailed'));
+        if (reason) setPushNote(tr({ unsupported: 'settings_pushUnsupported', home_screen: 'settings_pushHomeScreen', denied: 'settings_pushDenied' }[reason] || 'settings_pushFailed') + (reason === 'failed' && detail ? ' [' + detail + ']' : ''));
         // iOS denied the permission (or the user dismissed the prompt) — reflect that in the UI
         // instead of leaving the toggle on with no real notifications behind it.
         setNotificationsEnabled(false);
@@ -406,7 +410,7 @@ export default function SettingsScreen({ onBack, city, userName, onNav, activeNa
         {/* Notifications */}
         <div style={{ ...card, padding: '16px 16px 10px' }}>
           <div style={{ ...sectionLabel, marginBottom: 4 }}>{tr('settings_notifications')}</div>
-          <Toggle label={tr('settings_push')} sub={tr('settings_pushSub')} checked={notificationsEnabled} onChange={e => handleTogglePush(e.target.checked)} />
+          <Toggle label={tr('settings_push')} sub={tr('settings_pushSub')} checked={notificationsEnabled && pushDevice !== false} onChange={e => handleTogglePush(e.target.checked)} />
           {pushNote && <div role="status" style={{ fontSize: 13, color: color.muted, padding: '0 0 10px' }}>{pushNote}</div>}
           <Toggle label={tr('settings_emailNotif')} sub={tr('settings_emailNotifSub')} checked={emailNotifications} onChange={e => { setEmailNotifications(e.target.checked); saveNotificationPrefs({ email_enabled: e.target.checked }); }} />
           <Toggle label={tr('settings_sms')} sub={tr('settings_smsSub')} checked={smsNotifications} onChange={e => { setSmsNotifications(e.target.checked); saveNotificationPrefs({ sms_enabled: e.target.checked }); }} />

@@ -4,10 +4,11 @@ import { buildSeed, IDS } from './testing/seed';
 import SettingsScreen, { maskUpi, durationSince } from './SettingsScreen';
 
 jest.mock('./supabase', () => require('./testing/fakeSupabase'));
-const mockEnablePush = { result: { granted: true } };
+const mockEnablePush = { result: { granted: true }, active: null };
 jest.mock('./pushNotifications', () => ({
   enablePushNotifications: async () => mockEnablePush.result,
   disablePushNotifications: async () => {},
+  pushIsActive: async () => mockEnablePush.active,
 }));
 
 const monthsAgo = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setDate(d.getDate() - 1); return d.toISOString(); };
@@ -164,6 +165,27 @@ describe('help, safety and account', () => {
     await renderAs(IDS.ananya, 'Ananya Sharma');
     fireEvent.click(screen.getByLabelText(/Email notifications/));
     await waitFor(() => expect(db.one('notification_preferences', { user_id: IDS.ananya })).toMatchObject({ email_enabled: false, push_enabled: true }));
+  });
+
+  test('the push switch shows off until this browser can really alert, so the first tap asks permission', async () => {
+    mockEnablePush.active = false;
+    await renderAs(IDS.ananya, 'Ananya Sharma');
+    await waitFor(() => expect(screen.getByLabelText(/Push notifications/).checked).toBe(false));
+    mockEnablePush.result = { granted: true };
+    fireEvent.click(screen.getByLabelText(/Push notifications/));
+    await waitFor(() => expect(screen.getByLabelText(/Push notifications/).checked).toBe(true));
+    mockEnablePush.active = null;
+  });
+
+  test('a failed turn-on shows the cause in brackets', async () => {
+    mockEnablePush.active = false;
+    await renderAs(IDS.ananya, 'Ananya Sharma');
+    await waitFor(() => expect(screen.getByLabelText(/Push notifications/).checked).toBe(false));
+    mockEnablePush.result = { granted: false, reason: 'failed', detail: 'key' };
+    fireEvent.click(screen.getByLabelText(/Push notifications/));
+    expect(await screen.findByText(/Could not turn on alerts.*\[key\]/)).toBeInTheDocument();
+    mockEnablePush.active = null;
+    mockEnablePush.result = { granted: true };
   });
 
   test('alerts that cannot be turned on say why, and the switch goes back off', async () => {
